@@ -39,5 +39,28 @@ if "$enable_all"; then
         gsettings set org.gnome.shell enabled-extensions "$updated"
     fi
 fi
+
+# What the goo needs that is not in this repo: say what is missing instead of failing quietly later
+have_ext() { [ -d "$HOME/.local/share/gnome-shell/extensions/$1" ] || [ -d "/usr/share/gnome-shell/extensions/$1" ]; }
+missing=0
+need() { echo "  missing: $1"; echo "           $2"; missing=$((missing + 1)); }
+echo
+echo "Checking what the goo needs..."
+. /etc/os-release 2>/dev/null || true
+[ "${ID-}" = zorin ] || need "Zorin OS 18 (this is ${PRETTY_NAME:-unknown})" "the goo is built on Zorin's taskbar and menu; elsewhere parts of it will not show"
+case "$(gnome-shell --version 2>/dev/null)" in
+    "GNOME Shell 46"*) ;;
+    *) need "GNOME Shell 46 (found: $(gnome-shell --version 2>/dev/null || echo none))" "other versions are untested" ;;
+esac
+have_ext isle@zickrian.github.io || need "Isle, the island everything pours out of" "https://github.com/zickrian/isle"
+have_ext openbar@neuromorph || need "Open Bar (bar styling)" "https://github.com/neuromorph/openbar"
+have_ext modernclock@gnome-port || need "Modern Clock (the desktop clock)" "https://github.com/Tony-Rain/modern-clock-gnome"
+have_ext unlockDialogBackground@sun.wxg@gmail.com || need "Lock screen background" "https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground"
+have_ext zorin-taskbar@zorinos.com || need "Zorin Taskbar (comes with Zorin OS)" "the taskbar goo pills draw on it"
+{ [ -x "$HOME/.local/bin/isled" ] || command -v isled >/dev/null; } || need "isled, Isle's helper (music, timers)" "installed with Isle: https://github.com/zickrian/isle"
+[ -x /usr/bin/node ] || need "Node.js at /usr/bin/node (only for the notes MCP server for Claude Code / Codex)" "sudo apt install nodejs"
+{ [ -x "$HOME/.local/opt/vicinae/AppRun" ] || command -v vicinae >/dev/null; } || need "Vicinae (optional: the launcher the Super key opens)" "https://github.com/vicinaehq/vicinae"
+if [ "$missing" -eq 0 ]; then echo "  everything is here"; else echo "  $missing missing: see config/THIRD-PARTY.md"; fi
+echo
 echo "On Wayland, log out and back in to load the changes."
 echo "Then open Goo Shell settings with: gnome-extensions prefs goo-shell@local"

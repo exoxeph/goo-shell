@@ -1,4 +1,0 @@
-# Written by Arke, which answers for the file manager while "Open folders in Arke" is on; it removes this file when that is turned off.
-[D-BUS Service]
-Name=org.freedesktop.FileManager1
-Exec=@HOME@/.local/arke.app/bin/arke --file-manager-service

@@ -1,13 +1,46 @@
 #!/bin/sh
-# Restores the desktop's settings and config files from config/ (no admin needed).
-# Run after installing the add-ons (tools/install.sh) and the third-party parts listed in config/THIRD-PARTY.md.
-# Existing files are backed up next to themselves as *.before-goo.
+# Restores the goo look: add-on settings, wallpaper, bar style and the Isle shortcut (no admin needed).
+# Run after tools/install.sh and the third-party parts in config/THIRD-PARTY.md.
+#
+#   tools/apply-config.sh              the goo look only
+#   tools/apply-config.sh --dotfiles   also the terminal setup (Ghostty, Starship, Atuin, ble.sh, Fastfetch)
+#
+# Your own shortcuts and add-ons are kept: ours are added to yours. A file this replaces is first backed up
+# next to itself as *.before-goo.
 set -eu
 here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 c="$here/config"
+dotfiles=false
+case "${1-}" in
+    --dotfiles) dotfiles=true ;;
+    '') ;;
+    *) echo "usage: tools/apply-config.sh [--dotfiles]" >&2; exit 2 ;;
+esac
+
 # config files keep @HOME@ where a path into your home folder goes
 fill() { sed "s#@HOME@#$HOME#g" "$1"; }
 quote() { printf "'%s'" "$(printf %s "$1" | sed "s/'/\\\\'/g")"; }
+# copies a folder mirrored under $HOME, backing up whatever it replaces
+mirror() {
+    (cd "$1" && find . -type f) | while read -r f; do
+        f=${f#./}
+        if [ -e "$HOME/$f" ] && ! cmp -s "$1/$f" "$HOME/$f"; then cp -a "$HOME/$f" "$HOME/$f.before-goo"; fi
+        mkdir -p "$HOME/$(dirname "$f")"
+        if grep -q '@HOME@' "$1/$f"; then fill "$1/$f" > "$HOME/$f"; chmod --reference="$1/$f" "$HOME/$f"
+        else cp -a "$1/$f" "$HOME/$f"; fi
+    done
+}
+# adds the GVariant string list in $2 to the list at dconf key $1, leaving out anything in the list $3
+merge() {
+    old=$(dconf read "$1"); old=${old:-@as []}
+    dconf write "$1" "$(gjs -c '
+        const {GLib} = imports.gi;
+        const as = s => GLib.Variant.parse(new GLib.VariantType("as"), s, null, null).deepUnpack();
+        const [old, add, drop] = ARGV.map(as);
+        const out = old.concat(add.filter(x => !old.includes(x))).filter(x => !drop.includes(x));
+        print(new GLib.Variant("as", out).print(true));
+    ' "$old" "$2" "${3:-@as []}")"
+}
 
 # Your folders. Set NOTES_DIR / PROJECT_DIRS (comma-separated) to skip the questions.
 ask() {
@@ -19,28 +52,55 @@ projects=${PROJECT_DIRS:-$(ask 'Project folders for the Code widget, comma-separ
 case "$notes" in "~"*) notes="$HOME${notes#\~}";; esac
 mkdir -p "$notes"
 
-# settings: extension settings (Isle, Open Bar, Zorin taskbar, the goo add-ons...), shortcuts, interface, wallpaper
+# settings: the add-ons (Isle, Open Bar, Zorin taskbar, the goo add-ons...), dark theme, wallpaper
 fill "$c/dconf/shell-extensions.ini" | dconf load /org/gnome/shell/extensions/
-fill "$c/dconf/media-keys.ini" | dconf load /org/gnome/settings-daemon/plugins/media-keys/
 fill "$c/dconf/interface.ini" | dconf load /org/gnome/desktop/interface/
 fill "$c/dconf/background.ini" | dconf load /org/gnome/desktop/background/
 fill "$c/dconf/screensaver.ini" | dconf load /org/gnome/desktop/screensaver/
 dconf write /org/gnome/shell/extensions/deskwidgets/notes-dir "$(quote "$notes")"
 list=$(printf %s "$projects" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' | while read -r d; do quote "$d"; echo; done | paste -sd, -)
 dconf write /org/gnome/shell/extensions/codepulse/repo-folders "[$list]"
-gsettings set org.gnome.shell enabled-extensions "$(cat "$c/dconf/enabled-extensions.txt")"
-gsettings set org.gnome.shell disabled-extensions "$(cat "$c/dconf/disabled-extensions.txt")"
-# config files, mirrored under config/home relative to $HOME
-(cd "$c/home" && find . -type f) | while read -r f; do
-    f=${f#./}
-    if [ -e "$HOME/$f" ] && ! cmp -s "$c/home/$f" "$HOME/$f"; then cp -a "$HOME/$f" "$HOME/$f.before-goo"; fi
-    mkdir -p "$HOME/$(dirname "$f")"
-    if grep -q '@HOME@' "$c/home/$f"; then fill "$c/home/$f" > "$HOME/$f"; chmod --reference="$c/home/$f" "$HOME/$f"
-    else cp -a "$c/home/$f" "$HOME/$f"; fi
-done
+
+# the Super+Shift+I shortcut (switch Isle's assistant), added beside your own shortcuts
+k=/org/gnome/settings-daemon/plugins/media-keys
+dconf write $k/custom-keybindings/isle-switch-ai/binding "'<Super><Shift>i'"
+dconf write $k/custom-keybindings/isle-switch-ai/command "$(quote "$HOME/.local/bin/isle-switch-ai")"
+dconf write $k/custom-keybindings/isle-switch-ai/name "'Switch Isle AI'"
+merge $k/custom-keybindings "['$k/custom-keybindings/isle-switch-ai/']"
+
+# add-ons: ours switched on and the Zorin effects that fight the goo switched off; the rest of yours stay as they are
+on=$(cat "$c/dconf/enabled-extensions.txt")
+off=$(cat "$c/dconf/disabled-extensions.txt")
+merge /org/gnome/shell/enabled-extensions "$on" "$off"
+merge /org/gnome/shell/disabled-extensions "$off" "$on"
+
+# files: wallpaper, bar style, the Isle shortcut's script; fonts and the lock-screen picture
+mirror "$c/home"
 mkdir -p "$HOME/.local/share/fonts" "$HOME/Pictures"
 cp -a "$here/assets/fonts/." "$HOME/.local/share/fonts/" && fc-cache -f >/dev/null
 cp -a "$here/assets/lockscreen-cat.png" "$HOME/Pictures/lockscreen-cat.png"
+
+# the Vicinae launcher's theme and settings, only if Vicinae is installed
+if [ -x "$HOME/.local/opt/vicinae/AppRun" ]; then
+    mirror "$c/launcher"
+elif command -v vicinae >/dev/null; then
+    # installed some other way: keep its own command, take only the theme, settings and service
+    (cd "$c/launcher" && find . -type f ! -path ./.local/bin/vicinae) | while read -r f; do
+        f=${f#./}
+        mkdir -p "$HOME/$(dirname "$f")"; cp -a "$c/launcher/$f" "$HOME/$f"
+    done
+    sed -i "s#^ExecStart=.*#ExecStart=$(command -v vicinae) server --replace#" "$HOME/.config/systemd/user/vicinae.service"
+else
+    echo "Vicinae is not installed: the Super key keeps opening GNOME's own launcher. See config/THIRD-PARTY.md."
+fi
+
+if "$dotfiles"; then
+    mirror "$c/dotfiles"
+    line='[ -f ~/.config/rice/shell.sh ] && . ~/.config/rice/shell.sh'
+    grep -qxF "$line" "$HOME/.bashrc" 2>/dev/null || printf '\n%s\n' "$line" >> "$HOME/.bashrc"
+    echo "Terminal setup copied. It only switches on inside Ghostty."
+fi
+
 # Optional: let Claude Code and Codex read and write the Dashboard notes (the "notes" MCP server)
 connect=$HOME/.local/share/gnome-shell/extensions/deskwidgets@local/notes-mcp-connect.sh
 if [ -t 0 ] && [ -f "$connect" ] && command -v claude >/dev/null && [ -f "$HOME/.codex/config.toml" ]; then

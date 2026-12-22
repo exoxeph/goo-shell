@@ -1,6 +1,6 @@
 # Third-party parts the goo desktop uses
 
-They are not stored in this repo. Reinstall them from their source, then run `tools/apply-config.sh` to restore their settings.
+They are not stored in this repo. Install them from their source; `tools/install.sh` lists any that are missing. Then run `tools/apply-config.sh` to restore their settings.
 
 ## GNOME Shell extensions (user-installed)
 
@@ -18,11 +18,7 @@ They are not stored in this repo. Reinstall them from their source, then run `to
 - `zorin-desktop-icons@zorinos.com`
 - `zorin-tiling-shell@zorinos.com`
 - `zorin-appindicator@zorinos.com`
-- `zorin-printers@zorinos.com`
 - `user-theme@gnome-shell-extensions.gcampax.github.com`
-- `drive-menu@gnome-shell-extensions.gcampax.github.com`
-- `x11gestures@joseexposito.github.io`
-- `GPU_profile_selector@lorenzo9904.gmail.com`
 
 ## Programs (installed in ~/.local/bin, not in git)
 

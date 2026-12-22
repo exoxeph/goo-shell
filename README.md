@@ -188,12 +188,26 @@ capture still works, with the text you type masked.
 | `extensions/deskwidgets@local` | Desktop widgets (Wi-Fi doctor, Updates), the dashboard (notes and board), and the `notes` MCP server |
 | `extensions/codepulse@local` | The GitHub badge and the repo tree (a GNOME port of Gitpulse, MIT) |
 | `greeter/` | The login screen: the goo greeter add-on and the login-screen theme |
-| `config/` | Settings for every add-on and the mirrored config files, plus [`THIRD-PARTY.md`](config/THIRD-PARTY.md) |
+| `config/` | Settings for every add-on (`dconf/`), the goo's own files (`home/`), the launcher theme (`launcher/`), the optional terminal setup (`dotfiles/`), and [`THIRD-PARTY.md`](config/THIRD-PARTY.md) |
 | `assets/` | The lock-screen picture, small fonts, and the showcase GIFs |
 | `tests/` | The headless GNOME Shell test harness and its scenarios |
 | `tools/` | Install and restore scripts, plus `tools/showcase/`, which makes the GIFs in this README |
 
 ## Install
+
+### You need
+
+- **Zorin OS 18** (GNOME Shell 46, Wayland). The goo is drawn on Zorin's own taskbar and menu, so other distros will
+  only get part of it.
+- **[Isle](https://github.com/zickrian/isle)** with its helper `isled`. This is the island everything pours out of.
+- **[Open Bar](https://github.com/neuromorph/openbar)**, **[Modern Clock](https://github.com/Tony-Rain/modern-clock-gnome)**
+  and **[Lock screen background](https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground)**.
+- Optional: **[Vicinae](https://github.com/vicinaehq/vicinae)** (the launcher the Super key opens out of the notch),
+  and **Node.js** at `/usr/bin/node` (only for letting Claude Code and Codex use the Dashboard notes).
+
+`tools/install.sh` checks for all of these when it finishes and lists anything missing, with a link for each.
+
+### Steps
 
 ```sh
 git clone https://github.com/exoxeph/goo-shell.git && cd goo-shell
@@ -206,13 +220,18 @@ Then log out and back in. On Wayland, the shell only loads extension code at log
 To change things later, open **Goo Shell settings…** from the bar-style menu (the grid button in the top bar), or run
 `gnome-extensions prefs goo-shell@local`. Every feature has its own switch.
 
-## Restore the whole look on a fresh Zorin install
+## Restore the whole look
 
-1. Install the third-party parts listed in [`config/THIRD-PARTY.md`](config/THIRD-PARTY.md): Isle, Open Bar, Modern
-   Clock and the lock-screen background add-on.
-2. Run `tools/install.sh --enable-all`, then `tools/apply-config.sh` to restore all the settings and config files.
+1. Install the parts under **You need** above.
+2. Run `tools/install.sh --enable-all`, then `tools/apply-config.sh`.
    - It asks for your **notes folder** (default `~/Notes`) and for the **project folders** the Code widget reads
      (default `~/Projects`, separated by commas). Set `NOTES_DIR` and `PROJECT_DIRS` to skip these questions.
+   - It sets up the goo look: add-on settings, the dark theme, the wallpaper, the bar style and a Super+Shift+I
+     shortcut that switches Isle's assistant. Your own shortcuts and add-ons are kept, and ours are added beside them.
+     It switches off only Zorin's own window effects that fight the goo (the dash, magic lamp and window-move effects).
+   - Any file it replaces is first backed up next to itself as `*.before-goo`.
+   - Add `--dotfiles` to also get the terminal setup (Ghostty, Starship, Atuin, ble.sh, Fastfetch). It only switches on
+     inside Ghostty.
    - It also offers to connect the notes to **Claude Code** and **Codex** through the `notes` MCP server.
 3. Set your city in **GNOME Weather**. Isle Home, the lock screen and the login screen all follow it.
 4. Run `pkexec greeter/system.sh` to install the login screen. It needs admin rights, and it also copies your GNOME
