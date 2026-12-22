@@ -1,0 +1,28 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.parasite" path="/org/gnome/shell/extensions/parasite/">
+    <key name="menus" type="b">
+      <default>true</default>
+      <summary>Menus</summary>
+    </key>
+    <key name="switcher" type="b">
+      <default>true</default>
+      <summary>Alt+Tab and pickers</summary>
+    </key>
+    <key name="dialogs" type="b">
+      <default>true</default>
+      <summary>Dialogs</summary>
+    </key>
+    <key name="windows" type="b">
+      <default>true</default>
+      <summary>Windows</summary>
+    </key>
+    <key name="overview" type="b">
+      <default>true</default>
+      <summary>Activities overview</summary>
+    </key>
+    <key name="island" type="b">
+      <default>true</default>
+      <summary>Island drips</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,9 @@
+Isle Home Controls
+Licensed under the GNU General Public License, version 3 or later.
+https://www.gnu.org/licenses/gpl-3.0.html
+
+Home layout and card lifecycle adapted from Isle 1.8.6, src/homeRules.js
+and src/pages/home.js, Copyright (C) 2026 zickrian, GPL-3.0-or-later.
+https://github.com/zickrian/isle
+Weather codes and request handling adapted from lockrice@local/dress.js.
+Weather data by Open-Meteo (https://open-meteo.com/), CC BY 4.0.

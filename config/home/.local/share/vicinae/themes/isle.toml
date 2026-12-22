@@ -1,0 +1,22 @@
+[meta]
+version = 1
+name = "Isle"
+description = "Black like the notch, with the lock screen's ice blue"
+variant = "dark"
+inherits = "vicinae-dark"
+
+[colors.core]
+accent = "#8fd8f2"
+accent_foreground = "#000000"
+background = "#000000"
+foreground = "#f2f4ff"
+secondary_background = "#000000"
+border = "#1c1c1e"
+
+[colors.main_window]
+border = "#000000"
+footer = { background = "#000000" }
+
+[colors.list.item.selection]
+background = "#2c2c2e"
+secondary_background = "#1c1c1e"

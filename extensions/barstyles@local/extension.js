@@ -1,0 +1,407 @@
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {Bezel} from './bezel.js';
+import {restore} from './settings.js';
+
+const STYLES = [
+    ['spread', 'Spread to the edges'],
+    ['grouped', 'Grouped round the island'],
+    ['capsule', 'One island'],
+    ['bezel', 'Bezel — A bezel the island drops out of'],
+];
+const GAP = 8;
+
+export default class BarStyles extends Extension {
+    enable() {
+        this._file = GLib.build_filenamev([GLib.get_user_config_dir(), 'barstyle']);
+        this._mode = 'spread';
+        try {
+            const saved = new TextDecoder().decode(GLib.file_get_contents(this._file)[1]).trim();
+            if (STYLES.some(([id]) => id === saved))
+                this._mode = saved;
+        } catch {
+            // no saved choice yet
+        }
+
+        this._warned = false;
+        this._bezel = null;
+        this._middle = this._lastIsland = null;
+        this._dead = new WeakSet();
+        this._moved = new Map();
+        // Isle may start after us on login or unlock.
+        this._waitUntil = GLib.get_monotonic_time() + 5000000;
+        this._restore();
+
+        this._capsule = new St.Widget({
+            style: 'background-color: #000000; border-radius: 0 0 18px 18px;',
+            visible: false,
+        });
+        Main.uiGroup.insert_child_below(this._capsule, Main.layoutManager.panelBox);
+
+        this._button = new PanelMenu.Button(0.5, 'Bar style');
+        this._button.add_child(new St.Icon({icon_name: 'view-grid-symbolic', style_class: 'system-status-icon'}));
+        this._items = new Map(STYLES.map(([id, label]) => {
+            const item = new PopupMenu.PopupMenuItem(label);
+            item.connect('activate', () => this._select(id));
+            item.connect('destroy', () => this._items.delete(id));
+            this._button.menu.addMenuItem(item);
+            return [id, item];
+        }));
+        this._button.connect('destroy', () => {
+            this._button = null;
+        });
+        Main.panel.addToStatusArea(this.uuid, this._button, 0, 'right');
+
+        // In the grouped and one-island looks most of the bar is empty, see-through space; GNOME still grabs the
+        // maximised window under a press there (to drag it off the bar), which makes it twitch on every stray click.
+        // Only the spread-out bar keeps that.
+        this._covered = new Map();
+        if (typeof Main.panel._tryDragWindow === 'function') {
+            const drag = Main.panel._tryDragWindow;
+            this._originalDrag = Object.getOwnPropertyDescriptor(Main.panel, '_tryDragWindow');
+            this._drag = event => this._mode === 'spread'
+                ? drag.call(Main.panel, event) : Clutter.EVENT_PROPAGATE;
+            Main.panel._tryDragWindow = this._drag;
+        }
+
+        if (GLib.getenv('SHOT_OUT') !== null) {
+            globalThis.__barstylesTest = {
+                setMode: id => this._select(id),
+                mode: () => this._mode,
+                corners: () => [...(this._bezel?.corners ?? [])],
+            };
+        }
+
+        // icons come and go and the island changes width, so keep the layout current
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            this._apply();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._apply();
+    }
+
+    disable() {
+        GLib.source_remove(this._timer);
+        if (GLib.getenv('SHOT_OUT') !== null)
+            delete globalThis.__barstylesTest;
+        if (this._drag && Main.panel._tryDragWindow === this._drag) {
+            if (this._originalDrag)
+                Object.defineProperty(Main.panel, '_tryDragWindow', this._originalDrag);
+            else
+                delete Main.panel._tryDragWindow;
+        }
+        this._drag = null;
+        this._leaveBezel();
+        this._watch(null);
+        this._uncover(new Set());
+        this._balance(false);
+        for (const box of [Main.panel._leftBox, Main.panel._rightBox]) {
+            box.remove_transition('translation-x');
+            box.translation_x = 0;
+            delete box._barstylesShift;
+        }
+        this._capsule.destroy();
+        this._button?.destroy();
+        this._capsule = this._button = null;
+    }
+
+    _select(id) {
+        if (!STYLES.some(([style]) => style === id))
+            throw new Error(`Unknown bar style ${id}`);
+        this._waitUntil = 0;
+        this._mode = id;
+        this._apply();
+        GLib.file_set_contents(this._file, this._mode);
+    }
+
+    _warn(error) {
+        if (!this._warned)
+            console.warn(`Bar Styles: ${error.message}`);
+        this._warned = true;
+    }
+
+    _restore() {
+        try {
+            restore();
+        } catch (error) {
+            this._warn(error);
+        }
+    }
+
+    _leaveBezel() {
+        this._bezel?.destroy();
+        this._bezel = null;
+        this._restore();
+    }
+
+    _syncBezel() {
+        if (this._mode !== 'bezel') {
+            if (this._bezel)
+                this._leaveBezel();
+            return;
+        }
+        try {
+            if (this._bezel) {
+                this._bezel.update(this._watched);
+            } else {
+                if (!this._watched && GLib.get_monotonic_time() < this._waitUntil)
+                    return;
+                this._bezel = new Bezel();
+                this._bezel.start(this._watched);
+            }
+        } catch (error) {
+            this._mode = 'grouped';
+            this._leaveBezel();
+            this._warn(error);
+        }
+    }
+
+    // Isle's island on screen, its curved shoulders included and a margin round it (while it grows it draws a little
+    // past its own size), as [left, right] in stage pixels; null if not there. Also starts following its size.
+    _island() {
+        const island = Main.layoutManager.uiGroup.get_children().find(a =>
+            !this._dead.has(a) && a.name === 'isleIsland');
+        this._watch(island);
+        if (!island?.visible || !island.mapped)
+            return null;
+        // the island's own size lags while it grows: what it holds is already laid out at the new size, so its
+        // reach is the widest of it and what it holds (two levels down)
+        let [left, right] = [Infinity, -Infinity];
+        const reach = (actor, depth) => {
+            if (!actor.visible)
+                return;
+            const [ax] = actor.get_transformed_position();
+            const [aw, ah] = actor.get_transformed_size();
+            if (Number.isFinite(ax) && aw > 1 && ah > 1) {
+                left = Math.min(left, ax);
+                right = Math.max(right, ax + aw);
+            }
+            if (depth > 0)
+                actor.get_children().forEach(child => reach(child, depth - 1));
+        };
+        reach(island, 2);
+        if (!Number.isFinite(left) || right <= left)
+            return null;
+        const [x, w] = [left, right - left];
+        // only while its size is changing (and a moment after) does it draw past its own size: a margin then; at
+        // rest its own edge, so the icons sitting right beside it stay
+        const now = GLib.get_monotonic_time();
+        if (this._lastIsland?.[0] !== x || this._lastIsland?.[1] !== x + w) {
+            this._lastIsland = [x, x + w];
+            this._islandMoved = now;
+        }
+        const changing = now - (this._islandMoved ?? 0) < 400000;
+        const margin = changing ? 48 * St.ThemeContext.get_for_stage(global.stage).scale_factor : 0;
+        return [x - margin, x + w + margin];
+    }
+
+    // whether the pointer is on Isle's island (all of it, as big as it is drawn right now)
+    _hoveringIsland() {
+        const island = this._watched;
+        if (!island?.visible || !island.mapped)
+            return false;
+        const [x, y] = island.get_transformed_position();
+        const [w, h] = island.get_transformed_size();
+        const [px, py] = global.get_pointer();
+        return px >= x && px <= x + w && py >= y && py <= y + h;
+    }
+
+    // the island grows fast: what it covers is looked at again as soon as its size changes, not on the next tick
+    _watch(island) {
+        if (island === this._watched)
+            return;
+        if (this._watched) {
+            this._watched.disconnect(this._watchId);
+            this._watched.disconnect(this._destroyId);
+        }
+        this._watched = island ?? null;
+        this._watchId = island?.connect('notify::allocation', () => this._cover(this._island())) ?? 0;
+        this._destroyId = island?.connect('destroy', () => {
+            this._dead.add(island);
+            this._watched = null;
+            this._uncover(new Set());
+        }) ?? 0;
+    }
+
+    // slides a side to its place instead of jumping there (the island grows and shrinks smoothly too)
+    _shift(box, to) {
+        if (box._barstylesShift === to)
+            return;
+        // the first placement after login or unlock is instant: the icons are simply where they belong, instead of
+        // sliding in from the bar's ends every time the screen is unlocked
+        const first = box._barstylesShift === undefined;
+        box._barstylesShift = to;
+        box.remove_transition('translation-x');
+        if (first)
+            box.translation_x = to;
+        else
+            box.ease({translation_x: to, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+
+    // Isle draws over the icons itself. Give it a little room for clicks and hovers without hiding anything.
+    _cover(island) {
+        const under = new Set();
+        // Anything inside can take clicks on its own, and children can come and go while covered.
+        const include = actor => {
+            if (this._dead.has(actor))
+                return;
+            under.add(actor);
+            actor.get_children().forEach(include);
+        };
+        if (island) {
+            for (const box of [Main.panel._leftBox, Main.panel._rightBox]) {
+                // where each icon will be once its side has slid to its place
+                const shift = (box._barstylesShift ?? 0) - box.translation_x;
+                for (const item of box.get_children()) {
+                    if (this._dead.has(item) || !item.visible || !item.mapped)
+                        continue;
+                    const [x] = item.get_transformed_position();
+                    const [w] = item.get_transformed_size();
+                    if (w > 1 && x + shift < island[1] && x + shift + w > island[0])
+                        include(item);
+                }
+            }
+        }
+        // A reactive change can dismiss a menu. Watch the whole set before changing any of it.
+        for (const actor of under) {
+            if (this._dead.has(actor))
+                continue;
+            if (!this._covered.has(actor)) {
+                const id = actor.connect('destroy', () => {
+                    this._dead.add(actor);
+                    this._covered.delete(actor);
+                });
+                this._covered.set(actor, {reactive: actor.reactive, id});
+            }
+        }
+        this._uncover(under);
+        for (const actor of under) {
+            if (this._covered.has(actor))
+                actor.reactive = false;
+        }
+    }
+
+    // Give each actor back its own setting, even if it has since moved to another icon.
+    _uncover(keep) {
+        for (const [actor, {reactive, id}] of this._covered) {
+            if (keep.has(actor))
+                continue;
+            this._covered.delete(actor);
+            actor.disconnect(id);
+            actor.reactive = reactive;
+        }
+    }
+
+    // Move the icons nearest the notch to the left until both sides weigh about the same.
+    _balance(split) {
+        const left = Main.panel._leftBox, right = Main.panel._rightBox;
+        // A panel item can go away while it lives on the other side, even between ticks.
+        const forget = actor => {
+            actor.disconnect(this._moved.get(actor));
+            this._moved.delete(actor);
+        };
+        for (const actor of this._moved.keys()) {
+            if (actor.get_parent() !== left)
+                forget(actor);
+        }
+        const children = right.get_children().filter(a => !this._dead.has(a));
+        const quick = Main.panel.statusArea.quickSettings?.container;
+        const items = [...this._moved.keys(), ...children.filter(a => a !== quick)];
+        const width = a => !this._dead.has(a) && a.visible ? a.get_preferred_width(-1)[1] : 0;
+        const sum = list => list.reduce((s, a) => s + width(a), 0);
+        const own = sum(left.get_children().filter(a => !this._moved.has(a)));
+        let best = 0;
+        if (split && children.includes(quick)) {
+            let smallest = Infinity;
+            for (let k = 0; k <= items.length; k++) {
+                const diff = Math.abs(own + sum(items.slice(0, k)) - (width(quick) + sum(items.slice(k))));
+                if (diff < smallest) {
+                    smallest = diff;
+                    best = k;
+                }
+            }
+        }
+        const toLeft = items.slice(0, best);
+        for (const a of items.slice(best).reverse()) {
+            if (this._moved.has(a)) {
+                left.remove_child(a);
+                if (this._moved.has(a)) {
+                    forget(a);
+                    right.insert_child_at_index(a, 0);
+                }
+            }
+        }
+        for (const a of toLeft) {
+            if (!this._dead.has(a) && !this._moved.has(a) && right.get_children().includes(a)) {
+                this._moved.set(a, a.connect('destroy', () => {
+                    this._dead.add(a);
+                    this._moved.delete(a);
+                }));
+                right.remove_child(a);
+                if (this._moved.has(a))
+                    left.add_child(a);
+            }
+        }
+    }
+
+    _apply() {
+        const panel = Main.panel;
+        const left = panel._leftBox, center = panel._centerBox, right = panel._rightBox;
+        const island = this._island();
+        this._syncBezel();
+        const grouped = this._mode === 'grouped' || this._mode === 'capsule';
+        for (const [id, item] of this._items)
+            item.setOrnament(id === this._mode ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
+        this._balance(grouped);
+
+        let leftShift = 0, rightShift = 0, start = 0, end = 0;
+        // the icons gather round the middle of the bar, where Isle keeps room for its island at rest; when the island
+        // grows over them for a moment (hovered, an alert) they stay put, hidden under it and taking no clicks
+        let [middleStart, middleEnd] = [center.x, center.x + center.width];
+        // While the bar re-lays itself out (a menu or the overview opening, the screen locking) its boxes can report a
+        // stale place for a frame, e.g. the right-hand group at x = 0 or an empty middle. Taking that at face value
+        // sent a group flying to the bar's end and back. Hold the icons where they are until the layout makes sense.
+        const settled = center.width > 0 && middleStart > 0 && left.x + left.width <= middleStart + 1 &&
+            right.x >= middleEnd - 1;
+        if (grouped && !settled) {
+            this._cover(island);
+            return;
+        }
+        // Isle makes room in the middle as it grows; while the pointer is on it (a hover that will pass) the icons
+        // stay where they are and the island grows over them, instead of sliding out and back. A lasting change
+        // (music, a longer clock) is followed once the pointer is elsewhere.
+        if (this._hoveringIsland() && this._middle)
+            [middleStart, middleEnd] = this._middle;
+        else
+            this._middle = [middleStart, middleEnd];
+        if (grouped && middleEnd > middleStart) {
+            const gap = GAP * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            const leftWidth = Math.min(left.width, left.get_preferred_width(-1)[1]);
+            const rightWidth = Math.min(right.width, right.get_preferred_width(-1)[1]);
+            // never further out than their own place at the bar's ends
+            leftShift = Math.max(0, Math.round(middleStart - gap - (left.x + leftWidth)));
+            rightShift = Math.min(0, Math.round(middleEnd + gap - (right.x + right.width - rightWidth)));
+            // as impasto does: both sides get the wider one's room, so the notch stays in the middle
+            const half = Math.max(leftWidth, rightWidth) + 2 * gap;
+            start = middleStart - half;
+            end = middleEnd + half;
+        }
+        this._shift(left, leftShift);
+        this._shift(right, rightShift);
+        this._cover(island);
+
+        const box = Main.layoutManager.panelBox;
+        const show = this._mode === 'capsule' && end > start && box.visible && !Main.overview.visible;
+        this._capsule.visible = show;
+        if (show) {
+            this._capsule.set_position(box.x + panel.x + start, box.y);
+            this._capsule.set_size(end - start, panel.height);
+        }
+    }
+}

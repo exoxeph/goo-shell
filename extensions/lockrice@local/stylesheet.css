@@ -1,0 +1,6 @@
+
+.unlock-dialog-clock-date { font-family: Inter; font-size: 20pt; font-weight: 400; color: #8fd8f2; }
+.unlock-dialog-clock-hint { color: rgba(233,248,255,0.7); }
+.unlock-dialog StEntry { background-color: rgba(14,14,24,0.72); border: 1px solid rgba(143,216,242,0.5); border-radius: 999px; color: #ffffff; }
+.unlock-dialog StEntry:focus { border-color: #8fd8f2; box-shadow: 0 0 14px rgba(143,216,242,0.55); }
+.unlock-dialog .user-icon { border: 3px solid #8fd8f2; box-shadow: 0 0 22px rgba(143,216,242,0.5); }

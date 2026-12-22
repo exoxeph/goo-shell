@@ -1,0 +1,7 @@
+schemas/gschemas.compiled
+tests/out/
+**/tests/tmp-*
+__pycache__/
+*.bak
+greeter/gdm-theme/theme.gresource
+specs/

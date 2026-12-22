@@ -1,0 +1,11 @@
+#!/bin/sh
+# Flip Isle's assistant between Claude Code and Codex (or set the one given).
+s="$HOME/.local/share/gnome-shell/extensions/isle@zickrian.github.io/schemas"
+I=org.gnome.shell.extensions.isle
+case "$1" in
+    claude|codex) next=$1 ;;
+    *) if [ "$(gsettings --schemadir "$s" get $I voice-provider)" = "'claude'" ]; then next=codex; else next=claude; fi ;;
+esac
+gsettings --schemadir "$s" set $I voice-provider "$next"
+[ "$next" = claude ] && name="Claude Code" || name="Codex"
+notify-send -a Isle "Isle assistant" "Now using $name"

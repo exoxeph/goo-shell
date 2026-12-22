@@ -1,0 +1,6 @@
+update_check = false
+auto_sync = false
+# Enter puts the found command on the line so it can be read first; Enter again runs it
+enter_accept = false
+style = "compact"
+inline_height = 20

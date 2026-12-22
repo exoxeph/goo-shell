@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Switch Isle AI
+Comment=Toggle between Claude Code and Codex
+Icon=system-switch-user
+Exec=@HOME@/.local/bin/isle-switch-ai
+Actions=claude;codex;
+
+[Desktop Action claude]
+Name=Use Claude Code
+Exec=@HOME@/.local/bin/isle-switch-ai claude
+
+[Desktop Action codex]
+Name=Use Codex
+Exec=@HOME@/.local/bin/isle-switch-ai codex

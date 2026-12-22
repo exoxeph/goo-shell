@@ -1,0 +1,293 @@
+import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk';
+import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+const BUS = 'org.gnome.Shell.Extensions';
+const PATH = '/org/gnome/Shell/Extensions';
+const ACTIVE = 1;
+const ERROR = 3;
+const UNINSTALLED = 99;
+
+const GROUPS = [
+    ['Island & bar', [
+        ['barstyles@local', 'Top bar styles', 'Choose how the top bar fits around the island', 'view-grid'],
+        ['blobbar@local', 'Taskbar goo', 'Make the taskbar swell under the pointer', 'input-mouse'],
+        ['barstats@local', 'Taskbar stats', 'Show processor, memory and network use', 'utilities-system-monitor'],
+        ['notchlaunch@local', 'Super-key launcher', 'Press Super to open Vicinae from the island', 'system-search'],
+        ['islehome@local', 'Isle Home control centre', 'Put quick controls and weather on the island', 'preferences-system'],
+    ]],
+    ['Goo motion', [
+        ['parasite@local', 'Parasite', 'Add flowing motion to the desktop', 'preferences-desktop-effects', [
+            ['menus', 'Menus', 'Grow menus out of their buttons', 'open-menu'],
+            ['switcher', 'Alt+Tab and pickers', 'Hang the app switcher from the island', 'view-dual'],
+            ['dialogs', 'Dialogs', 'Hang prompts from the island', 'dialog-question'],
+            ['windows', 'Windows', 'Show goo as windows open and close', 'window-new'],
+            ['overview', 'Activities overview', 'Attach search and workspaces to the island', 'view-grid'],
+            ['island', 'Island drips', 'Drip goo as the island changes size', 'weather-showers'],
+        ]],
+    ]],
+    ['Lock screen', [
+        ['lockrice@local', 'Lock screen style', 'Show pixel rain and a custom clock', 'system-lock-screen'],
+    ]],
+    ['Desktop', [
+        ['deskwidgets@local', 'Widgets & dashboard', 'Show cards and shortcuts on the desktop', 'user-desktop', [
+            ['wifi-enabled', 'Wi-Fi', 'Show connection details and diagnostics', 'network-wireless'],
+            ['updates-enabled', 'Updates', 'Show available software updates', 'software-update-available'],
+        ]],
+        ['codepulse@local', 'Code / GitHub', 'Check GitHub and local branches from the top bar', 'utilities-terminal'],
+    ]],
+    ['Also used (third-party)', [
+        ['isle@zickrian.github.io', 'Isle', 'Show the interactive island in the top bar', 'view-continuous'],
+        ['openbar@neuromorph', 'Open Bar', 'Customise panel and menu colours', 'applications-graphics'],
+        ['modernclock@gnome-port', 'Modern Clock', 'Change how the clock looks', 'preferences-system-time'],
+        ['unlockDialogBackground@sun.wxg@gmail.com', 'Unlock Dialog Background', 'Choose the background behind the unlock prompt', 'preferences-desktop-wallpaper'],
+    ]],
+];
+
+const PRESETS = [
+    ['Everything on', null],
+    ['Calm - no goo motion', ['parasite@local']],
+    ['Battery saver', ['blobbar@local', 'deskwidgets@local', 'codepulse@local']],
+];
+
+function switchRow(title, subtitle, icon) {
+    const row = new Adw.SwitchRow({
+        title: GLib.markup_escape_text(title, -1), subtitle, sensitive: false,
+    });
+    row.add_prefix(new Gtk.Image({icon_name: icon + '-symbolic'}));
+    return row;
+}
+
+function loadSettings(uuid, path) {
+    if (!path)
+        return null;
+    try {
+        const source = Gio.SettingsSchemaSource.new_from_directory(
+            GLib.build_filenamev([path, 'schemas']), Gio.SettingsSchemaSource.get_default(), false);
+        const schema = source.lookup('org.gnome.shell.extensions.' + uuid.split('@')[0], false);
+        if (schema)
+            return new Gio.Settings({settings_schema: schema});
+    } catch (error) {
+        console.warn(uuid + ' settings unavailable', error.message);
+    }
+    return null;
+}
+
+class Controller {
+    constructor(window) {
+        this.window = window;
+        window.title = 'Goo Shell';
+        const page = new Adw.PreferencesPage({title: 'Goo Shell'});
+        window.add(page);
+        this.entries = new Map();
+        this.cancel = new Gio.Cancellable();
+        this.bus = Gio.DBus.session;
+
+        this.presets = new Adw.PreferencesGroup({title: 'Presets', sensitive: false});
+        page.add(this.presets);
+        for (const [name, targets] of PRESETS) {
+            const row = new Adw.ActionRow({title: name, activatable: true});
+            row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+            row.connect('activated', () => this.confirm(name, targets));
+            this.presets.add(row);
+        }
+        for (const [title, features] of GROUPS) {
+            const group = new Adw.PreferencesGroup({title});
+            page.add(group);
+            for (const feature of features)
+                this.addFeature(group, ...feature);
+        }
+
+        const signal = this.bus.signal_subscribe(BUS, BUS, 'ExtensionStateChanged',
+            PATH, null, Gio.DBusSignalFlags.NONE, (_bus, _sender, _path, _iface, _name, params) => {
+                const [uuid] = params.deepUnpack();
+                const entry = this.entries.get(uuid);
+                if (entry)
+                    this.refresh(entry);
+            });
+        window.connect('close-request', () => {
+            this.cancel.cancel();
+            this.bus.signal_unsubscribe(signal);
+            return false;
+        });
+        Promise.all(Array.from(this.entries.values(), entry => this.refresh(entry))).then(() => {
+            if (!this.cancel.is_cancelled())
+                this.presets.sensitive = true;
+        });
+    }
+
+    call(method, uuid) {
+        const args = method === 'OpenExtensionPrefs'
+            ? new GLib.Variant('(ssa{sv})', [uuid, '', {}])
+            : new GLib.Variant('(s)', [uuid]);
+        return new Promise((resolve, reject) => {
+            this.bus.call(BUS, PATH, BUS, method, args, null, Gio.DBusCallFlags.NONE,
+                -1, this.cancel, (bus, result) => {
+                    try {
+                        resolve(bus.call_finish(result).recursiveUnpack()[0]);
+                    } catch (error) {
+                        reject(error);
+                    }
+                });
+        });
+    }
+
+    toast(message) {
+        if (!this.cancel.is_cancelled())
+            this.window.add_toast(new Adw.Toast({title: GLib.markup_escape_text(message, -1)}));
+    }
+
+    addFeature(group, uuid, title, subtitle, icon, parts = []) {
+        const row = switchRow(title, 'Checking…', icon);
+        const gear = new Gtk.Button({
+            icon_name: 'emblem-system-symbolic', tooltip_text: 'Open settings for ' + title,
+            valign: Gtk.Align.CENTER, css_classes: ['flat'], visible: false,
+        });
+        gear.connect('clicked', () => {
+            this.call('OpenExtensionPrefs', uuid).catch(error => this.toast(error.message));
+        });
+        row.add_suffix(gear);
+        group.add(row);
+        const children = parts.map(([key, label, hint, symbol]) => {
+            const child = switchRow(label, hint, symbol);
+            child.margin_start = 32;
+            group.add(child);
+            return {key, label, hint, row: child};
+        });
+        const entry = {uuid, title, subtitle, row, gear, children, revision: 0};
+        this.entries.set(uuid, entry);
+        row.connect('notify::active', () => {
+            if (!entry.syncing && row.sensitive && row.active !== entry.active)
+                this.toggle(entry, row.active);
+        });
+    }
+
+    async refresh(entry) {
+        const revision = ++entry.revision;
+        let info;
+        try {
+            info = await this.call('GetExtensionInfo', entry.uuid);
+        } catch (error) {
+            if (!this.cancel.is_cancelled() && revision === entry.revision) {
+                entry.row.subtitle = 'Could not reach GNOME Shell';
+                entry.row.sensitive = false;
+                for (const child of entry.children)
+                    child.row.sensitive = false;
+                console.warn(error.message);
+            }
+            return;
+        }
+        if (revision !== entry.revision || this.cancel.is_cancelled())
+            return;
+
+        const installed = Boolean(info.uuid) && info.state !== UNINSTALLED;
+        // A failed extension may still be enabled. Allow switching it off.
+        entry.active = installed && (info.state === ACTIVE ||
+            (info.state === ERROR && Boolean(info.enabled)));
+        entry.syncing = true;
+        entry.row.active = entry.active;
+        entry.syncing = false;
+        entry.row.subtitle = !installed ? 'not installed' : info.state === ERROR
+            ? '<span foreground="#e01b24">failed to load</span>' : entry.subtitle;
+        entry.gear.visible = installed && Boolean(info.hasPrefs);
+        entry.row.sensitive = installed && !entry.busy;
+
+        if (!entry.children.length)
+            return;
+        const path = installed ? info.path : null;
+        if (path !== entry.path || !entry.settings) {
+            entry.path = path;
+            entry.settings = loadSettings(entry.uuid, path);
+            for (const child of entry.children) {
+                if (child.bound)
+                    Gio.Settings.unbind(child.row, 'active');
+                child.bound = entry.settings?.settings_schema.has_key(child.key) ?? false;
+                child.row.subtitle = child.bound ? child.hint : 'Settings unavailable';
+                if (child.bound) {
+                    entry.settings.bind(child.key, child.row, 'active',
+                        Gio.SettingsBindFlags.NO_SENSITIVITY);
+                } else {
+                    child.row.active = false;
+                }
+            }
+        }
+        for (const child of entry.children) {
+            child.row.sensitive = installed && info.state === ACTIVE && !entry.busy && child.bound &&
+                entry.settings.is_writable(child.key);
+        }
+    }
+
+    async toggle(entry, active) {
+        entry.busy = true;
+        entry.row.sensitive = false;
+        for (const child of entry.children)
+            child.row.sensitive = false;
+        try {
+            if (!await this.call(active ? 'EnableExtension' : 'DisableExtension', entry.uuid))
+                this.toast('Could not change ' + entry.title);
+        } catch (error) {
+            this.toast(error.message);
+        } finally {
+            entry.busy = false;
+            if (!this.cancel.is_cancelled())
+                await this.refresh(entry);
+        }
+    }
+
+    confirm(name, targets) {
+        const enable = targets === null;
+        const changes = [];
+        for (const entry of this.entries.values()) {
+            if (!entry.row.sensitive || !(enable ? entry.uuid.endsWith('@local') : targets.includes(entry.uuid)))
+                continue;
+            if (entry.active !== enable)
+                changes.push({entry, label: entry.title});
+            if (enable) {
+                for (const child of entry.children) {
+                    if (child.bound && !child.row.active && entry.settings.is_writable(child.key))
+                        changes.push({entry, child, label: entry.title + ' — ' + child.label});
+                }
+            }
+        }
+        const dialog = new Adw.MessageDialog({
+            transient_for: this.window, modal: true, heading: name,
+            body: changes.length
+                ? (enable ? 'Turn on\n' : 'Turn off\n') + changes.map(c => '• ' + c.label).join('\n')
+                : 'No changes needed.',
+        });
+        dialog.add_response('cancel', changes.length ? 'Cancel' : 'Close');
+        dialog.close_response = 'cancel';
+        if (changes.length) {
+            dialog.add_response('apply', 'Apply');
+            dialog.set_response_appearance('apply', Adw.ResponseAppearance.SUGGESTED);
+        }
+        dialog.connect('response', async (_dialog, response) => {
+            if (response !== 'apply')
+                return;
+            this.presets.sensitive = false;
+            for (const {entry, child} of changes) {
+                if (this.cancel.is_cancelled())
+                    return;
+                if (!entry.row.sensitive)
+                    continue;
+                if (child) {
+                    if (!child.bound || !entry.settings.set_boolean(child.key, true))
+                        this.toast('Could not change ' + child.label);
+                } else if (entry.active !== enable) {
+                    await this.toggle(entry, enable);
+                }
+            }
+            if (!this.cancel.is_cancelled())
+                this.presets.sensitive = true;
+        });
+        dialog.present();
+    }
+}
+
+export default class GooPreferences extends ExtensionPreferences {
+    fillPreferencesWindow(window) {
+        new Controller(window);
+    }
+}

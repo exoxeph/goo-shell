@@ -1,0 +1,33 @@
+<schemalist>
+    <schema id="org.gnome.shell.extensions.islehome" path="/org/gnome/shell/extensions/islehome/">
+        <key name="layout" type="s">
+            <choices>
+                <choice value="control-centre"/>
+                <choice value="isle-row"/>
+            </choices>
+            <default>'control-centre'</default>
+            <summary>Home layout</summary>
+        </key>
+        <key name="controls" type="b">
+            <default>true</default>
+            <summary>Show controls</summary>
+        </key>
+        <key name="weather" type="b">
+            <default>true</default>
+            <summary>Show the weather for the city set in GNOME Weather</summary>
+        </key>
+        <key name="actions" type="b">
+            <default>true</default>
+            <summary>Show session actions</summary>
+        </key>
+        <key name="pill-click" type="s">
+            <choices>
+                <choice value="island-home"/>
+                <choice value="nothing"/>
+                <choice value="gnome-menu"/>
+            </choices>
+            <default>'island-home'</default>
+            <summary>Primary click on Quick Settings</summary>
+        </key>
+    </schema>
+</schemalist>

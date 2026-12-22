@@ -1,0 +1,17 @@
+{
+  "$schema": "https://vicinae.com/schemas/config.json",
+  "telemetry": { "system_info": false },
+  "input_server": { "enabled": false },
+  "favicon_service": "none",
+  "tray": { "enabled": false },
+  "updates": { "show_notice": false },
+  "close_on_focus_loss": true,
+  "pop_to_root_on_close": true,
+  "escape_key_behavior": "close_window",
+  "theme": { "dark": { "name": "isle", "icon_theme": "auto" }, "light": { "name": "isle", "icon_theme": "auto" } },
+  "launcher_window": {
+    "opacity": 1,
+    "rounding": 24,
+    "client_side_decorations": { "enabled": true, "border_width": 0, "shadow_size": 0 }
+  }
+}

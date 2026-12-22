@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.codepulse" path="/org/gnome/shell/extensions/codepulse/">
+    <key name="auto-fetch" type="b">
+      <default>true</default>
+      <summary>Fetch from GitHub in the background</summary>
+      <description>Runs git fetch --prune every 5 minutes per repo. It only updates remote-tracking branches.</description>
+    </key>
+    <key name="repo-folders" type="as">
+      <default>['~/Projects', '~/Desktop']</default>
+      <summary>Folders searched for git repos (up to 3 levels deep)</summary>
+    </key>
+    <key name="badge-local" type="b">
+      <default>true</default>
+      <summary>Count repos with commits not pushed in the top-bar badge</summary>
+    </key>
+    <key name="projects-dir" type="s">
+      <default>'~/Projects'</default>
+      <summary>Deprecated: the old single projects folder, moved into repo-folders once</summary>
+    </key>
+    <key name="tree-repo" type="s">
+      <default>''</default>
+      <summary>Repo shown on the Tree tab (its path; empty = All repos)</summary>
+    </key>
+    <key name="quiet-hours-start" type="s">
+      <default>'22:00'</default>
+      <summary>Quiet hours start (HH:MM, same as end = off)</summary>
+    </key>
+    <key name="quiet-hours-end" type="s">
+      <default>'08:00'</default>
+      <summary>Quiet hours end (HH:MM)</summary>
+    </key>
+    <key name="notify" type="b">
+      <default>true</default>
+      <summary>Desktop notification for new things that need you</summary>
+    </key>
+    <key name="use-gh-cli" type="b">
+      <default>false</default>
+      <summary>Use the GitHub CLI login (gh auth token)</summary>
+    </key>
+    <key name="inbox-interval" type="i">
+      <range min="30" max="3600"/>
+      <default>60</default>
+      <summary>Inbox poll interval (seconds)</summary>
+    </key>
+    <key name="search-interval" type="i">
+      <range min="60" max="3600"/>
+      <default>180</default>
+      <summary>Pull request and issue search interval (seconds)</summary>
+    </key>
+    <key name="actions-interval" type="i">
+      <range min="60" max="3600"/>
+      <default>300</default>
+      <summary>Actions poll interval (seconds)</summary>
+    </key>
+    <key name="profile-interval" type="i">
+      <range min="300" max="86400"/>
+      <default>1800</default>
+      <summary>Profile refresh interval (seconds)</summary>
+    </key>
+    <key name="status-interval" type="i">
+      <range min="60" max="3600"/>
+      <default>180</default>
+      <summary>GitHub status refresh interval (seconds)</summary>
+    </key>
+    <key name="fetch-interval" type="i">
+      <range min="120" max="3600"/>
+      <default>300</default>
+      <summary>Background git fetch interval (seconds)</summary>
+    </key>
+    <key name="last-looked" type="x">
+      <default>0</default>
+      <summary>When the inbox was last opened (ms since epoch)</summary>
+    </key>
+    <key name="token-serial" type="i">
+      <default>0</default>
+      <summary>Bumped by the settings window when the keyring token changes (the token itself is never stored here)</summary>
+    </key>
+  </schema>
+</schemalist>

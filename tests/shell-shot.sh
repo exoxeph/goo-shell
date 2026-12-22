@@ -1,0 +1,67 @@
+#!/bin/bash
+# Runs a throwaway headless GNOME Shell with this user's add-ons, skins and settings plus the test driver.
+# usage: shell-shot.sh <output folder>      (needs: gnome-shell, dbus-run-session)
+set -euo pipefail
+OUT=$(realpath -m "$1"); mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/log.txt "$OUT"/shell.log
+HERE=$(dirname "$(realpath "$0")")
+T=$(mktemp -d "${TMPDIR:-/tmp}/shellshot.XXXXXX"); trap 'rm -rf "$T"' EXIT
+H="$T/home"; mkdir -p "$H/.local/share/gnome-shell/extensions" "$H/.config/glib-2.0/settings" "$T/run" "$H/Pictures"
+chmod 700 "$T/run"
+cp -a ~/.local/share/gnome-shell/extensions/. "$H/.local/share/gnome-shell/extensions/"
+cp -a "$HERE/shot@test" "$H/.local/share/gnome-shell/extensions/"
+# STAGE=<folder>: test the add-ons in that folder instead of the live ones
+if [ -n "${STAGE:-}" ]; then
+  for d in "$STAGE"/*@*/; do rm -rf "$H/.local/share/gnome-shell/extensions/$(basename "$d")"; cp -a "$d" "$H/.local/share/gnome-shell/extensions/"; done
+fi
+[ -d ~/.local/share/skins ] && cp -a ~/.local/share/skins "$H/.local/share/"
+[ -d ~/.local/share/fonts ] && cp -a ~/.local/share/fonts "$H/.local/share/"
+[ -d ~/.config/rice ] && cp -a ~/.config/rice "$H/.config/"
+cp -a ~/Pictures/lockscreen-cat.png "$H/Pictures/" 2>/dev/null || true
+cp -a ~/.config/background "$H/.config/" 2>/dev/null || true
+cp -a ~/.config/barstyle "$H/.config/" 2>/dev/null || true
+# the laptop runs at 200%: the same for the virtual monitor (its id comes from Mutter's GetCurrentState)
+cat > "$H/.config/monitors.xml" <<'XML'
+<monitors version="2"><configuration><logicalmonitor><x>0</x><y>0</y><scale>2</scale><primary>yes</primary>
+<monitor><monitorspec><connector>Meta-0</connector><vendor>MetaVendor</vendor><product>MetaVirtualMonitor</product><serial>0x00</serial></monitorspec>
+<mode><width>3840</width><height>2400</height><rate>60.000</rate></mode></monitor></logicalmonitor></configuration></monitors>
+XML
+# the real settings, as a keyfile, plus the driver switched on
+dconf dump / > "$H/.config/glib-2.0/settings/keyfile"
+EXTRA_UUIDS="${EXTRA_UUIDS:-}" DISABLE_UUIDS="${DISABLE_UUIDS:-}" KEYFILE_SET="${KEYFILE_SET:-}" python3 -I - "$H/.config/glib-2.0/settings/keyfile" <<'PY'
+import configparser, sys, ast
+p = sys.argv[1]
+c = configparser.RawConfigParser(strict=False, interpolation=None); c.optionxform = str
+c.read(p)
+s = 'org/gnome/shell'
+lst = lambda k: ast.literal_eval(c.get(s, k).replace('@as ', '')) if c.has_option(s, k) else []
+import os
+off_now = os.environ.get('DISABLE_UUIDS', '').split()
+on = [u for u in lst('enabled-extensions') if u not in off_now] + ['shot@test'] + [u for u in os.environ.get('EXTRA_UUIDS', '').split() if u]
+c.set(s, 'enabled-extensions', str(on))
+# a stale "switched off" entry beats the enabled list: drop any for extensions that should run
+c.set(s, 'disabled-extensions', str([e for e in lst('disabled-extensions') if e not in on]))
+c.set(s, 'disable-user-extensions', 'false')
+# the taskbar remembers the real monitor's id; the virtual one is called differently (handoff note)
+for sec in c.sections():
+    for k, v in c.items(sec):
+        if 'SHP-0x00000000' in v:
+            c.set(sec, k, v.replace('SHP-0x00000000', 'MetaVendor-0x00'))
+# KEYFILE_SET="group:key=value;...": test-only setting changes
+for item in [i for i in os.environ.get('KEYFILE_SET', '').split(';') if i.strip()]:
+    group, rest = item.split(':', 1)
+    key, value = rest.split('=', 1)
+    if not c.has_section(group):
+        c.add_section(group)
+    c.set(group, key, value)
+with open(p, 'w') as f: c.write(f, space_around_delimiters=False)
+PY
+# --mode=zorin: Zorin's own add-ons (taskbar, menu, desktop icons) only load in Zorin's session mode
+env -i HOME="$H" USER="$USER" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$T/run" \
+    XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_DATA_DIRS=/usr/local/share:/usr/share \
+    GSETTINGS_BACKEND=keyfile SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" \
+    dbus-run-session -- timeout -k 5 ${SHOT_TIMEOUT:-180} gnome-shell --headless --wayland --no-x11 --mode=zorin \
+    --virtual-monitor 3840x2400 > "$OUT/shell.log" 2>&1 || true
+# timeout can kill dbus-run-session and leave the shell running on the iGPU: make sure it is gone
+sleep 1; ! pgrep -af "gnome-shell --headless" || echo "WARNING: a headless shell is still running"
+ls "$OUT"/*.png >/dev/null 2>&1 || { echo "no screenshots; see $OUT/shell.log"; exit 1; }
+cat "$OUT/log.txt"

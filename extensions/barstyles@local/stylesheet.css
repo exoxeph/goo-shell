@@ -1,0 +1,37 @@
+/* Fill the whole panel allocation, including Open Bar's outer margins.
+ * Keep the panel's bottom and the start of Isle's shoulders on the same row. */
+#panelBox.barstyles-bezel.openbar,
+#panelBox.barstyles-bezel,
+#panelBox.barstyles-bezel #panel {
+    background-color: #000000 !important;
+    background-gradient-direction: none;
+    border-radius: 0 !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
+    transition-duration: 0ms !important;
+}
+
+#panelBox.barstyles-bezel #panel {
+    margin: 0 !important;
+    color: white !important;
+}
+
+#panelBox.barstyles-bezel #panel .panel-button,
+#panelBox.barstyles-bezel #panel .panel-button .clock {
+    background-color: transparent !important;
+    background-gradient-direction: none;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+#panelBox.barstyles-bezel #panel .panel-button,
+#panelBox.barstyles-bezel #panel StLabel,
+#panelBox.barstyles-bezel #panel StIcon {
+    color: white !important;
+}
+
+#panelBox.barstyles-bezel #panel .panel-button:hover,
+#panelBox.barstyles-bezel #panel .panel-button:focus,
+#panelBox.barstyles-bezel #panel .panel-button:checked {
+    background-color: rgba(255, 255, 255, 0.17) !important;
+}

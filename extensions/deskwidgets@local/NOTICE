@@ -1,0 +1,15 @@
+Desktop Widgets (deskwidgets@local)
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Original implementation based on the supplied desktop widgets plan and Wi-Fi
+doctor artwork. Local IsleHome provided a style reference. Desktop detection
+follows Zorin Desktop Icons' desktopManager.js and desktopGrid.js title
+conventions. No desktop-icons code, artwork or third-party libraries bundled.
+
+Uses GNOME Shell 46, NetworkManager (libnm), iputils ping and libsoup 3.
+Normal monitoring sends ICMP probes to the gateway and configured test host.
+The optional speed test transfers 25 MB down and 10 MB up via speed.cloudflare.com.
+
+Dashboard bundles adapted goo.js, growth.js and shader.js from parasite@local
+(shader helper copyright 2026 zickrian). Discovery follows codepulse@local.
+Screen share tracking follows GNOME Shell 46 status/remoteAccess.js.

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/gnome/shell">
+    <file>theme/assets/calendar-event-light.svg</file>
+    <file>theme/assets/calendar-event.svg</file>
+    <file>theme/assets/calendar-today-light.svg</file>
+    <file>theme/assets/calendar-today.svg</file>
+    <file>theme/assets/checkbox-focused-light.svg</file>
+    <file>theme/assets/checkbox-focused.svg</file>
+    <file>theme/assets/checkbox-light.svg</file>
+    <file>theme/assets/checkbox-off-focused-light.svg</file>
+    <file>theme/assets/checkbox-off-focused.svg</file>
+    <file>theme/assets/checkbox-off-light.svg</file>
+    <file>theme/assets/checkbox-off.svg</file>
+    <file>theme/assets/checkbox.svg</file>
+    <file>theme/assets/gnome-shell-start.svg</file>
+    <file>theme/assets/login-background.png</file>
+    <file>theme/assets/texture-light.svg</file>
+    <file>theme/assets/texture.svg</file>
+    <file>theme/assets/toggle-off-light.svg</file>
+    <file>theme/assets/toggle-off.svg</file>
+    <file>theme/assets/toggle-on-light.svg</file>
+    <file>theme/assets/toggle-on.svg</file>
+    <file>theme/assets/workspace-placeholder-light.svg</file>
+    <file>theme/assets/workspace-placeholder.svg</file>
+    <file>theme/gdm.css</file>
+    <file>theme/gnome-shell.css</file>
+    <file>theme/pad-osd.css</file>
+    <file>theme/process-working-dark.svg</file>
+    <file>theme/process-working-light.svg</file>
+  </gresource>
+</gresources>

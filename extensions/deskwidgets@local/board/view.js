@@ -1,0 +1,483 @@
+import {Drawer} from './drawer.js';
+import {autocomplete} from './address.js';
+import {controls, settings} from './actions.js';
+import {cleanTitle, visibleText, identity, identify, metadata, working, setWorking} from '../agents/model.js';
+import Clutter from 'gi://Clutter';
+import St from 'gi://St';
+import GLib from 'gi://GLib';
+import {today} from '../notes/store.js';
+import {ensure, parse, serialize, template, archive, cards, complete, newCard, insert, stamp} from './model.js';
+import {add, box, button, label, wrap, scroll, mask, editor, link, conflict, spacer} from '../dashboard/ui.js';
+
+const palette = ['#bcafff', '#82d9ff', '#fbb88d', '#eb9ac5', '#8ee7b6'];
+function chip(token, repo) {
+    if (token.startsWith('https://'))
+        return link(token.includes('/pull/') ? 'PR #' + token.split('/').pop() : '↗ ' + token.split('/').pop(), token);
+    if (/^#\d+$/.test(token)) {
+        const url = repo?.web ? repo.web + '/issues/' + token.slice(1)
+            : 'https://github.com/search?type=issues&q=' + encodeURIComponent((repo?.name ?? '') + ' ' + token);
+        return link('PR ' + token, url);
+    }
+    const date = token.startsWith('@') && token.slice(2, -1);
+    const shortDate = date && GLib.DateTime.new_from_iso8601(date + 'T00:00:00Z', null)?.format('%b %-d');
+    const pill = label(shortDate || date || token.replace(/^branch:/, '⎇ '), 'db-chip');
+    const hash = [...token].reduce((n, c) => n * 31 + c.codePointAt(0) | 0, 0);
+    pill.style = 'color: ' + (date && date < today() ? '#ff727c' : palette[Math.abs(hash) % palette.length]) + ';';
+    return pill;
+}
+
+export class Board {
+    actor = box(true, 'db-panel', {reactive: true, x_expand: true});
+    index = 0;
+    ticks = [];
+    clearTicks() {
+        for (const id of this.ticks.splice(0))
+            GLib.Source.remove(id);
+        this.address = null;
+    }
+    details(card, draft = '') {
+        if (this.host.hidden || this.editing || !this.find(card.id)) return;
+        this.closeDetails(false);
+        this.id = card.id;
+        this.index = this.columns.indexOf(this.find(card.id));
+        this.drawer = new Drawer(this, card, draft);
+    }
+    closeDetails(focus = true) {
+        if (!this.drawer) return;
+        this.drawer.destroy();
+        this.drawer = null;
+        if (focus) this.focus();
+    }
+    constructor(host, screen) {
+        this.screen = screen;
+        this.host = host;
+        this.select('personal');
+    }
+    select(name) {
+        this.stop();
+        this.name = name;
+        this.index = 0;
+        this.doc = this.host.document('boards/' + name + '.md');
+        this.changed = reload => {
+            if (reload)
+                this.read();
+            else if (this.warning || this.doc.error || this.doc.conflict)
+                this.render();
+        };
+        this.unwatch = this.doc.watch(this.changed);
+        this.read();
+    }
+    read() {
+        const openId = this.drawer && identity(this.drawer.card);
+        const draft = this.drawer?.input?.get_text();
+        this.closeDetails(false);
+        this.model = parse(this.doc.text || template);
+        this.columns = this.model.columns.filter(c => c.name !== 'Archive');
+        this.index = Math.min(this.index, Math.max(0, this.columns.length - 1));
+        this.menu = this.editing = null;
+        if (archive(this.model, today()))
+            this.doc.edit(serialize(this.model), 0, this.changed);
+        this.render();
+        if (openId) {
+            const current = this.columns.flatMap(cards).find(c => identity(c) === openId);
+            if (current) this.details(current, draft);
+        }
+    }
+    stop() {
+        this.closeDetails(false);
+        this.clearTicks();
+        this.endDrag();
+        this.unwatch?.();
+        this.unwatch = null;
+    }
+    column(value) {
+        return typeof value === 'number' ? this.columns[value] :
+            this.columns.find(c => c.name.toLowerCase() === value.toLowerCase());
+    }
+    find(id) {
+        return this.columns.find(c => c.items.some(item => item.id === id));
+    }
+    get current() {
+        return this.columns[this.index];
+    }
+    save() {
+        this.closeDetails(false);
+        this.editing = this.menu = null;
+        for (const card of this.model.columns.flatMap(cards)) identify(card, GLib.uuid_string_random);
+        this.doc.edit(serialize(this.model), 0, this.changed);
+        this.render();
+        this.focus();
+    }
+    create(col, text) {
+        const target = this.column(col);
+        const card = newCard(text);
+        insert(target, card);
+        this.index = this.columns.indexOf(target);
+        this.id = card.id;
+        this.save();
+        return card.id;
+    }
+    move(id, col, before = null) {
+        const from = this.find(id);
+        const to = this.column(col);
+        if (!from || !to || before?.id === id)
+            return;
+        const card = cards(from).find(c => c.id === id);
+        from.items.splice(from.items.indexOf(card), 1);
+        insert(to, card, before);
+        if (from !== to) {
+            if (to.name !== 'Doing') setWorking(card, null);
+            complete(card, to.name === 'Done', today());
+            if (to.name === 'Doing' || to.name === 'Blocked')
+                card.status = to.name === 'Doing' ? '/' : '!';
+        }
+        this.index = this.columns.indexOf(to);
+        this.id = id;
+        this.save();
+    }
+    remove(card) {
+        const column = this.find(card.id);
+        const index = column.items.indexOf(card);
+        column.items.splice(index, 1);
+        this.save();
+        const model = this.model;
+        this.host.toast('Card deleted', () => {
+            if (model !== this.model)
+                return;
+            column.items.splice(index, 0, card);
+            this.id = card.id;
+            this.index = this.columns.indexOf(column);
+            this.save();
+        });
+    }
+    focus() {
+        if (this.host.hidden || !this.current)
+            return;
+        const list = cards(this.current);
+        this.id = (list.find(c => c.id === this.id) ?? list[0])?.id;
+        const actor = this.tiles.get(this.id) ?? this.buttons[this.index];
+        actor?.grab_key_focus();
+    }
+    key(key, mods) {
+        if (this.host.hidden || this.editing || !this.current || this.picking)
+            return false;
+        const list = cards(this.current);
+        const pos = list.findIndex(c => c.id === this.id);
+        const card = list[pos];
+        const delta = key === Clutter.KEY_Left ? -1 : key === Clutter.KEY_Right ? 1 : 0;
+        if (card && key === Clutter.KEY_Menu) {
+            this.menu = card;
+            this.render();
+            this.focus();
+        } else if (delta) {
+            const next = this.index + delta;
+            if (this.columns[next]) {
+                if (card && (mods & Clutter.ModifierType.SHIFT_MASK))
+                    this.move(card.id, next);
+                else {
+                    this.index = next;
+                    this.id = cards(this.current)[Math.max(0, pos)]?.id;
+                    this.focus();
+                }
+            }
+        } else if (key === Clutter.KEY_Up || key === Clutter.KEY_Down) {
+            this.id = list[pos + (key === Clutter.KEY_Up ? -1 : 1)]?.id ?? this.id;
+            this.focus();
+        } else if (key === Clutter.KEY_n || key === Clutter.KEY_N) {
+            this.edit(this.current);
+        } else if (card && key === Clutter.KEY_Return) {
+            this.details(card);
+        } else if (card && key === Clutter.KEY_F2) {
+            this.edit(this.current, card);
+        } else if (card && key === Clutter.KEY_space) {
+            this.toggle(card);
+        } else if (card && key === Clutter.KEY_Delete) {
+            this.remove(card);
+        } else {
+            return false;
+        }
+        return true;
+    }
+    toggle(card) {
+        if (this.find(card.id).name === 'Done' && this.column('Todo')) {
+            this.move(card.id, 'Todo');
+            return;
+        }
+        setWorking(card, null);
+        complete(card, !/x/i.test(card.status), today());
+        this.save();
+    }
+    edit(column, card = newCard('')) {
+        this.closeDetails(false);
+        if (this.editing || this.doc.conflict || this.doc.error)
+            return;
+        this.editing = {column, card, value: [visibleText(card), ...card.details.filter(t => !metadata(t))].join('\n')};
+        this.render();
+        this.input.grab_key_focus();
+    }
+    form() {
+        const draft = this.editing;
+        const preserved = draft.card.details.filter(metadata);
+        const active = working(draft.card);
+        const input = this.input = editor(draft.value, 'Title, #tag, @{date}…');
+        const address = this.address = autocomplete(this.host, input);
+        const apply = (column, card) => {
+            const [title, ...details] = draft.value.split('\n');
+            if (!title.trim())
+                return false;
+            card.text = title.trim() + (card.text.match(stamp)?.[0] ?? '');
+            card.details = details.map(line => line.startsWith('  ') ? line : '  ' + line);
+            card.details = [...card.details.filter(t => !metadata(t)), ...preserved];
+            if (active) setWorking(card, active.agent, active.updated, active.since);
+            if (!column.items.includes(card)) {
+                insert(column, card);
+                if (column.name === 'Doing' || column.name === 'Blocked')
+                    card.status = column.name === 'Doing' ? '/' : '!';
+            }
+            if (column.name === 'Done')
+                complete(card, true, today());
+            return true;
+        };
+        const accept = () => {
+            const target = address.resolve();
+            if (target === null) return;
+            if (target) {
+                const value = draft.value.replace(/^@\S+\s*/, '');
+                if (!value.trim()) return;
+                if (target !== this.name) {
+                    const doc = this.host.document('boards/' + target + '.md');
+                    if (doc.dirty || doc.conflict || !doc.check()) return;
+                    const model = parse(doc.text || template);
+                    const [title, ...details] = value.split('\n');
+                    const copy = newCard(title);
+                    copy.details = details.map(s => s.startsWith('  ') ? s : '  ' + s);
+                    copy.details.push(...preserved);
+                    setWorking(copy, null);
+                    insert(ensure(model, 'Inbox'), copy);
+                    if (!doc.edit(serialize(model), 0)) return;
+                    doc.emit(true);
+                    const i = draft.column.items.indexOf(draft.card);
+                    if (i >= 0) draft.column.items.splice(i, 1);
+                    this.save();
+                    this.select(target);
+                    return;
+                }
+                draft.value = value;
+            }
+            if (!apply(draft.column, draft.card))
+                return;
+            this.index = this.columns.indexOf(draft.column);
+            this.id = draft.card.id;
+            this.save();
+        };
+        // Stage an independent copy so a monitor event during typing prompts
+        // for a decision instead of replacing the in-place editor.
+        input.clutter_text.connect('text-changed', () => {
+            draft.value = input.get_text();
+            const column = {...draft.column, items: [...draft.column.items]};
+            const card = {...draft.card};
+            const index = column.items.indexOf(draft.card);
+            if (index >= 0)
+                column.items[index] = card;
+            if (apply(column, card)) {
+                const columns = this.model.columns.map(c => c === draft.column ? column : c);
+                this.doc.text = serialize({...this.model, columns});
+                this.doc.dirty = true;
+            } else {
+                this.doc.text = this.doc.disk.text;
+                this.doc.dirty = false;
+            }
+        });
+        input.clutter_text.connect('key-press-event', (_, e) => {
+            if (e.get_key_symbol() !== Clutter.KEY_Return || e.get_state() & Clutter.ModifierType.SHIFT_MASK)
+                return false;
+            accept();
+            return true;
+        });
+        return add(box(true), input, address.list, add(box(), button('Save', accept, 'db-button db-active'),
+            button('Cancel', () => {
+                this.doc.load();
+                this.focus();
+            })));
+    }
+    render() {
+        this.clearTicks();
+        this.endDrag();
+        this.picking = false;
+        this.actor.destroy_all_children();
+        this.tiles = new Map();
+        this.buttons = [];
+        this.lanes = [];
+        const picker = button(this.host.hidden ? 'Private' : this.name === 'personal' ? 'Personal  ▾' : this.name + '  ▾',
+            () => this.pick());
+        add(this.actor, add(box(), label('BOARD', 'db-heading'), picker, button('⋯', () => this.pick()), spacer(),
+            label('N   New     ·     ↵   Details     ·     F2   Edit')));
+        this.warning = this.doc.conflict || this.doc.error;
+        if (this.warning && !this.host.hidden)
+            add(this.actor, conflict(this.doc));
+        const row = box(false, 'db-row', {x_expand: true});
+        row.layout_manager.homogeneous = true;
+        add(this.actor, scroll(row, true));
+        this.columns.forEach((col, i) => {
+            const list = cards(col);
+            const lane = box(true, 'db-lane');
+            this.lanes.push(lane);
+            const count = list.length + (isFinite(col.limit) ? ' / ' + col.limit : '');
+            add(lane, add(box(), label(this.host.hidden ? '•••' : col.name, 'db-column'), spacer(),
+                label(count, list.length > col.limit ? 'db-chip db-over' : 'db-chip')));
+            for (const card of list)
+                add(lane, this.host.hidden ? mask() : this.editing?.card === card ? this.form() : this.tile(col, card, i));
+            if (!list.length)
+                add(lane, label('Drop a card here', 'db-muted'));
+            if (this.editing?.column === col && !list.includes(this.editing.card) && !this.host.hidden)
+                add(lane, this.form());
+            if (this.host.hidden) {
+                add(row, lane);
+                return;
+            }
+            const plus = button('+ Add card', () => this.edit(col), 'db-button db-add');
+            plus.connect('key-focus-in', () => {
+                this.index = i;
+                this.id = null;
+            });
+            this.buttons.push(plus);
+            add(lane, plus);
+            add(row, lane);
+        });
+    }
+    pick() {
+        this.closeDetails(false);
+        if (this.host.hidden)
+            return;
+        this.clearTicks();
+        this.picking = true;
+        const list = box(true);
+        add(list, button('Personal', () => this.select('personal')));
+        for (const repo of this.host.directory.filter(r => r.name !== 'personal'))
+            add(list, button(repo.name, () => this.select(repo.name)));
+        this.actor.destroy_all_children();
+        add(list, settings(this));
+        this.tiles.clear();
+        this.buttons = [];
+        add(this.actor, add(box(), label('CHOOSE BOARD'), spacer(), button('Back', () => this.render())), scroll(list));
+    }
+    tile(col, card, i) {
+        const tile = box(true, 'db-tile', {reactive: true, can_focus: true, track_hover: true});
+        this.tiles.set(card.id, tile);
+        const tokens = [];
+        const title = cleanTitle(card).replace(/https:\/\/github\.com\/\S+|(?:^|\s)(?:#[-\w]+|@\{\d{4}-\d\d-\d\d\}|branch:\S+)/g, t => {
+            tokens.push(t.trim());
+            return '';
+        });
+        const status = {'!': '⛔ ', '/': '◐ ', x: '✓ ', X: '✓ '}[card.status] ?? '';
+        if (title.trim() || status)
+            add(tile, wrap(status + title.trim(), 'db-title'));
+        const repo = this.host.repos.find(r => r.name === this.name);
+        if (tokens.length) {
+            const gap = 5 * this.host.scale;
+            const flow = new Clutter.FlowLayout({orientation: Clutter.Orientation.HORIZONTAL,
+                snap_to_grid: false, homogeneous: false, column_spacing: gap, row_spacing: gap});
+            // The horizontal board scroller would otherwise request enough
+            // space for every chip on one line in every homogeneous lane.
+            const pills = new St.Widget({layout_manager: flow, request_mode: Clutter.RequestMode.HEIGHT_FOR_WIDTH,
+                min_width: 0, natural_width: 120 * this.host.scale});
+            for (const token of tokens) {
+                const pill = chip(token, repo);
+                pill.x_expand = false;
+                pill.x_align = Clutter.ActorAlign.START;
+                if (pill instanceof St.Button)
+                    pill.style_class = 'db-chip db-link';
+                add(pills, pill);
+            }
+            add(tile, pills);
+        }
+        const checks = card.details.filter(s => /^  - \[[ xX]\]/.test(s));
+        if (checks.length)
+            add(tile, label('☑  ' + checks.filter(s => /\[[xX]\]/.test(s)).length + '/' + checks.length));
+        controls(this, tile, card);
+        if (this.menu === card) {
+            add(tile, label('MOVE TO'));
+            for (const c of this.columns.filter(c => c !== col))
+                add(tile, button('→ ' + c.name, () => this.move(card.id, c.name)));
+            add(tile, button('Done', () => {
+                setWorking(card, null);
+                complete(card, true, today());
+                this.save();
+            }), button('Delete', () => this.remove(card)), button('Back', () => {
+                this.menu = null;
+                this.render();
+            }));
+        }
+        tile.connect('key-focus-in', () => {
+            this.index = i;
+            this.id = card.id;
+        });
+        tile.connect('button-press-event', (_, event) => {
+            const source = global.stage.get_event_actor(event);
+            for (let actor = source; actor && actor !== tile; actor = actor.get_parent())
+                if (actor instanceof St.Button || actor instanceof St.Entry) return false;
+            if (this.editing)
+                return true;
+            tile.grab_key_focus();
+            if (event.get_button() === 3) {
+                this.menu = card;
+                this.render();
+            } else if (this.lastId === card.id && event.get_time() - this.lastTime < 400) {
+                this.lastId = null;
+                this.edit(col, card);
+            } else {
+                const [x, y] = event.get_coords();
+                this.lastId = card.id;
+                this.lastTime = event.get_time();
+                this.drag = {card, tile, x, y};
+            }
+            return true;
+        });
+        return tile;
+    }
+    motion(x, y) {
+        const d = this.drag;
+        if (!d || Math.hypot(x - d.x, y - d.y) < 5 && !d.blob)
+            return;
+        if (!d.blob) {
+            d.blob = new Clutter.Clone({source: d.tile, opacity: 210});
+            d.blob.set_size(d.tile.width, d.tile.height);
+            d.blob.set_pivot_point(0.5, 0.5);
+            this.host.overlay.add_child(d.blob);
+            d.tile.add_style_class_name('db-drag');
+        }
+        const index = this.lanes.findIndex(lane => {
+            const [left, top] = lane.get_transformed_position();
+            return x >= left && x <= left + lane.width && y >= top && y <= top + lane.height;
+        });
+        d.slot?.remove_style_class_name('db-slot');
+        d.to = this.columns[index];
+        d.before = d.to && cards(d.to).find(c => {
+            const actor = this.tiles.get(c.id);
+            return actor && y < actor.get_transformed_position()[1] + actor.height / 2;
+        });
+        d.slot = this.tiles.get(d.before?.id) ?? this.buttons[index];
+        d.slot?.add_style_class_name('db-slot');
+        const target = d.slot?.get_transformed_position()[1] ?? y;
+        const stretch = Math.min(0.4, Math.abs(target - y) / 450);
+        d.blob.set_scale(1 - stretch / 3, 1 + stretch);
+        d.blob.set_position(x - d.tile.width / 2, y - d.tile.height / 2 + (target - y) * 0.1);
+    }
+    endDrag(drop = false) {
+        const d = this.drag;
+        this.drag = null;
+        if (!d?.blob) {
+            if (drop && d) this.details(d.card);
+            return;
+        }
+        d.slot?.remove_style_class_name('db-slot');
+        d.tile.remove_style_class_name('db-drag');
+        d.blob.destroy();
+        if (drop && d.to) {
+            this.move(d.card.id, d.to.name, d.before);
+            const tile = this.tiles.get(d.card.id);
+            tile.scale_y = 0.84;
+            tile.ease({scale_y: 1, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_BACK});
+        }
+    }
+}

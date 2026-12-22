@@ -1,0 +1,1 @@
+['apps-menu@gnome-shell-extensions.gcampax.github.com', 'places-menu@gnome-shell-extensions.gcampax.github.com', 'zorin-dash@zorinos.com', 'zorin-hide-activities-move-clock@zorinos.com', 'zorin-window-move-effect@zorinos.com', 'zorin-magic-lamp-effect@zorinos.com', 'system76-power@system76.com', 'add-to-desktop@tommimon.github.com', 'blur-my-shell@aunetx']

@@ -1,0 +1,16 @@
+/* the previews sit on the black shape this extension draws */
+#preview-menu.dash-label { background-color: transparent !important; border: none !important; box-shadow: none !important; }
+#preview-menu .preview-container { border-radius: 16px; }
+#preview-menu .preview-container:hover,
+#preview-menu .preview-container:focus { background-color: rgba(255, 255, 255, 0.12) !important; }
+#preview-menu .preview-header-box StLabel { color: #f2f4ff; }
+#preview-menu .window-close { background-color: #2c2c2e; color: #ffffff; border-radius: 999px; }
+#preview-menu .window-close:hover { background-color: #3a3a3c; }
+/* icons: Isle's button hover */
+#zorintaskbarScrollview .overview-tile .dtp-container,
+#zorintaskbarScrollview .overview-tile:hover .dtp-container,
+#zorintaskbarScrollview .overview-tile:focus .dtp-container { background-color: transparent !important; }
+#zorintaskbarScrollview .overview-tile:active .dtp-container,
+#zorintaskbarScrollview .overview-tile:checked .dtp-container { background-color: rgba(255, 255, 255, 0.08) !important; border-radius: 999px; }
+/* the bottom tooltips as small black pills */
+.zorintaskbar .dash-label, .dash-label.zorintaskbar { background-color: #000000; color: #f2f4ff; border-radius: 999px; }

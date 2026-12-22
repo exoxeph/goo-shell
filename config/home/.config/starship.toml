@@ -1,0 +1,29 @@
+format = """
+$directory$git_branch$git_status$python$nodejs$cmd_duration
+$character"""
+add_newline = true
+
+[directory]
+format = '''[](fg:#8fd8f2)[  $path ](fg:#1b1b28 bg:#8fd8f2)[](fg:#8fd8f2) '''
+truncation_length = 3
+truncate_to_repo = false
+
+[git_branch]
+format = '''[](fg:#c3a6ff)[  $branch ](fg:#1b1b28 bg:#c3a6ff)[](fg:#c3a6ff) '''
+
+[git_status]
+format = '''([$all_status$ahead_behind](fg:#ff8fa3) )'''
+
+[python]
+format = '''[](fg:#ffd9a8)[  $version( $virtualenv) ](fg:#1b1b28 bg:#ffd9a8)[](fg:#ffd9a8) '''
+
+[nodejs]
+format = '''[](fg:#a6e3b0)[  $version ](fg:#1b1b28 bg:#a6e3b0)[](fg:#a6e3b0) '''
+
+[cmd_duration]
+min_time = 2000
+format = '''[took $duration](fg:#5b607f)'''
+
+[character]
+success_symbol = "[❯](bold fg:#8fd8f2)"
+error_symbol = "[❯](bold fg:#ff8fa3)"

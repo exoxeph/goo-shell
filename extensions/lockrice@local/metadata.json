@@ -1,0 +1,1 @@
+{ "uuid": "lockrice@local", "name": "Lock Rice", "description": "Pixel rain and styled clock on the lock screen", "shell-version": ["46"], "session-modes": ["user", "unlock-dialog"] }

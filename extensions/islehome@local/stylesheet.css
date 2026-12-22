@@ -1,0 +1,99 @@
+/* Isle supplies the surface, padding and type for the cards. */
+.ih-stack, .ih-row { spacing: 6px; }
+.ih-inner { spacing: 6px; }
+.ih-levels { spacing: 16px; padding: 0 4px; }
+.ih-tile, .ih-action {
+    background-color: #343437;
+    color: white;
+    border-radius: 10px;
+    padding: 4px 7px;
+    transition-duration: 120ms;
+}
+.ih-action { border-radius: 99px; padding: 7px; }
+.ih-tile:hover, .ih-action:hover { background-color: #47474a; }
+.ih-tile:checked { background-color: #175db9; }
+.ih-tile:checked:hover { background-color: #2172d8; }
+.ih-tile:focus, .ih-action:focus { box-shadow: inset 0 0 0 2px #a6ceff; }
+.ih-title { font-size: 11px; font-weight: 600; color: white; }
+.ih-detail { font-size: 10px; color: rgba(255,255,255,0.70); }
+.ih-slider {
+    height: 20px;
+    -barlevel-height: 6px;
+    -barlevel-background-color: #48484a;
+    -barlevel-active-background-color: #65aaff;
+    -slider-handle-radius: 6px;
+    color: white;
+}
+.ih-weather { spacing: 4px; }
+.ih-ahead { padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.12); }
+.ih-weather StIcon { color: #9acaff; }
+.isle-large .ih-stack { spacing: 10px; }
+.isle-large .ih-title { font-size: 12px; }
+.isle-large .ih-detail { font-size: 11px; }
+.isle-large .ih-tile { padding: 7px 9px; }
+
+/* The centre uses the black of the island between the tiles. */
+.ih-centre .ih-row { spacing: 10px; }
+.ih-centre .ih-tile {
+    background-color: #202023;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.045);
+    padding: 4px 7px;
+}
+.ih-centre .ih-tile:hover { background-color: #2c2c30; }
+.ih-centre .ih-tile:checked {
+    background-color: #244684;
+    border-color: #4169b3;
+}
+.ih-centre .ih-tile:checked:hover { background-color: #30579e; }
+.ih-centre .ih-badge {
+    background-color: rgba(255,255,255,0.075);
+    border-radius: 99px;
+    padding: 8px;
+    color: #e2e4eb;
+}
+.ih-centre .ih-tile:checked .ih-badge { background-color: #4674cf; color: white; }
+.ih-centre .ih-title { font-size: 11px; }
+.ih-centre .ih-detail { font-size: 10.5px; }
+.ih-centre .ih-inner { spacing: 7px; }
+.ih-centre .ih-strip .ih-row { spacing: 7px; }
+.ih-strip .ih-action { background-color: transparent; padding: 6px; color: #e2e2e8; }
+.ih-strip .ih-action:hover { background-color: #343438; }
+.ih-strip .ih-action:checked { color: #ffcf78; background-color: #463722; }
+.ih-pill {
+    height: 48px;
+    -barlevel-height: 48px;
+    -barlevel-border-width: 0;
+    -barlevel-background-color: #222225;
+    -barlevel-active-background-color: #395b9b;
+    -barlevel-overdrive-color: #b56443;
+    -slider-handle-radius: 0;
+    -slider-handle-border-width: 0;
+}
+.ih-pill:hover, .ih-pill:focus { -barlevel-active-background-color: #4c70b7; }
+.ih-pill-overlay { padding: 0 16px; color: white; }
+.ih-percent { font-size: 12px; font-weight: 700; font-feature-settings: "tnum"; }
+.ih-preview { border-radius: 12px; color: white; }
+.ih-preview-footer { padding: 12px 14px; spacing: 10px; }
+.ih-preview:hover .ih-preview-footer, .ih-preview:focus .ih-preview-footer {
+    background-color: rgba(255,255,255,0.08);
+    border-radius: 12px;
+}
+.ih-centre .isle-home-card-weather { padding: 13px 14px 9px 14px; }
+.ih-forecast { spacing: 4px; }
+.ih-overview { spacing: 10px; }
+.ih-overview StIcon { color: #79a4ef; }
+.ih-temperature { font-size: 31px; font-weight: 700; color: white; }
+.ih-range, .ih-condition { font-size: 12px; font-weight: 500; color: #dedee4; }
+.ih-location { spacing: 4px; color: #a5a5ae; }
+.ih-stamp, .ih-humidity { font-size: 10.5px; color: #a5a5ae; font-feature-settings: "tnum"; }
+.ih-humidity { color: #94baf9; }
+.ih-hour { spacing: 4px; }
+.ih-forecast .ih-ahead { padding-top: 6px; border-top: none; color: #e5e5ec; }
+.ih-centre .isle-home-caption-label { color: #e8e8ef; font-size: 14px; font-weight: 700; }
+.ih-centre .isle-home-card-notifications { padding: 15px; }
+.ih-centre .isle-home-card-calendar { padding: 13px 12px 10px 12px; }
+.ih-centre .isle-home-card-calendar .isle-cal-grid { spacing: 5px; }
+.ih-centre .ih-empty-music .isle-empty-hint { font-size: 10.5px; }
+.isle-large .ih-centre .isle-home-card-calendar .isle-cal-grid { spacing: 2px; }
+.ih-centre .ih-empty-music .isle-empty { spacing: 4px; }

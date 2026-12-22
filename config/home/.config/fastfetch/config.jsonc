@@ -1,0 +1,65 @@
+{
+  "logo": {
+    "type": "kitty-direct",
+    "source": "@HOME@/.config/fastfetch/mascot.png",
+    "width": 24,
+    "height": 12,
+    "padding": {
+      "top": 1,
+      "left": 2,
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "color": {
+      "keys": "cyan",
+      "title": "magenta"
+    }
+  },
+  "modules": [
+    "title",
+    {
+      "type": "separator",
+      "string": "\u2500"
+    },
+    {
+      "type": "os",
+      "key": "\uf17c os"
+    },
+    {
+      "type": "de",
+      "key": "\uf108 de"
+    },
+    {
+      "type": "kernel",
+      "key": "\uf013 kernel"
+    },
+    {
+      "type": "uptime",
+      "key": "\uf017 up"
+    },
+    {
+      "type": "cpu",
+      "key": "\uf4bc cpu"
+    },
+    {
+      "type": "memory",
+      "key": "\uefc5 ram"
+    },
+    {
+      "type": "disk",
+      "key": "\uf0a0 disk",
+      "folders": "/"
+    },
+    {
+      "type": "battery",
+      "key": "\uf240 batt"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
+  ]
+}

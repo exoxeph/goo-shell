@@ -1,0 +1,38 @@
+# look: the lock screen's night, ice blue and lavender
+font-family = JetBrainsMono Nerd Font
+font-size = 12
+background = #1b1b28
+foreground = #e6edff
+cursor-color = #8fd8f2
+selection-background = #3b4261
+selection-foreground = #ffffff
+palette = 0=#2a2b3d
+palette = 1=#ff8fa3
+palette = 2=#a6e3b0
+palette = 3=#ffd9a8
+palette = 4=#8ab4ff
+palette = 5=#c3a6ff
+palette = 6=#8fd8f2
+palette = 7=#cdd6f4
+palette = 8=#5b607f
+palette = 9=#ffa8b8
+palette = 10=#bdf0c5
+palette = 11=#ffe6c2
+palette = 12=#a8c8ff
+palette = 13=#d7c2ff
+palette = 14=#b4e8fa
+palette = 15=#ffffff
+background-opacity = 0.9
+window-padding-x = 16
+window-padding-y = 12
+window-padding-balance = true
+window-width = 110
+window-height = 30
+cursor-style = bar
+# the comet trail behind the cursor (github.com/sahaj-b/ghostty-cursor-shaders, MIT)
+custom-shader = shaders/cursor_warp.glsl
+custom-shader-animation = true
+confirm-close-surface = false
+window-theme = ghostty
+# ble.sh draws the prompt itself; Ghostty's own prompt marking made it appear twice
+shell-integration = none

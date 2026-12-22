@@ -1,0 +1,137 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+import Pango from 'gi://Pango';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+const ITEMS = [ // key, icon, colour, widest text it shows (sets a fixed width)
+    ['cpu', '\uf2db', '#ffb366', '100%'],
+    ['temp', '\uf2c9', '#ff7a6b', '100°C'],
+    ['ram', '\uefc5', '#8fd3a7', '99.9 GB'],
+    ['disk', '\uf0a0', '#86b8ff', '100%'],
+    ['down', '\uf019', '#6fd6e0', '99.9 MB/s'],
+    ['up', '\uf093', '#c9a2ff', '99.9 MB/s'],
+];
+
+const read = path => {
+    try {
+        return new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+    } catch {
+        return '';
+    }
+};
+
+const rate = bytes => bytes >= 1048576
+    ? `${(bytes / 1048576).toFixed(1)} MB/s`
+    : `${Math.round(bytes / 1024)} KB/s`;
+
+export default class BarStats extends Extension {
+    enable() {
+        this._prev = null;
+        this._box = null;
+        this._temp = null;
+        for (let i = 0; i < 20; i++) {
+            if (read(`/sys/class/hwmon/hwmon${i}/name`).trim() === 'coretemp')
+                this._temp = `/sys/class/hwmon/hwmon${i}/temp1_input`;
+        }
+        this._hook = global.zorinTaskbar?.connect('panels-created', () => this._attach());
+        this._attach();
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+            if (!this._box)
+                this._attach();
+            this._update();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    disable() {
+        GLib.source_remove(this._timer);
+        if (this._hook)
+            global.zorinTaskbar?.disconnect(this._hook);
+        this._box?.destroy();
+        this._box = null;
+    }
+
+    _attach() {
+        const panels = global.zorinTaskbar?.panels;
+        const target = (panels?.find(p => p.isPrimary) ?? panels?.[0])?.panel?._rightBox;
+        if (!target)
+            return;
+        this._box?.destroy();
+        this._box = new St.BoxLayout({style: 'spacing: 14px; padding: 0 10px;'});
+        this._box.connect('destroy', actor => {
+            if (this._box === actor)
+                this._box = null;
+        });
+        this._labels = {};
+        for (const [key, icon, colour, widest] of ITEMS) {
+            const item = new St.BoxLayout({style: 'spacing: 5px;'});
+            item.add_child(new St.Label({
+                text: icon,
+                y_align: Clutter.ActorAlign.CENTER,
+                style: `font-family: "Symbols Nerd Font Mono"; font-size: 17px; color: ${colour};`,
+            }));
+            // Every number keeps one width: equal-width digits ("tnum") and a width fixed to the widest text it can
+            // show. Otherwise each update (9% -> 10%, 1 KB/s -> 12 KB/s) resized the taskbar's pill, and blobbar's
+            // goo re-animated to the new size every 2 s, keeping the whole screen redrawing (~15% idle CPU).
+            const style = 'font-size: 13px; color: #ffffff; font-feature-settings: "tnum";';
+            this._labels[key] = new St.Label({text: '…', y_align: Clutter.ActorAlign.CENTER, style});
+            const probe = new St.Label({text: widest, style});
+            this._labels[key].clutter_text.x_align = Clutter.ActorAlign.END;
+            this._labels[key]._widest = probe;
+            this._labels[key].clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+            this._labels[key].connect('notify::mapped', label => {
+                if (!label.mapped || !label._widest)
+                    return;
+                // measured beside the label, so it inherits the taskbar's own font
+                label.get_parent().add_child(label._widest);
+                const [, width] = label._widest.get_preferred_width(-1);
+                label._widest.destroy();
+                label._widest = null;
+                label.set_width(Math.ceil(width));
+            });
+            item.add_child(this._labels[key]);
+            this._box.add_child(item);
+        }
+        target.add_child(this._box);
+        this._update();
+    }
+
+    _sample() {
+        const cpu = read('/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1, 9).map(Number);
+        let down = 0, up = 0;
+        for (const line of read('/proc/net/dev').split('\n').slice(2)) {
+            const [name, data] = line.split(':');
+            // real hardware only, so VPN and Docker traffic is not counted twice
+            if (!data || !GLib.file_test(`/sys/class/net/${name.trim()}/device`, GLib.FileTest.EXISTS))
+                continue;
+            const f = data.trim().split(/\s+/).map(Number);
+            down += f[0];
+            up += f[8];
+        }
+        return {total: cpu.reduce((a, b) => a + b, 0), idle: cpu[3] + cpu[4], down, up, time: GLib.get_monotonic_time()};
+    }
+
+    _update() {
+        if (!this._box)
+            return;
+        const now = this._sample();
+        const prev = this._prev;
+        this._prev = now;
+        if (prev && now.total > prev.total) {
+            const seconds = (now.time - prev.time) / 1e6;
+            this._labels.cpu.text = `${Math.round(100 * (1 - (now.idle - prev.idle) / (now.total - prev.total)))}%`;
+            this._labels.down.text = rate((now.down - prev.down) / seconds);
+            this._labels.up.text = rate((now.up - prev.up) / seconds);
+        }
+        if (this._temp)
+            this._labels.temp.text = `${Math.round(Number(read(this._temp)) / 1000)}°C`;
+        const mem = read('/proc/meminfo');
+        const kb = key => Number(mem.match(new RegExp(`${key}:\\s+(\\d+)`))?.[1] ?? 0);
+        this._labels.ram.text = `${((kb('MemTotal') - kb('MemAvailable')) / 1048576).toFixed(1)} GB`;
+        const fs = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
+        const size = fs.get_attribute_uint64('filesystem::size');
+        this._labels.disk.text = `${Math.round(100 * (1 - fs.get_attribute_uint64('filesystem::free') / size))}%`;
+    }
+}

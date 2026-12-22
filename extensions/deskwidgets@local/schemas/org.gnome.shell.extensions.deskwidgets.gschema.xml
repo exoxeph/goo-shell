@@ -1,0 +1,23 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.deskwidgets" path="/org/gnome/shell/extensions/deskwidgets/">
+    <key name="wifi-enabled" type="b"><default>true</default></key>
+    <key name="updates-enabled" type="b"><default>true</default></key>
+    <key name="positions" type="s"><default>'{}'</default></key>
+    <key name="ping-target" type="s"><default>'1.1.1.1'</default></key>
+    <key name="notify" type="b"><default>true</default></key>
+    <key name="dashboard-toggle" type="as"><default>[]</default></key>
+    <key name="capture" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;n']</default></key>
+    <key name="capture-clipboard" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;n']</default></key>
+    <key name="widgets-place" type="s">
+      <choices><choice value="wallpaper"/><choice value="dashboard"/><choice value="both"/></choices>
+      <default>'both'</default>
+    </key>
+    <key name="share-privacy" type="s">
+      <choices><choice value="hide"/><choice value="show"/></choices>
+      <default>'hide'</default>
+    </key>
+    <key name="notes-dir" type="s"><default>'~/Notes'</default></key>
+    <key name="monitor-pages" type="a{ss}"><default>{}</default></key>
+    <key name="coach-seen" type="b"><default>false</default></key>
+  </schema>
+</schemalist>

@@ -1,0 +1,5 @@
+ble-face auto_complete='fg=#6f7899'
+ble-face syntax_command='fg=#8fd8f2'
+ble-face command_builtin='fg=#c3a6ff'
+ble-face command_alias='fg=#c3a6ff'
+bleopt exec_errexit_mark=

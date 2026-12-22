@@ -1,0 +1,1 @@
+bot.js and botMascots.js are copied from Isle 1.8.6 (https://github.com/zickrian/isle), GPL-3.0-or-later, Copyright (C) 2026 zickrian.
