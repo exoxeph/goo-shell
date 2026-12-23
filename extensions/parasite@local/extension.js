@@ -7,7 +7,6 @@ import {Menus} from './menus.js';
 import {Switcher} from './switcher.js';
 import {Dialogs} from './dialogs.js';
 import {Windows} from './windows.js';
-import {Overview} from './overview.js';
 import {Island} from './island.js';
 
 export default class Parasite extends Extension {
@@ -15,7 +14,7 @@ export default class Parasite extends Extension {
         this._parts = [];
         this._settings = this.getSettings();
         this._signals = [];
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Overview, Island]) {
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
             this._signals.push(this._settings.connect('changed::' + key, sync));

@@ -6,3 +6,4 @@ __pycache__/
 greeter/gdm-theme/theme.gresource
 specs/
 brag-output/
+brag-output-long/

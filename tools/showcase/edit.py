@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
-"""Turns the showcase frame sequences (tests/shot@test/showcase.js) into README GIFs, with Pillow only.
+"""Helpers for the showcase cuts (tools/showcase/apple.py): clip timing, frame loading and cropping, and the GIF
+writer, with Pillow only. (It also still has the first cut's angled screen and caption pills.)
 
-Effects: Ken-Burns zooms and pans with ease-in-out, a floating angled screen (perspective tilt, rounded corners, soft
-shadow on a dark gradient), cross-fades between steps, and lower-third caption pills.
-
-A recipe (tools/showcase/recipes.py) is a list of GIFs; a GIF is a list of segments. Boxes are in the shell's logical
-pixels (1920x1200 for the 3840x2400 frames at scale 2).
-
-    python3 -I tools/showcase/edit.py <runs folder> <output folder> [gif name ...]
+Boxes are in the shell's logical pixels (1920x1200 for the 3840x2400 frames at scale 2).
 """
 import math
 import os
@@ -430,20 +425,7 @@ def write_gif(frames, path, fps, colors=255):
 
 
 def main():
-    runs, out = sys.argv[1], sys.argv[2]
-    only = set(sys.argv[3:])
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import recipes
-    os.makedirs(out, exist_ok=True)
-    left = set(only)
-    for gif in recipes.gifs(runs):
-        if only and gif['name'] not in only and gif['name'].split('.')[0] not in only:
-            continue
-        build(gif, runs, out)
-        left -= {gif['name'], gif['name'].split('.')[0]}
-        # the rest need their own scenes' frames: stop once the ones asked for are made
-        if only and not left:
-            break
+    raise SystemExit('The GIFs are cut by tools/showcase/apple.py now; edit.py holds the shared helpers it uses.')
 
 
 if __name__ == '__main__':

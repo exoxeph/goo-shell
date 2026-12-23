@@ -14,7 +14,6 @@ export default class Preferences extends ExtensionPreferences {
             ['switcher', 'Alt+Tab and pickers', 'The app switcher and similar pickers hang from the island'],
             ['dialogs', 'Dialogs', 'Pop-up questions like Run or Log out hang from the island'],
             ['windows', 'Windows', 'Goo seeps from window edges as apps open and close'],
-            ['overview', 'Activities overview', 'Search and workspaces hang from the island'],
             ['island', 'Island drips', 'Goo drips from the island as it grows and shrinks'],
         ]) {
             const row = new Adw.SwitchRow({title, subtitle});

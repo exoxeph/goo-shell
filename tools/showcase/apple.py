@@ -276,11 +276,11 @@ class Cut:
     headline: str
     shots: list
     accent: tuple = ICE
-    size: tuple = (960, 540)
-    fps: int = 15
+    size: tuple = (1280, 720)
+    fps: int = 30
     text: bool = True
     titles: list = field(default_factory=list)   # film: (from ms, to ms, lines) big centred type
-    glow: bool = False
+    glow: bool = True    # WebP has the colours for a smooth glow (GIF banded it)
 
 
 def shot_length(sh):
@@ -381,19 +381,28 @@ def frames_of(cut):
         t0 += length
 
 
-LIMIT = 9.0e6   # bytes: every README GIF stays under this
+LIMIT = float(os.environ.get('APPLE_LIMIT', 8.0e6))   # bytes: a README animation stays under this
+
+
+def write_webp(frames, path, fps, quality=78):
+    """An animated WebP: full colour (no GIF banding), exact frame timing, a fraction of a GIF's size."""
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0,
+                   quality=quality, method=3, minimize_size=False, allow_mixed=False)
+    size = os.path.getsize(path)
+    print(f'{os.path.basename(path)}: {len(frames)} frames at {fps} fps, quality {quality}, {size / 1e6:.2f} MB')
+    return size
 
 
 def gif(cut, out_dir):
-    """Writes the cut; if it comes out over LIMIT, drops to fewer frames a second (same timing) until it fits."""
+    """Writes the cut as an animated WebP at its full frame rate; one that comes out over LIMIT is written again at a
+    lower image quality, never at fewer frames, so the motion stays smooth."""
     frames = list(frames_of(cut))
     path = os.path.join(out_dir, cut.name)
-    fps = cut.fps
-    size = write_gif(frames, path, fps)
-    while size > LIMIT and fps > 8:
-        fps = max(8, round(fps * 0.8))
-        pick = [frames[min(len(frames) - 1, round(i * cut.fps / fps))] for i in range(int(len(frames) * fps / cut.fps))]
-        size = write_gif(pick, path, fps)
+    quality = 78
+    size = write_webp(frames, path, cut.fps, quality)
+    while size > LIMIT and quality > 50:
+        quality -= 8
+        size = write_webp(frames, path, cut.fps, quality)
     return size
 
 

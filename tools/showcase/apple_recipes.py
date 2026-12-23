@@ -25,19 +25,19 @@ def cuts(runs):
 
     lock = clip('lock', 'lock')
     LOCK = (480, 0, 960, 820)
-    yield lambda: Cut('01-lock.gif', 'LOCK SCREEN', 'Drops out of the notch.', accent=ICE, shots=[
+    yield lambda: Cut('01-lock.webp', 'LOCK SCREEN', 'Drops out of the notch.', accent=ICE, shots=[
         Shot(lock, still=0, dur=1100, lift=0.3, move=(0, 0.9)),
-        Shot(lock, start=lock.t(2), end=lock.t(24), speed=0.35, cam='device', cam_to=LOCK, move=(0.05, 0.85),
+        Shot(lock, start=lock.t(3), end=lock.t(46), speed=0.35, cam='device', cam_to=LOCK, move=(0.05, 0.85),
              sub='The notch drops a goo body on strands.'),
-        Shot(lock, start=lock.t(24), end=lock.t(110), speed=2.0, cam=LOCK,
+        Shot(lock, start=lock.t(46), end=lock.t(216), speed=2.0, cam=LOCK,
              sub='Clock, weather, and a mascot with something to say.'),
-        Shot(lock, start=lock.t(206), end=None, speed=0.8, hold=700, cam=(480, 0, 960, 600), cam_to='device',
+        Shot(lock, start=lock.t(448), end=None, speed=0.8, hold=700, cam=(480, 0, 960, 600), cam_to='device',
              move=(0.2, 1), sub='Unlock, and it is swallowed back up.'),
     ])
 
     bar = clip('barstyles', 'bar')
     STRIP, MID = (0, 0, 1920, 400), (420, 0, 1080, 300)
-    yield lambda: Cut('02-bar-styles.gif', 'TOP BAR', 'Four ways to wear the bar.', accent=LAV, shots=[
+    yield lambda: Cut('02-bar-styles.webp', 'TOP BAR', 'Four ways to wear the bar.', accent=LAV, shots=[
         Shot(bar, start=0, end=1900, speed=0.8, lift=0.25, cam='device', cam_to=STRIP, move=(0.15, 0.95),
              sub='Spread: the icons out at the edges.'),
         Shot(bar, start=1950, end=4000, cam=STRIP, cam_to=MID, move=(0, 0.5), sub='Grouped: gathered round the island.'),
@@ -47,30 +47,27 @@ def cuts(runs):
     ])
 
     isl = clip('island', 'island')
-    yield lambda: Cut('03-island-goo.gif', 'THE ISLAND', 'It drips.', accent=MINT, shots=[
+    yield lambda: Cut('03-island-goo.webp', 'THE ISLAND', 'It drips.', accent=MINT, shots=[
         Shot(isl, still=0, dur=1000, lift=0.3, move=(0, 0.9)),
-        Shot(isl, start=isl.t(1), end=isl.t(14), speed=0.4, cam='device', cam_to=(380, 0, 1160, 725), move=(0, 0.6),
+        Shot(isl, start=isl.t(1), end=isl.t(29), speed=0.4, cam='device', cam_to=(380, 0, 1160, 725), move=(0, 0.6),
              sub='Drips as it grows.'),
-        Shot(isl, start=isl.t(58), end=isl.t(74), speed=0.4, hold=400, cam=(480, 0, 960, 600),
+        Shot(isl, start=isl.t(125), end=isl.t(160), speed=0.4, hold=400, cam=(480, 0, 960, 600),
              sub='And as it shrinks back.'),
     ])
 
-    mq, mz = clip('menus', 'menu-quick', even=50), clip('menus', 'menu-zorin', even=50)
-    Q, Z = (1020, 0, 760, 475), (0, 575, 1000, 625)
-    yield lambda: Cut('04-menus.gif', 'MENUS', 'Poured, not opened.', accent=ICE, fps=20, shots=[
-        Shot(mq, still=0, dur=900, lift=0.3, move=(0, 0.9)),
-        Shot(mq, start=0, end=34 * F, speed=0.5, cam='device', cam_to=Q, move=(0, 0.7),
-             sub='Quick Settings grows out of its button.'),
-        Shot(mq, start=34 * F, end=61 * F, cam=Q, sub='Quick Settings grows out of its button.'),
-        Shot(mq, start=61 * F, end=None, speed=0.5, cam=Q, sub='And drains back in.'),
-        Shot(mz, start=0, end=34 * F, speed=0.5, cam=Z, dip=True, sub='The Zorin menu pours up from its pill.'),
+    mz = clip('menus', 'menu-zorin', even=50)
+    Z = (0, 575, 1000, 625)
+    yield lambda: Cut('04-menus.webp', 'MENUS', 'Poured, not opened.', accent=ICE, shots=[
+        Shot(mz, still=0, dur=900, lift=0.3, move=(0, 0.9)),
+        Shot(mz, start=0, end=34 * F, speed=0.5, cam='device', cam_to=Z, move=(0, 0.7),
+             sub='The Zorin menu pours up from its pill.'),
         Shot(mz, start=34 * F, end=61 * F, cam=Z, sub='The Zorin menu pours up from its pill.'),
         Shot(mz, start=61 * F, end=None, speed=0.5, hold=400, cam=Z, sub='And is swallowed back.'),
     ])
 
     sw = clip('switcher', 'switcher', even=50)
     SWB = (340, 0, 1120, 700)
-    yield lambda: Cut('05-alt-tab.gif', 'ALT+TAB', 'Hangs on a strand.', accent=AMBER, fps=20, shots=[
+    yield lambda: Cut('05-alt-tab.webp', 'ALT+TAB', 'Hangs on a strand.', accent=AMBER, shots=[
         Shot(sw, still=0, dur=900, lift=0.3, move=(0, 0.9)),
         Shot(sw, start=0, end=40 * F, speed=0.5, cam='device', cam_to=SWB, move=(0, 0.6),
              sub='The switcher drops out of the island.'),
@@ -80,7 +77,7 @@ def cuts(runs):
 
     dg = clip('dialogs', 'dialog', even=50)
     DG = (340, 0, 1240, 775)
-    yield lambda: Cut('06-dialogs.gif', 'DIALOGS', 'Like a drop of ink.', accent=CORAL, fps=20, shots=[
+    yield lambda: Cut('06-dialogs.webp', 'DIALOGS', 'Like a drop of ink.', accent=CORAL, shots=[
         Shot(dg, still=0, dur=900, lift=0.3, move=(0, 0.9)),
         Shot(dg, start=0, end=36 * F, speed=0.5, cam='device', cam_to=DG, move=(0, 0.6),
              sub='Power Off drops out of the island.'),
@@ -90,7 +87,7 @@ def cuts(runs):
 
     wn = clip('windows', 'window', even=50)
     WN = (0, 16, 640, 580)
-    yield lambda: Cut('07-windows.gif', 'WINDOWS', 'They seep in. And out.', accent=LIME, fps=20, shots=[
+    yield lambda: Cut('07-windows.webp', 'WINDOWS', 'They seep in. And out.', accent=LIME, shots=[
         Shot(wn, still=0, dur=900, lift=0.3, move=(0, 0.9)),
         Shot(wn, start=0, end=40 * F, speed=0.5, cam='device', cam_to=WN, move=(0, 0.6),
              sub='An app opens: goo seeps from its edges.'),
@@ -98,29 +95,18 @@ def cuts(runs):
         Shot(wn, start=90 * F, end=None, speed=0.5, hold=600, cam=WN, sub='It closes, and the goo swallows it.'),
     ])
 
-    ov = clip('overview', 'overview', even=50)
-    OV = (560, 0, 800, 500)
-    yield lambda: Cut('08-overview.gif', 'ACTIVITIES', 'Grows from the island.', accent=LAV, fps=20, shots=[
-        Shot(ov, still=0, dur=900, lift=0.3, move=(0, 0.9)),
-        Shot(ov, start=0, end=22 * F, speed=0.4, cam='device', cam_to=OV, move=(0, 0.8),
-             sub='Search and workspaces grow out of the island.'),
-        Shot(ov, start=22 * F, end=45 * F, cam=OV, sub='Search and workspaces grow out of the island.'),
-        Shot(ov, start=46 * F, end=None, speed=0.8, hold=400, cam=OV, cam_to='device', move=(0.2, 1),
-             sub='And are drawn back up when you leave.'),
-    ])
-
-    yield lambda: Cut('09-isle-home.gif', 'ISLE HOME', 'Your control centre, in the island.', accent=MINT, shots=[
+    yield lambda: Cut('09-isle-home.webp', 'ISLE HOME', 'Your control centre, in the island.', accent=MINT, shots=[
         Shot(isl, still=0, dur=900, lift=0.3, move=(0, 0.9)),
-        Shot(isl, start=isl.t(1), end=isl.t(20), speed=0.6, cam='device', sub='Click the system pill.'),
-        Shot(isl, still=40, dur=2400, cam='device', cam_to=(480, 30, 600, 375), move=(0, 0.6),
+        Shot(isl, start=isl.t(1), end=isl.t(42), speed=0.6, cam='device', sub='Click the system pill.'),
+        Shot(isl, still=86, dur=2400, cam='device', cam_to=(480, 30, 600, 375), move=(0, 0.6),
              sub='Toggles, and your wallpaper.'),
-        Shot(isl, still=40, dur=2200, cam=(480, 30, 600, 375), cam_to=(660, 250, 640, 400), move=(0, 0.6),
+        Shot(isl, still=86, dur=2200, cam=(480, 30, 600, 375), cam_to=(660, 250, 640, 400), move=(0, 0.6),
              sub='Weather and calendar.'),
     ])
 
     tb, st = clip('taskbar', 'taskbar'), clip('taskbar', 'stats')
     TB, STATS = (0, 760, 704, 440), (1376, 1140, 544, 60)
-    yield lambda: Cut('10-taskbar.gif', 'TASKBAR', 'Made of goo.', accent=AMBER, shots=[
+    yield lambda: Cut('10-taskbar.webp', 'TASKBAR', 'Made of goo.', accent=AMBER, shots=[
         Shot(tb, still=0, dur=900, lift=0.3, move=(0, 0.9)),
         Shot(tb, start=0, end=None, speed=1.3, hold=500, cam='device', cam_to=TB, move=(0, 0.35),
              sub='A swell under the pointer, previews on tendrils.'),
@@ -131,13 +117,13 @@ def cuts(runs):
 
     wifi, upd = clip('widgets', 'wifi'), clip('widgets', 'updates')
     WIFI, UPD = (1472, 50, 430, 472), (1472, 610, 430, 470)
-    yield lambda: Cut('11-wifi-doctor.gif', 'WI-FI DOCTOR', 'Knows where the slowness is.', accent=ICE, fps=12, shots=[
+    yield lambda: Cut('11-wifi-doctor.webp', 'WI-FI DOCTOR', 'Knows where the slowness is.', accent=ICE, shots=[
         Shot(wifi, still=0, dur=1300, lift=0.3, move=(0, 0.9), sub='A card on your desktop, under your windows.'),
         Shot(wifi, still=0, dur=2000, cam='device', cam_to=WIFI, move=(0, 0.6), sub='Healthy: router and internet both fast.'),
         Shot(wifi, still=1, dur=2600, cam=WIFI, sub='Router slow: it is this Wi-Fi, so reset it.'),
         Shot(wifi, still=2, dur=2600, cam=WIFI, sub='Provider slow: your Wi-Fi is fine.'),
     ])
-    yield lambda: Cut('12-updates.gif', 'UPDATES', 'Counts them. Never installs them.', accent=LIME, fps=12, shots=[
+    yield lambda: Cut('12-updates.webp', 'UPDATES', 'Counts them. Never installs them.', accent=LIME, shots=[
         Shot(upd, still=1, dur=1100, lift=0.3, move=(0, 0.9)),
         Shot(upd, still=1, dur=2600, cam='device', cam_to=UPD, move=(0, 0.6),
              sub='System, Snap and Flatpak, biggest first.'),
@@ -150,9 +136,9 @@ def cuts(runs):
         POP = (240, 30, 1440, 900)
         n = len(cd.paths)
         inbox, actions, pulls, issues, profile, status, drawer, tree0, repo, picker, allrepos = range(n - 11, n)
-        yield lambda: Cut('13-code.gif', 'CODE', 'GitHub, at a glance.', accent=PINK, shots=[
+        yield lambda: Cut('13-code.webp', 'CODE', 'GitHub, at a glance.', accent=PINK, shots=[
             Shot(cd, still=0, dur=900, lift=0.3, move=(0, 0.9)),
-            Shot(cd, start=cd.t(1), end=cd.t(9), speed=0.4, cam='device', cam_to=POP, move=(0.2, 1),
+            Shot(cd, start=cd.t(1), end=cd.t(17), speed=0.4, cam='device', cam_to=POP, move=(0.2, 1),
                  sub='Its popup pours out of the top bar.'),
             Shot(cd, still=inbox, dur=1500, cam=POP, sub='Inbox: what needs you, newest first.'),
             Shot(cd, still=drawer, dur=1700, cam=POP, sub='Actions: failed runs open up in place.'),
@@ -168,7 +154,7 @@ def cuts(runs):
     dcap, dag, dsh = clip('dashboard', 'dash-capture'), clip('dashboard', 'dash-agent'), clip('dashboard', 'dash-share')
     dp, dd = clip('dashpour', 'pour'), clip('dashpour', 'drain')
     BOARD, DRAWER, CAP = (30, 90, 1180, 738), (1150, 90, 770, 481), (480, 0, 960, 600)
-    yield lambda: Cut('14-dashboard.gif', 'DASHBOARD', 'Your board pours down.', accent=LAV, fps=12, shots=[
+    yield lambda: Cut('14-dashboard.webp', 'DASHBOARD', 'Your board pours down.', accent=LAV, shots=[
         Shot(dopen, still=0, dur=900, lift=0.3, move=(0, 0.9)),
         Shot(dp, start=0, end=dp.t(16), speed=0.25, hold=200, cam='device', sub='The island pours down over the screen.'),
         Shot(dboard, still=0, dur=2300, cam='device', cam_to=BOARD, move=(0, 0.6),
@@ -180,7 +166,7 @@ def cuts(runs):
         Shot(dd, start=0, end=dd.t(16), speed=0.25, hold=600, cam='device', dip=True,
              sub='Esc, and it drains back into the island.'),
     ])
-    yield lambda: Cut('15-privacy.gif', 'PRIVACY', 'Sharing? It hides itself.', accent=CORAL, fps=12, shots=[
+    yield lambda: Cut('15-privacy.webp', 'PRIVACY', 'Sharing? It hides itself.', accent=CORAL, shots=[
         Shot(dag, still=7, dur=1500, lift=0.3, move=(0, 0.9), sub='Your board and notes.'),
         Shot(dsh, still=0, dur=2800, cam='device', cam_to=(0, 40, 1300, 700), move=(0, 0.5),
              sub='While you share your screen, every card is hidden.'),
@@ -192,19 +178,19 @@ def cuts(runs):
 def wallpaper(runs, clip):
     lk = clip('looks', 'looks')
     isle, panel, middle = (440, 0, 1040, 650), (380, 0, 1160, 725), (240, 0, 1440, 900)
-    a = lk.t(30)   # the first wallpaper is clicked; then a 3.6 s wave, 1.4 s colour, 2.6 s bar, 3.8 s, 3.8 s, close
-    return Cut('16-wallpaper-feel.gif', 'WALLPAPER & FEEL', 'New wallpaper. New feel.', accent=PINK, fps=12, shots=[
+    a = lk.t(54)   # the first wallpaper is clicked; then a 3.6 s wave, 1.4 s colour, 2.6 s bar, 3.8 s, 3.8 s, close
+    return Cut('16-wallpaper-feel.webp', 'WALLPAPER & FEEL', 'New wallpaper. New feel.', accent=PINK, shots=[
         Shot(lk, still=2, dur=1600, lift=0.3, cam='device', cam_to=isle, move=(0.25, 1),
              sub='Tap the wallpaper button in Isle.'),
-        Shot(lk, start=lk.t(4), end=lk.t(28), speed=0.6, cam=isle, cam_to=panel, move=(0.3, 1),
+        Shot(lk, start=lk.t(4), end=lk.t(52), speed=0.6, cam=isle, cam_to=panel, move=(0.3, 1),
              sub='The picker pours out of the island.'),
         Shot(lk, start=a, end=a + 3600, cam=panel, cam_to='device', move=(0, 0.45),
              sub='A wallpaper floods out. The clock takes its colour.'),
-        Shot(lk, start=a + 3600, end=a + 7600, speed=1.25, cam='device', cam_to=middle, move=(0, 0.4),
+        Shot(lk, start=a + 3600, end=a + 7600, speed=1.5, cam='device', cam_to=middle, move=(0, 0.4),
              sub='Pin a colour and a bar style for this wallpaper.'),
-        Shot(lk, start=a + 7600, end=a + 11400, speed=1.3, cam=middle, cam_to='device', move=(0, 0.4),
+        Shot(lk, start=a + 7600, end=a + 11400, speed=1.9, cam=middle, cam_to='device', move=(0, 0.4),
              sub='Another wallpaper keeps its own.'),
-        Shot(lk, start=a + 11400, end=a + 15200, speed=1.3, cam='device', sub='Switch back, and its look comes with it.'),
+        Shot(lk, start=a + 11400, end=a + 15200, speed=1.9, cam='device', sub='Switch back, and its look comes with it.'),
         Shot(lk, start=a + 15200, end=None, hold=500, cam='device', sub='A click outside, and it drains away.'),
     ])
 
@@ -216,16 +202,16 @@ BEAT = 60000 / BPM   # 600 ms
 
 def film_cut(runs):
     c = lambda run, name, even=None: Clip(runs, run, name, even)
-    lock, mq, sw, dp, lk = (c('lock', 'lock'), c('menus', 'menu-quick', even=50), c('switcher', 'switcher', even=50),
+    lock, mz, sw, dp, lk = (c('lock', 'lock'), c('menus', 'menu-zorin', even=50), c('switcher', 'switcher', even=50),
                            c('dashpour', 'pour'), c('looks', 'looks'))
     b = lambda n: n * BEAT
-    drop = lock.t(26) - lock.t(2)
-    a = lk.t(30)
+    drop = lock.t(50) - lock.t(3)
+    a = lk.t(54)
     T = lambda text, y, px, **kw: dict(text=text, y=y, px=px, **kw)
     shots = [
         Shot(None, dur=b(4)),                                                                    # hook
-        Shot(lock, start=lock.t(2), end=lock.t(26), speed=drop / b(7), cam='low', lift=0.55, move=(0, 0.55)),
-        Shot(mq, start=0, end=61 * F, speed=61 * F / b(5), cam='low', cam_to=(1020, 0, 760, 475), move=(0, 0.55), dip=True),
+        Shot(lock, start=lock.t(3), end=lock.t(50), speed=drop / b(7), cam='low', lift=0.55, move=(0, 0.55)),
+        Shot(mz, start=0, end=61 * F, speed=61 * F / b(5), cam='low', cam_to=(0, 575, 1000, 625), move=(0, 0.55), dip=True),
         Shot(sw, start=0, end=95 * F, speed=95 * F / b(5), cam=(340, 0, 1120, 700), dip=True),
         Shot(dp, start=0, end=dp.t(16), speed=dp.t(16) / b(5), cam='low', dip=True),
         Shot(lk, start=a, end=a + 3600, speed=3600 / b(5), cam='low', dip=True),
@@ -367,8 +353,9 @@ def film(runs, out):
                     '-i', os.path.join(work, 'music.wav'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '18',
                     '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart',
                     os.path.join(out, 'brag.mp4')], check=True)
-    # the README's hero: the film's picture, silent, as a GIF
-    hero = []
-    for i in range(0, total, 2):
-        hero.append(Image.open(os.path.join(work, f'f{i:04d}.png')).convert('RGB').resize((960, 540), Image.LANCZOS))
-    write_gif(hero, os.path.join(out, 'hero.gif'), 15)
+    # the README's hero: the film's picture, silent, as an animated WebP at its full 30 fps (from frame 1: frame 0 is
+    # the poster)
+    from apple import write_webp
+    hero = [Image.open(os.path.join(work, f'f{max(1, i):04d}.png')).convert('RGB').resize((1280, 720), Image.LANCZOS)
+            for i in range(total)]
+    write_webp(hero, os.path.join(out, 'hero.webp'), cut.fps, 78)

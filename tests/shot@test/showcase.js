@@ -258,7 +258,7 @@ function demoCards() {
     healthyWifi();
     globalThis.__updatesTest?.inject('forty');
 }
-const K = 25;   // slow-motion factor for full-screen filming (a full frame takes about a second)
+const K = 50;   // slow-motion factor for full-screen filming: a full frame takes about a second, so ~45 fps of footage
 const KS = 55;  // for Parasite stepped at 50 fps: GNOME's own fades keep pace with the goo
 const P = () => globalThis.__parasiteTest;
 
@@ -413,27 +413,6 @@ SCENES.windows = async () => {
     await step('window', P(), 90);
     mapped.meta_window.delete(global.get_current_time());
     await step('window', P(), 120, {stopWhenIdle: true});
-    slow(1);
-    P().manual(false);
-};
-
-// 8. the Activities overview
-SCENES.overview = async () => {
-    await quiet(6000);
-    Shell.AppSystem.get_default().lookup_app('org.gnome.TextEditor.desktop')?.activate();
-    await wait(5000);
-    const wm = global.workspace_manager;
-    for (let i = wm.n_workspaces; i < 3; i++)
-        wm.append_new_workspace(false, global.get_current_time());
-    await wait(1000);
-    healthyWifi();
-    P().manual(true);
-    slow(KS);
-    await frame('overview');
-    Main.overview.show();
-    await step('overview', P(), 90);
-    Main.overview.hide();
-    await step('overview', P(), 120, {stopWhenIdle: true});
     slow(1);
     P().manual(false);
 };

@@ -11,9 +11,9 @@ goo and drain back into it.**
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-8A2BE2?style=flat-square)
 ![Add-ons](https://img.shields.io/badge/add--ons-11-111111?style=flat-square)
 
-<img src="assets/showcase/hero.gif" alt="Goo Shell: the lock screen drops out of the notch, menus pour, Alt+Tab hangs, the board drops in, a new wallpaper brings a new feel" width="100%">
+<img src="assets/showcase/hero.webp" alt="Goo Shell: the lock screen drops out of the notch, menus pour, Alt+Tab hangs, the board drops in, a new wallpaper brings a new feel" width="100%">
 
-**[▶ Watch the 22-second film, with sound](assets/showcase/goo-shell-film.mp4)**
+**[▶ Watch the one-minute film, with sound](assets/showcase/goo-shell-film-60s.mp4)** · [the 22-second cut](assets/showcase/goo-shell-film.mp4)
 
 </div>
 
@@ -30,14 +30,14 @@ aside so Zorin's normal version shows again.
 ## Gallery
 
 ### Lock screen · `lockrice`
-<img src="assets/showcase/01-lock.gif" alt="Lock screen" width="100%">
+<img src="assets/showcase/01-lock.webp" alt="Lock screen" width="100%">
 
 When you lock the screen, the notch drops a goo body on writhing strands. The body holds the clock, the weather and a
 small mascot with something to say. When you unlock, the body is swallowed back into the notch, the padlock opens and
 the mascot says hello. The login screen (`greeter/`) uses the same look.
 
 ### Top-bar styles · `barstyles`
-<img src="assets/showcase/02-bar-styles.gif" alt="Bar styles" width="100%">
+<img src="assets/showcase/02-bar-styles.webp" alt="Bar styles" width="100%">
 
 There are four layouts for the top bar:
 - **Spread** puts the icons at the edges.
@@ -48,7 +48,7 @@ There are four layouts for the top bar:
 Pick one from the four pictures in the grid button's menu. Each change animates into place.
 
 ### Wallpaper & feel · `deskwidgets`
-<img src="assets/showcase/16-wallpaper-feel.gif" alt="Wallpaper & feel" width="100%">
+<img src="assets/showcase/16-wallpaper-feel.webp" alt="Wallpaper & feel" width="100%">
 
 
 Tap the **wallpaper button** in Isle Home's top row, the wallpaper card in Isle Home, or **Wallpaper & feel** in the
@@ -66,39 +66,34 @@ add your own folders in the settings.
   default bar style.
 
 ### The island drips · `parasite` (island)
-<img src="assets/showcase/03-island-goo.gif" alt="Island goo" width="100%">
+<img src="assets/showcase/03-island-goo.webp" alt="Island goo" width="100%">
 
 When Isle's island grows or shrinks, it sheds goo. Drips form at its shoulders, stretch and snap back.
 
 ### Menus pour out of their button · `parasite` (menus)
-<img src="assets/showcase/04-menus.gif" alt="Goo menus" width="100%">
+<img src="assets/showcase/04-menus.webp" alt="Goo menus" width="100%">
 
 Quick Settings, the Zorin menu, tray menus and the Code popup grow out of the button that opened them as a goo body,
 then drain back into it. The menu itself is still GNOME's own, so keyboard focus, accessibility and every item work as
 before.
 
 ### Alt+Tab hangs from the island · `parasite` (switcher)
-<img src="assets/showcase/05-alt-tab.gif" alt="Alt+Tab" width="100%">
+<img src="assets/showcase/05-alt-tab.webp" alt="Alt+Tab" width="100%">
 
 The app switcher drops out of the island on a strand. When you let go, it is pulled back up.
 
 ### Dialogs hang from the island · `parasite` (dialogs)
-<img src="assets/showcase/06-dialogs.gif" alt="Dialogs" width="100%">
+<img src="assets/showcase/06-dialogs.webp" alt="Dialogs" width="100%">
 
 The power-off dialog, password prompts and Alt+F2 hang from the island like a drop of ink.
 
 ### Windows open and close as goo · `parasite` (windows)
-<img src="assets/showcase/07-windows.gif" alt="Window goo" width="100%">
+<img src="assets/showcase/07-windows.webp" alt="Window goo" width="100%">
 
 When an app opens, black goo seeps from its edges. When it closes, the goo swallows it.
 
-### Activities overview · `parasite` (overview)
-<img src="assets/showcase/08-overview.gif" alt="Overview goo" width="100%">
-
-The search box and the workspace strip grow out of the island, and are drawn back up when you leave the overview.
-
 ### Isle Home control centre · `islehome`
-<img src="assets/showcase/09-isle-home.gif" alt="Isle Home" width="100%">
+<img src="assets/showcase/09-isle-home.webp" alt="Isle Home" width="100%">
 
 This adds cards to Isle's Home page: quick toggles, the bar style, the weather, the calendar and session actions. To
 open it, click the system pill in the top bar.
@@ -107,14 +102,14 @@ The weather follows the city set in **GNOME Weather**. If no city is set, the ca
 opens GNOME Weather.
 
 ### Taskbar goo pills and live stats · `blobbar` + `barstats`
-<img src="assets/showcase/10-taskbar.gif" alt="Taskbar" width="100%">
+<img src="assets/showcase/10-taskbar.webp" alt="Taskbar" width="100%">
 
 Zorin's taskbar is drawn as black pills. The pill under the pointer swells, and window previews grow out of the bar on
 living tendrils. On the right, `barstats` shows CPU, temperature, RAM, disk and network. The numbers have fixed widths,
 so the pill never jitters, and it costs next to nothing at idle.
 
 ### Wi-Fi doctor · `deskwidgets`
-<img src="assets/showcase/11-wifi-doctor.gif" alt="Wi-Fi doctor" width="100%">
+<img src="assets/showcase/11-wifi-doctor.webp" alt="Wi-Fi doctor" width="100%">
 
 A desktop card that tells you **where** the slowness is. It times the delay to your router and to the internet, then
 says one of three things:
@@ -125,13 +120,13 @@ says one of three things:
 It also has a speed test and a one-click Wi-Fi reset. The card sits on the desktop, under every window.
 
 ### Updates · `deskwidgets`
-<img src="assets/showcase/12-updates.gif" alt="Updates" width="100%">
+<img src="assets/showcase/12-updates.webp" alt="Updates" width="100%">
 
 This card counts the system, Snap and Flatpak updates that are waiting and lists the biggest first. It only counts and
 shows them: installing is always left to Zorin's own updater.
 
 ### Code: GitHub at a glance, plus your branch tree · `codepulse`
-<img src="assets/showcase/13-code.gif" alt="Code widget" width="100%">
+<img src="assets/showcase/13-code.webp" alt="Code widget" width="100%">
 
 A badge in the top bar counts what needs you. Its popup has these tabs:
 - **Inbox**
@@ -144,7 +139,7 @@ A badge in the top bar counts what needs you. Its popup has these tabs:
 The GitHub side is a GNOME port of [Gitpulse](https://github.com/Muddyblack/kde-gitpulse) (MIT).
 
 ### Dashboard: board, notes and agents · `deskwidgets`
-<img src="assets/showcase/14-dashboard.gif" alt="Dashboard" width="100%">
+<img src="assets/showcase/14-dashboard.webp" alt="Dashboard" width="100%">
 
 The board button in the top bar pours the island down over the whole screen. Inside are a kanban **board** and
 **notes**, both kept as plain Markdown files in your notes folder. Esc drains it back, and the apps underneath are
@@ -155,7 +150,7 @@ never touched.
   cards, claim one ("working since…") and comment, and you reply in the card's thread. It all updates live.
 
 ### Screen-share privacy · `deskwidgets`
-<img src="assets/showcase/15-privacy.gif" alt="Privacy while sharing" width="100%">
+<img src="assets/showcase/15-privacy.webp" alt="Privacy while sharing" width="100%">
 
 While your screen is being shared (Meet, Discord, OBS…), the dashboard hides every card, note and comment. Quick
 capture still works, with the text you type masked.
@@ -172,7 +167,7 @@ capture still works, with the text you type masked.
      ┌─────────────────────▼────────────────────┐   ┌───────▼────────┐
      │ parasite: Zorin's own pieces become goo   │   │ islehome       │
      │ menus · Alt+Tab · dialogs · windows ·     │   └────────────────┘
-     │ overview · island drips                   │
+     │ island drips                              │
      └─────────────────────┬────────────────────┘
                            │ one engine: springs + SDF shader (from Isle)
   ┌────────────┬───────────┴───┬──────────────┬──────────────┬──────────────────┐
@@ -198,7 +193,7 @@ capture still works, with the text you type masked.
 | Folder | What it is |
 |---|---|
 | `extensions/goo-shell@local` | **Goo Shell**, the control app: switch every feature, motion effect, widget and companion extension on or off |
-| `extensions/parasite@local` | Goo motion for menus, Alt+Tab, dialogs, windows, the overview and the island |
+| `extensions/parasite@local` | Goo motion for menus, Alt+Tab, dialogs, windows and the island |
 | `extensions/lockrice@local` | The goo lock screen |
 | `extensions/barstyles@local` | Top-bar layouts: spread, grouped, one island, bezel |
 | `extensions/blobbar@local` | The bottom taskbar drawn as black goo pills |
@@ -275,26 +270,31 @@ The add-ons expose small test hooks only while the harness runs. For example, Pa
 point or stepped one frame at a time, so the motion is the same on every run. The virtual keyboard delivers no key
 events, so scenarios drive everything through those hooks and pointer clicks.
 
-### How the GIFs are made
+### How the animations and films are made
 
-The GIFs in this README are filmed with the same harness, using only demo data. See
+The animations and films in this README are filmed with the same harness, using only demo data. See
 [`docs/showcase.md`](docs/showcase.md):
 
 ```sh
 bash tools/showcase/demo.sh <demo folder>             # demo notes, boards and git repos
 tools/showcase/capture.sh <scene> <demo folder> <runs folder>
-python3 -I tools/showcase/apple.py gifs <runs folder> assets/showcase    # every GIF
-python3 -I tools/showcase/apple.py film <runs folder> <output folder>    # the film, its music and the hero GIF
+python3 -I tools/showcase/apple.py gifs <runs folder> assets/showcase    # every animation (WebP)
+python3 -I tools/showcase/apple.py film <runs folder> <output folder>    # the 22 s film and the hero
+python3 -I tools/showcase/film_long.py film <runs folder> <output folder> # the one-minute film (60 fps)
 ```
 
 `tests/shot@test/showcase.js` films each scene in slow motion. It slows the shell's clock, timers and animations by
-the same factor, so taking one 4K screenshot a second still gives smooth 25 fps motion.
+the same factor (50×), so taking one 4K screenshot a second still gives about 45 frames a second of footage.
 
 `tools/showcase/apple.py` (Pillow only) then cuts them in a keynote style: a black stage, the screen in a dark laptop,
 and one continuous eased camera that rises, pushes in and dives into the part of the screen that matters while the
 rest dims. Headlines are set in Inter with a white-to-accent gradient, on soft scrims. The shots and copy live in
 `tools/showcase/apple_recipes.py`. The film's music is synthesised there too: 100 BPM in A minor, with every cut on
-the beat. Every GIF stays under 9 MB; a cut that comes out bigger is re-timed at fewer frames a second.
+the beat. Every animation is an animated WebP at a steady 30 fps and 1280×720: full colour, and a fraction of a
+GIF's size. A cut that comes out too big is written at a lower image quality, never at fewer frames.
+
+The one-minute film (`tools/showcase/film_long.py`) is 1920×1080 at 60 fps. Each frame blends the two nearest frames
+of footage by time, so the goo moves continuously. It has its own 120 BPM soundtrack that builds to a montage.
 
 ## Privacy
 

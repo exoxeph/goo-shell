@@ -16,10 +16,6 @@
       <default>true</default>
       <summary>Windows</summary>
     </key>
-    <key name="overview" type="b">
-      <default>true</default>
-      <summary>Activities overview</summary>
-    </key>
     <key name="island" type="b">
       <default>true</default>
       <summary>Island drips</summary>

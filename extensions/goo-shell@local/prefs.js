@@ -24,7 +24,6 @@ const GROUPS = [
             ['switcher', 'Alt+Tab and pickers', 'Hang the app switcher from the island', 'view-dual'],
             ['dialogs', 'Dialogs', 'Hang prompts from the island', 'dialog-question'],
             ['windows', 'Windows', 'Show goo as windows open and close', 'window-new'],
-            ['overview', 'Activities overview', 'Attach search and workspaces to the island', 'view-grid'],
             ['island', 'Island drips', 'Drip goo as the island changes size', 'weather-showers'],
         ]],
     ]],

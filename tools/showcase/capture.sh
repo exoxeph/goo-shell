@@ -1,7 +1,7 @@
 #!/bin/bash
 # Films one showcase scene on the headless test shell (tests/shell-shot.sh), with demo data only.
 # usage: tools/showcase/capture.sh <scene> <demo folder> <runs folder>
-#   scenes: lock barstyles island menus switcher dialogs windows overview taskbar widgets code dashboard looks
+#   scenes: lock barstyles island menus switcher dialogs windows taskbar widgets code dashboard looks
 # Frames land in <runs folder>/<scene>/ (about 3 MB each); tools/showcase/edit.py turns them into GIFs.
 # Another job may use the headless shell too: everything runs under a lock, one scene at a time.
 set -euo pipefail

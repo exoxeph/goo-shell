@@ -596,11 +596,6 @@ async function run() {
         states('end');
         return;
     }
-    if (GLib.getenv('SHOT_SCENARIO') === 'overview') {
-        await overviewGoo();
-        states('end');
-        return;
-    }
     if (GLib.getenv('SHOT_SCENARIO') === 'hover') {
         await hover();
         return;
@@ -733,7 +728,7 @@ async function parasiteSwitches() {
             Gio.SettingsSchemaSource.get_default(), false).lookup('org.gnome.shell.extensions.parasite', false),
     });
     const check = (ok, text) => note(`${ok ? 'PASS' : 'FAIL'} ${text}`);
-    const all = ['menus', 'switcher', 'dialogs', 'windows', 'overview', 'island'];
+    const all = ['menus', 'switcher', 'dialogs', 'windows', 'island'];
     function parts(label, off) {
         const expected = all.filter(key => key !== off);
         const names = P.partNames;
@@ -1668,59 +1663,6 @@ async function windowsGoo() {
         await shot(`w-d-${pad}`);
     }
     note(`windows: closed in ${k} frames, goo=${P.shownCount}`);
-    P.manual(false);
-}
-
-// the overview opening and closing (with enough workspaces for the thumbnail strip), held at points
-async function overviewGoo() {
-    const P = globalThis.__parasiteTest;
-    note(`parasite ${P ? `parts: ${P.partNames.join(', ')}` : 'MISSING'}`);
-    if (!P)
-        return;
-    Shell.AppSystem.get_default().lookup_app('org.gnome.TextEditor.desktop')?.activate();
-    await wait(5000);
-    const wm = global.workspace_manager;
-    for (let i = wm.n_workspaces; i < 3; i++)
-        wm.append_new_workspace(false, global.get_current_time());
-    note(`overview: workspaces ${wm.n_workspaces}`);
-    await wait(1000);
-    P.manual(true);
-    Main.overview.show();
-    for (let i = 0; i < 100 && !Main.overview.visible; i++)
-        await wait(50);
-    await wait(1500);
-    for (const t of [0.25, 0.6, 1]) {
-        P.freeze(t);
-        await wait(500);
-        await shot(`o-a-open-${t}`);
-    }
-    note(`overview: shown, goo=${P.shownCount}`);
-    P.unfreeze();
-    for (let i = 0; i < 60; i++) {
-        P.advance(1 / 60);
-        await wait(8);
-    }
-    Main.overview.showApps?.();
-    await wait(1500);
-    for (let i = 0; i < 60; i++) {
-        P.advance(1 / 60);
-        await wait(8);
-    }
-    await shot('o-b-apps');
-    note(`overview: apps view, goo=${P.shownCount}`);
-    Main.overview.hide();
-    await wait(40);
-    P.freeze(0.5);
-    await wait(400);
-    await shot('o-c-closing');
-    P.unfreeze();
-    for (let i = 0; i < 120; i++) {
-        P.advance(1 / 60);
-        await wait(8);
-    }
-    await wait(2000);
-    await shot('o-d-closed');
-    note(`overview: closed, visible=${Main.overview.visible} goo=${P.shownCount}`);
     P.manual(false);
 }
 
