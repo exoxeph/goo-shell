@@ -97,3 +97,11 @@
 .ih-centre .ih-empty-music .isle-empty-hint { font-size: 10.5px; }
 .isle-large .ih-centre .isle-home-card-calendar .isle-cal-grid { spacing: 2px; }
 .ih-centre .ih-empty-music .isle-empty { spacing: 4px; }
+
+/* Wallpaper & feel: the wallpaper preview behind the bar sketch */
+.ih-wall { border-radius: 12px; background-size: cover; background-position: center; }
+.ih-wall-arrows { padding: 8px; }
+.ih-wall-arrow { width: 26px; height: 26px; border-radius: 13px; background-color: rgba(0,0,0,0.55); color: white; }
+.ih-wall-arrow:hover, .ih-wall-arrow:focus { background-color: rgba(0,0,0,0.85); }
+.ih-accent-dot { width: 14px; height: 14px; border-radius: 7px; border: 2px solid rgba(0,0,0,0.6); }
+.ih-preview-footer { background-color: rgba(0,0,0,0.45); border-radius: 0 0 12px 12px; }

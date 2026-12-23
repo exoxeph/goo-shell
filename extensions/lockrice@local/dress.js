@@ -27,6 +27,17 @@ export function weatherPlace() {
 // light enough to stand out on black
 export const MASCOT = 'lavender';
 
+// the desktop's accent colour, written by the wallpaper picker (Super+W); the clock's minutes and the weather use it
+function accent() {
+    try {
+        const saved = new TextDecoder().decode(GLib.file_get_contents(
+            GLib.build_filenamev([GLib.get_user_config_dir(), 'goo-accent']))[1]).trim();
+        return /^#[0-9a-f]{6}$/i.test(saved) ? saved : '#8fd8f2';
+    } catch {
+        return '#8fd8f2';
+    }
+}
+
 export const scaleFactor = () => St.ThemeContext.get_for_stage(global.stage).scale_factor;
 
 function sky(code, day) {
@@ -95,14 +106,14 @@ export class Column {
         // hours over minutes, set close together by hand: big type carries a lot of empty line above and below
         this._time = new St.Widget({x_align: Clutter.ActorAlign.CENTER});
         this._hours = new St.Label({style: `${FONT}font-size: 92pt; font-weight: 800; color: #f4fbff;`});
-        this._minutes = new St.Label({style: `${FONT}font-size: 92pt; font-weight: 800; color: #8fd8f2;`});
+        this._minutes = new St.Label({style: `${FONT}font-size: 92pt; font-weight: 800; color: ${accent()};`});
         this._time.add_child(this._hours);
         this._time.add_child(this._minutes);
         this.actor.add_child(this._date);
         this.actor.add_child(this._time);
         if (weather) {
             const row = new St.BoxLayout({x_align: Clutter.ActorAlign.CENTER, style: 'spacing: 12px;'});
-            this._icon = new St.Icon({icon_name: 'weather-overcast-symbolic', icon_size: 34, style: 'color: #8fd8f2;',
+            this._icon = new St.Icon({icon_name: 'weather-overcast-symbolic', icon_size: 34, style: `color: ${accent()};`,
                 y_align: Clutter.ActorAlign.CENTER});
             const words = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
             const place = weatherPlace();

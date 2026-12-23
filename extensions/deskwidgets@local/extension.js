@@ -8,6 +8,7 @@ import {Grid} from './grid.js';
 import {Layer} from './layer.js';
 import {Wifi} from './cards/wifi.js';
 import {UpdatesCard} from './cards/updates.js';
+import {Looks} from './looks/looks.js';
 
 export default class DesktopWidgets extends Extension {
     enable() {
@@ -16,6 +17,8 @@ export default class DesktopWidgets extends Extension {
         this._grid = new Grid(this, this._settings, this._layer);
         this.dashboard = new Dashboard(this._settings, this._grid);
         this._dashButton = new DashboardButton(this.dir, this.dashboard);
+        // wallpaper and feel: Super+W, the grid menu and Isle Home use it (stateObj.looks)
+        this.looks = new Looks(this._settings, () => this.openPreferences());
         this._ids = ['wifi-enabled', 'updates-enabled'].map(key =>
             this._settings.connect('changed::' + key, () => this._sync()));
         this._sync();
@@ -28,6 +31,7 @@ export default class DesktopWidgets extends Extension {
                 injectSamples: (...args) => this._wifi?.injectSamples(...args),
                 setEditMode: enabled => this._grid.edit(enabled),
                 layerOrder: () => this._layer.order(),
+                looks: this.looks,
             };
         }
     }
@@ -57,6 +61,8 @@ export default class DesktopWidgets extends Extension {
         delete globalThis.__deskwidgetsTest;
         for (const id of this._ids)
             GObject.signal_handler_disconnect(this._settings, id);
+        this.looks?.destroy();
+        this.looks = null;
         this._dashButton?.destroy();
         this._dashButton = null;
         this.dashboard.destroy();

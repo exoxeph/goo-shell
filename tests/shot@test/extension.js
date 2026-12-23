@@ -556,6 +556,11 @@ async function run() {
         states('end');
         return;
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'looks') {
+        await looksScenario();
+        states('end');
+        return;
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'pourprobe') {
         await pourProbe();
         states('end');
@@ -814,7 +819,10 @@ async function islehomeBezel() {
         const button = find(global.stage, 'ih-preview');
         const title = button && find(button, 'isle-home-row-title')?.text;
         const detail = button && find(button, 'ih-detail')?.text;
-        const ok = B.mode() === mode && title === 'Bar style' && detail === label;
+        // with the wallpaper picker running the card is Wallpaper & feel, its detail starting with the bar style
+        const picker = globalThis.__deskwidgetsTest?.looks;
+        const ok = B.mode() === mode && (picker ? title === 'Wallpaper & feel' && detail?.startsWith(label)
+            : title === 'Bar style' && detail === label);
         note(`${ok ? 'PASS' : 'FAIL'} mode=${B.mode()} tile=${title} / ${detail}`);
         await shot('islehome-' + mode);
         return button;
@@ -837,6 +845,17 @@ async function islehomeBezel() {
         await wait(60);
         pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
         await wait(3500);
+        // the card opens the wallpaper picker; without it, it cycles the bar style
+        const picker = globalThis.__deskwidgetsTest?.looks?.picker;
+        if (picker) {
+            note(`${picker.opened ? 'PASS' : 'FAIL'} the card opens the wallpaper picker`);
+            picker.close();
+            B.setMode('grouped');
+            await wait(2500);
+            for (let i = 0; i < 10 && !H.openHome(); i++)
+                await wait(1000);
+            await wait(3000);
+        }
         await inspect('grouped', 'Grouped');
     } finally {
         const kb = globalThis._shotTestDevices[0];
@@ -847,6 +866,134 @@ async function islehomeBezel() {
         await wait(2500);
         note(`${B.mode() === before ? 'PASS' : 'FAIL'} restore ${before} mode=${B.mode()}`);
     }
+}
+
+// Wallpaper & feel: the grid menu (tiles, no Dashboard), the picker poured from the island, a wallpaper applied
+// with the goo wave, a pinned and an automatic accent, closing by a click outside, then Isle Home's card and arrows
+async function looksScenario() {
+    const L = globalThis.__deskwidgetsTest?.looks;
+    const B = globalThis.Main?.panel ?? null;
+    if (!L)
+        return note('FAIL no wallpaper picker (deskwidgets looks)');
+    const ok = (cond, what) => note(`${cond ? 'PASS' : 'FAIL'} ${what}`);
+    const pointer = globalThis._shotTestDevices[1];
+    async function click(actor, dx = 0.5, dy = 0.5) {
+        const [x, y] = actor.get_transformed_position();
+        const [w, h] = actor.get_transformed_size();
+        pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + w * dx, y + h * dy);
+        await wait(150);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        await wait(60);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    }
+    const actors = actor => [actor, ...actor.get_children().flatMap(child => actors(child))];
+    const labels = actor => actors(actor).filter(a => a instanceof St.Label && a.mapped).map(a => a.text);
+    function find(actor, style, list = []) {
+        if (actor.mapped && actor.has_style_class_name?.(style))
+            list.push(actor);
+        for (const child of actor.get_children())
+            find(child, style, list);
+        return list;
+    }
+    const accentFile = () => {
+        try {
+            return new TextDecoder().decode(GLib.file_get_contents(GLib.get_user_config_dir() + '/goo-accent')[1]).trim();
+        } catch {
+            return '';
+        }
+    };
+    const clockColor = () => {
+        const ext = Main.extensionManager.lookup('modernclock@gnome-port');
+        if (!ext)
+            return null;
+        const source = Gio.SettingsSchemaSource.new_from_directory(ext.dir.get_child('schemas').get_path(),
+            Gio.SettingsSchemaSource.get_default(), false);
+        return new Gio.Settings({settings_schema: source.lookup('org.gnome.shell.extensions.modernclock', false)})
+            .get_string('time-color');
+    };
+    const rgba = hex => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},1)`;
+
+    await wait(4000);
+    const bar = Main.extensionManager.lookup('barstyles@local')?.stateObj;
+    const menu = Main.panel.statusArea['barstyles@local']?.menu;
+    if (!menu || !bar)
+        return note('FAIL no grid menu');
+    menu.open(false);
+    await wait(900);
+    const texts = labels(menu.box);
+    ok(!texts.some(t => t.startsWith('Dashboard')), 'no Dashboard in the grid menu: ' + JSON.stringify(texts));
+    ok(['Spread', 'Grouped', 'Island', 'Bezel'].every(t => texts.includes(t)), 'four bar tiles');
+    ok(texts.includes('Wallpaper & feel'), 'Wallpaper & feel item');
+    await shot('1-menu');
+    await click(bar._looksItem);
+    for (const name of ['2a-pour', '2b-pour'])
+        await (async () => { await wait(120); await shot(name); })();
+    await wait(2000);
+    ok(L.picker.opened, 'picker opens from the menu');
+    await shot('2-picker');
+    for (let i = 0; i < 40 && L.picker.cards.filter(c => c.accent).length < Math.min(5, L.picker.cards.length); i++)
+        await wait(500);
+    const dressed = L.picker.cards.filter(c => c.accent);
+    ok(L.picker.cards.length > 3 && dressed.length >= 5, `cards ${L.picker.cards.length}, previews ${dressed.length}`);
+    note('accents ' + dressed.slice(0, 8).map(c => GLib.path_get_basename(c.path) + '=' + c.accent).join(' '));
+    await shot('3-picker-previews');
+
+    const target = dressed.find(c => c.path !== L.current && /\.jpe?g$/i.test(c.path));
+    const before = L.current;
+    await click(target.actor);
+    for (let i = 0; i < 8; i++)
+        await (async () => { await wait(150); await shot('4-wave-' + i); })();
+    await wait(3500);
+    ok(L.current === target.path && L.current !== before, 'wallpaper is now ' + GLib.path_get_basename(L.current ?? ''));
+    ok(accentFile() === target.accent, `accent file ${accentFile()} = ${target.accent}`);
+    const clock = clockColor();
+    ok(clock === null || clock === rgba(target.accent), 'Modern Clock colour ' + clock);
+    await shot('5-after');
+
+    const swatch = L.picker.swatches[1];
+    await click(swatch);
+    await wait(1000);
+    ok(L.feel === swatch._color && accentFile() === swatch._color, 'pinned colour ' + L.feel);
+    await shot('6-pinned');
+    await click(L.picker.auto);
+    await wait(1000);
+    ok(L.feel === 'auto' && accentFile() === target.accent, 'back to the wallpaper colour ' + accentFile());
+
+    const m = Main.layoutManager.primaryMonitor;
+    pointer.notify_absolute_motion(GLib.get_monotonic_time(), m.x + m.width / 2, m.y + m.height - 120);
+    await wait(150);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    await wait(60);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    await wait(1500);
+    ok(!L.picker.opened && !Main.uiGroup.get_children().some(a => a.name === 'looks-space'), 'a click outside closes it');
+    await shot('7-closed');
+
+    const H = globalThis.__isleHomeTest;
+    if (!H)
+        return note('FAIL no Isle Home');
+    for (let i = 0; i < 10 && !H.openHome(); i++)
+        await wait(1000);
+    await wait(4000);
+    const card = find(global.stage, 'ih-preview')[0];
+    const cardTexts = card ? labels(card) : [];
+    ok(cardTexts.includes('Wallpaper & feel'), 'Isle Home card: ' + JSON.stringify(cardTexts));
+    await shot('8-islehome');
+    const arrows = card ? find(card, 'ih-wall-arrow') : [];
+    const was = L.current;
+    if (arrows.length === 2)
+        await click(arrows[1]);
+    await wait(5000);
+    ok(L.current !== was, 'Isle arrow changed the wallpaper to ' + GLib.path_get_basename(L.current ?? ''));
+    await shot('9-isle-next');
+    const again = find(global.stage, 'ih-preview')[0];
+    if (again)
+        await click(again, 0.5, 0.6);
+    await wait(2500);
+    ok(L.picker.opened, 'Isle Home card opens the picker');
+    await shot('10-picker-from-isle');
+    L.picker.close();
+    await wait(1500);
 }
 
 // steps each menu's close by hand, a 60 fps frame at a time, photographing it to the frame the goo is removed
@@ -1726,9 +1873,15 @@ async function styleMenu() {
         await wait(1500);
         report(`open-for-${target}`);
         await shot(`m-${target}-0-open`);
-        const item = button.menu._getMenuItems().find(i => i.label?.text?.toLowerCase().startsWith(label));
-        note(`item ${item?.label?.text}`);
-        item.activate(Clutter.get_current_event() ?? null);
+        // the menu's four tiles (Spread, Grouped, Island, Bezel)
+        const id = {'spread': 'spread', 'one island': 'capsule', 'grouped': 'grouped', 'bezel': 'bezel'}[label];
+        const tile = Main.extensionManager.lookup('barstyles@local')?.stateObj?._tiles?.get(id);
+        note(`tile ${id} ${tile ? 'found' : 'MISSING'}`);
+        if (!tile) {
+            note('FAIL no tile for ' + label);
+            return;
+        }
+        tile.emit('clicked', 1);
         for (const ms of [200, 800, 2500]) {
             await wait(ms);
             report(`after-${target}-${ms}`);

@@ -161,7 +161,7 @@ export function attach(target, settings, rules, fail) {
 
     function build(name, page) {
         if (name === 'controls')
-            return controls(grid ? rules.px : null, () => view.emit('settings-requested'));
+            return controls(grid ? rules.px : null, () => view.emit('settings-requested'), () => controller.collapse());
         if (name === 'actions')
             return actions(() => controller.collapse(), Boolean(grid));
         if (name === 'weather')

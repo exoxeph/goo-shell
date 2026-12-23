@@ -43,7 +43,19 @@ There are four layouts for the top bar:
 - **One island** turns the whole bar into one capsule.
 - **Bezel** gives the screen a black frame that the island drops out of.
 
-Pick one from the grid button in the bar. Each change animates into place.
+Pick one from the four pictures in the grid button's menu. Each change animates into place.
+
+### Wallpaper & feel · `deskwidgets` (Super+W)
+
+Press **Super+W**, pick **Wallpaper & feel** in the grid menu, or tap the wallpaper card in Isle Home. A goo panel
+pours out of the island with your wallpapers, taken from `~/Pictures/Wallpapers` and Zorin's built-in ones; you can
+add your own folders in the settings.
+- Arrow keys or the mouse wheel browse. Enter or a click applies. Esc or a click outside drains the panel back.
+- The new wallpaper floods out of the island as a goo wave.
+- **Feel:** the accent colour comes from the picture (the dot on each card shows which), or you can pin one of the
+  swatches. The clock, the lock screen and the bar highlights all follow it.
+- Isle Home's card shows the wallpaper with your bar style drawn on it, and its ‹ › arrows switch wallpapers right
+  there.
 
 ### The island drips · `parasite` (island)
 <img src="assets/showcase/03-island-goo.gif" alt="Island goo" width="100%">

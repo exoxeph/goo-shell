@@ -184,7 +184,7 @@ function pill(parts, name, symbol, key) {
     return group;
 }
 
-function centreControls(px, settings) {
+function centreControls(px, settings, collapse) {
     const parts = [];
     const rows = [box('ih-row'), box('ih-row'), box('ih-row')];
     tile(rows[0], parts, 'Wi-Fi', 'network-wireless', 'wifi');
@@ -195,7 +195,7 @@ function centreControls(px, settings) {
     tile(rows[2], parts, 'Airplane', 'airplane-mode', 'airplane');
     const volume = pill(parts, 'Volume', 'audio-volume-high', 'volume');
     const brightness = pill(parts, 'Brightness', 'display-brightness', 'brightness');
-    const style = appearance(settings);
+    const style = appearance(settings, collapse);
     const body = new Surface((width, height) => {
         const gap = Math.min(Math.round(px(16)), Math.floor(height / 22));
         const small = Math.round(gap * 0.65);
@@ -223,9 +223,9 @@ function centreControls(px, settings) {
     return entry;
 }
 
-export function controls(px = null, settings = null) {
+export function controls(px = null, settings = null, collapse = null) {
     if (px)
-        return centreControls(px, settings);
+        return centreControls(px, settings, collapse);
     const parts = [];
     const body = box('ih-stack', true);
     const first = box('ih-row');

@@ -13,7 +13,8 @@ export function pour(host, page, opening, done) {
     let anchor = m.index === host.primary ? islandRect(scale) : seed;
     if (!validRect(anchor) || anchor[3] >= m.y + m.height)
         anchor = seed;
-    const target = [m.x, anchor[3], m.x + m.width, m.y + m.height];
+    // the whole screen below the island, or the page's own panel (the wallpaper picker)
+    const target = page.targetRect?.(anchor) ?? [m.x, anchor[3], m.x + m.width, m.y + m.height];
     const start = page.progress ?? (opening ? 0 : 1);
     const end = opening ? 1 : 0;
     const spring = new PourSpring();
@@ -53,11 +54,11 @@ export function pour(host, page, opening, done) {
             growth.canvas.name = 'dashboard-goo';
             growth.grow(anchor, true);
             growth.target = target;
-            growth.full = m.width * (target[3] - target[1]);
+            growth.full = (target[2] - target[0]) * (target[3] - target[1]);
         }
         page.progress = p;
         growth.freeze(Math.max(minimum, p), anchor);
-        growth.step(0, {anchor, target, radius: 0, scale, time, frozen: true});
+        growth.step(0, {anchor, target, radius: page.radius ?? 0, scale, time, frozen: true});
         page.fade(Math.round(255 * Math.max(0, Math.min(1, (p - 0.8) * 5))));
     }));
 

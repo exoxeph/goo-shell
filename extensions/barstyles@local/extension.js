@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import Cairo from 'cairo';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -10,11 +11,68 @@ import {Bezel} from './bezel.js';
 import {restore} from './settings.js';
 
 const STYLES = [
-    ['spread', 'Spread to the edges'],
-    ['grouped', 'Grouped round the island'],
-    ['capsule', 'One island'],
-    ['bezel', 'Bezel — A bezel the island drops out of'],
+    ['spread', 'Spread'],
+    ['grouped', 'Grouped'],
+    ['capsule', 'Island'],
+    ['bezel', 'Bezel'],
 ];
+
+// A tiny picture of each top bar on a dark screen: the island in the middle, the icon groups as white pills.
+function sketch(area, mode) {
+    const [width, height] = area.get_surface_size();
+    const cr = area.get_context();
+    try {
+        cr.scale(width / 72, height / 40);
+        const round = (x, y, w, h, r) => {
+            cr.newSubPath();
+            cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+            cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+            cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+            cr.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI);
+            cr.closePath();
+        };
+        round(0, 0, 72, 40, 7);
+        cr.clip();
+        cr.setSourceRGB(0.17, 0.19, 0.24);
+        cr.paint();
+        const island = () => {
+            cr.setSourceRGB(0, 0, 0);
+            round(26, mode === 'bezel' ? 5 : 0, 20, 9, 4.5);
+            cr.fill();
+        };
+        const pills = inset => {
+            cr.setSourceRGB(0.91, 0.97, 1);
+            round(inset, 3, 14, 4, 2);
+            round(72 - inset - 14, 3, 14, 4, 2);
+            cr.fill();
+        };
+        if (mode === 'bezel') {
+            cr.setSourceRGB(0, 0, 0);
+            cr.rectangle(0, 0, 72, 40);
+            round(4, 6, 64, 30, 5);
+            cr.setFillRule(Cairo.FillRule.EVEN_ODD);
+            cr.fill();
+            cr.setFillRule(Cairo.FillRule.WINDING);
+            island();
+        } else if (mode === 'capsule') {
+            cr.setSourceRGB(0, 0, 0);
+            round(8, 0, 56, 10, 5);
+            cr.fill();
+            cr.setSourceRGB(0.91, 0.97, 1);
+            for (const x of [14, 18, 22, 50, 54, 58])
+                round(x - 1.2, 3.8, 2.4, 2.4, 1.2);
+            cr.fill();
+        } else {
+            island();
+            pills(mode === 'spread' ? 3 : 11);
+        }
+    } finally {
+        cr.$dispose();
+    }
+}
+
+// The wallpaper picker lives in the desktop widgets add-on (deskwidgets@local), when it is running.
+const looks = () => Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.looks ?? null;
 const GAP = 8;
 
 export default class BarStyles extends Extension {
@@ -46,13 +104,7 @@ export default class BarStyles extends Extension {
 
         this._button = new PanelMenu.Button(0.5, 'Bar style');
         this._button.add_child(new St.Icon({icon_name: 'view-grid-symbolic', style_class: 'system-status-icon'}));
-        this._items = new Map(STYLES.map(([id, label]) => {
-            const item = new PopupMenu.PopupMenuItem(label);
-            item.connect('activate', () => this._select(id));
-            item.connect('destroy', () => this._items.delete(id));
-            this._button.menu.addMenuItem(item);
-            return [id, item];
-        }));
+        this._buildMenu();
         this._button.connect('destroy', () => {
             this._button = null;
         });
@@ -109,6 +161,95 @@ export default class BarStyles extends Extension {
         this._capsule.destroy();
         this._button?.destroy();
         this._capsule = this._button = null;
+    }
+
+    // ---- the menu: four pictures of the top bar, then Wallpaper & feel ----
+    // (other add-ons add their own items below these, e.g. Goo Shell settings)
+
+    _buildMenu() {
+        const menu = this._button.menu;
+        const section = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'barstyles-tiles-item'});
+        const column = new St.BoxLayout({vertical: true, x_expand: true, style_class: 'barstyles-tiles-column'});
+        column.add_child(new St.Label({text: 'TOP BAR', style_class: 'barstyles-heading'}));
+        const row = new St.BoxLayout({style_class: 'barstyles-tiles', x_expand: true});
+        this._tiles = new Map();
+        // kept for Isle Home and the tests: an item per style that selects it
+        this._items = new Map();
+        for (const [id, label] of STYLES) {
+            const picture = new St.DrawingArea({style_class: 'barstyles-sketch'});
+            picture.connect('repaint', () => sketch(picture, id));
+            const inside = new St.BoxLayout({vertical: true, style_class: 'barstyles-tile-box'});
+            inside.add_child(picture);
+            inside.add_child(new St.Label({text: label, style_class: 'barstyles-tile-label', x_align: Clutter.ActorAlign.CENTER}));
+            const tile = new St.Button({style_class: 'barstyles-tile', can_focus: true, child: inside,
+                x_expand: true, accessible_name: 'Top bar: ' + label});
+            tile.connect('clicked', () => this._select(id));
+            row.add_child(tile);
+            this._tiles.set(id, tile);
+            this._items.set(id, {activate: () => this._select(id)});
+        }
+        column.add_child(row);
+        section.add_child(column);
+        menu.addMenuItem(section);
+        this._looksItem = new PopupMenu.PopupMenuItem('Wallpaper & feel');
+        this._looksKey = new St.Label({text: 'Super+W', style_class: 'barstyles-shortcut', x_expand: true,
+            x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER});
+        this._looksItem.add_child(this._looksKey);
+        this._looksItem.connect('activate', () => {
+            // after the menu has closed, so the picker can take the keyboard
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                try {
+                    looks()?.picker.open();
+                } catch (e) {
+                    console.error('barstyles: wallpaper picker: ' + e.message);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        menu.addMenuItem(this._looksItem);
+        menu.connect('open-state-changed', (_, open) => {
+            if (open) {
+                this._looksItem.visible = !!looks();
+                this._paintTiles();
+            }
+        });
+        this._paintTiles();
+    }
+
+    _paintTiles() {
+        // the chosen tile is ringed in the desktop's accent (the wallpaper picker writes it)
+        let accent = '#8fd8f2';
+        try {
+            const saved = new TextDecoder().decode(GLib.file_get_contents(
+                GLib.build_filenamev([GLib.get_user_config_dir(), 'goo-accent']))[1]).trim();
+            if (/^#[0-9a-f]{6}$/i.test(saved))
+                accent = saved;
+        } catch {
+            // no feel chosen yet
+        }
+        for (const [id, tile] of this._tiles ?? new Map()) {
+            if (id === this._mode) {
+                tile.add_style_pseudo_class('checked');
+                tile.style = `border-color: ${accent};`;
+            } else {
+                tile.remove_style_pseudo_class('checked');
+                tile.style = null;
+            }
+        }
+    }
+
+    /** For other add-ons (the wallpaper picker): the styles, the one in use, and a way to choose one. */
+    get styles() {
+        return STYLES;
+    }
+
+    get mode() {
+        return this._mode;
+    }
+
+    select(id) {
+        if (STYLES.some(([each]) => each === id))
+            this._select(id);
     }
 
     _select(id) {
@@ -356,8 +497,7 @@ export default class BarStyles extends Extension {
         const island = this._island();
         this._syncBezel();
         const grouped = this._mode === 'grouped' || this._mode === 'capsule';
-        for (const [id, item] of this._items)
-            item.setOrnament(id === this._mode ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
+        this._paintTiles();
         this._balance(grouped);
 
         let leftShift = 0, rightShift = 0, start = 0, end = 0;

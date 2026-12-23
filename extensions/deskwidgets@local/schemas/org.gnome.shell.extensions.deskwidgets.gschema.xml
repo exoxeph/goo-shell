@@ -19,5 +19,17 @@
     <key name="notes-dir" type="s"><default>'~/Notes'</default></key>
     <key name="monitor-pages" type="a{ss}"><default>{}</default></key>
     <key name="coach-seen" type="b"><default>false</default></key>
+    <key name="looks-toggle" type="as">
+      <default>['&lt;Super&gt;w']</default>
+      <summary>Open the wallpaper and feel picker</summary>
+    </key>
+    <key name="wallpaper-dirs" type="as">
+      <default>['~/Pictures/Wallpapers', '/usr/share/backgrounds']</default>
+      <summary>Folders the wallpaper picker shows</summary>
+    </key>
+    <key name="looks-feel" type="s">
+      <default>'auto'</default>
+      <summary>Accent colour: 'auto' (from the wallpaper) or #rrggbb</summary>
+    </key>
   </schema>
 </schemalist>

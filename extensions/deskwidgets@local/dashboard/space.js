@@ -82,27 +82,15 @@ export class Dashboard {
             if (!GLib.getenv('SHOT_OUT'))
                 this.root = expand(settings.get_string('notes-dir'));
         });
-        on(Main.extensionManager, 'extension-state-changed', () => this.menu());
-        on(settings, 'changed::dashboard-toggle', () => {
-            this.action?.destroy();
-            this.menu();
-        });
-        this.menu();
         this.displays();
     }
+    // the widgets' right-click menu offers the dashboard (the grid menu no longer does)
     get menuLabel() {
         return 'Dashboard    ' + this.shortcut('dashboard-toggle');
     }
     shortcut(name) {
         const key = this.settings.get_strv(name)[0] ?? '';
         return key.replace(/</g, '').replace(/>/g, '+').replace(/.$/, c => c.toUpperCase());
-    }
-    menu() {
-        const menu = Main.panel.statusArea['barstyles@local']?.menu;
-        if (!menu || this.action)
-            return;
-        this.action = menu.addAction(this.menuLabel, () => this.toggle());
-        this.action.connect('destroy', () => this.action = null);
     }
     displays() {
         this.displayJob?.cancel();

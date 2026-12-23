@@ -9,6 +9,7 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 export default class Preferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
+        wallpapers(window, settings);
         const page = new Adw.PreferencesPage({title: 'Widgets', icon_name: 'view-grid-symbolic'});
         window.add(page);
         const group = new Adw.PreferencesGroup();
@@ -41,6 +42,51 @@ export default class Preferences extends ExtensionPreferences {
         dashboard(window, settings);
         connection(window, settings, this.path);
     }
+}
+
+// The folders the wallpaper picker (Super+W) shows
+function wallpapers(window, settings) {
+    const page = new Adw.PreferencesPage({title: 'Wallpaper', icon_name: 'preferences-desktop-wallpaper-symbolic'});
+    window.add(page);
+    const group = new Adw.PreferencesGroup({title: 'Wallpaper folders',
+        description: 'The picker (Super+W, or Wallpaper & feel in the grid menu) shows the pictures in these folders.'});
+    page.add(group);
+    const rows = [];
+    function refresh() {
+        for (const row of rows.splice(0))
+            group.remove(row);
+        for (const folder of settings.get_strv('wallpaper-dirs')) {
+            const row = new Adw.ActionRow({title: folder});
+            const remove = new Gtk.Button({icon_name: 'list-remove-symbolic', valign: Gtk.Align.CENTER,
+                tooltip_text: 'Remove', css_classes: ['flat']});
+            remove.connect('clicked', () =>
+                settings.set_strv('wallpaper-dirs', settings.get_strv('wallpaper-dirs').filter(f => f !== folder)));
+            row.add_suffix(remove);
+            group.add(row);
+            rows.push(row);
+        }
+        const add = new Adw.ActionRow({title: 'Add a folder…', activatable: true});
+        add.add_prefix(new Gtk.Image({icon_name: 'list-add-symbolic'}));
+        add.connect('activated', () => {
+            const dialog = new Gtk.FileDialog({title: 'Choose a wallpaper folder'});
+            dialog.select_folder(window, null, (source, result) => {
+                try {
+                    const path = source.select_folder_finish(result)?.get_path();
+                    const home = GLib.get_home_dir();
+                    const folder = path?.startsWith(home + '/') ? '~' + path.slice(home.length) : path;
+                    const list = settings.get_strv('wallpaper-dirs');
+                    if (folder && !list.includes(folder))
+                        settings.set_strv('wallpaper-dirs', [...list, folder]);
+                } catch {
+                    // cancelled
+                }
+            });
+        });
+        group.add(add);
+        rows.push(add);
+    }
+    settings.connect('changed::wallpaper-dirs', refresh);
+    refresh();
 }
 
 function dashboard(window, settings) {

@@ -136,3 +136,22 @@
 .db-stale { background-color: #404046; color: #aaaab4; border-radius: 16px; }
 .db-stale-text { color: #9999a2; font-size: 12px; }
 .db-other { background-color: #353348; color: #dcd6ff; border-radius: 16px; }
+
+/* the wallpaper picker (looks/) */
+.lk-panel { background-color: black; border-radius: 30px; padding: 22px 26px 16px 26px; spacing: 14px; color: #e9f8ff; font-size: 13px; }
+.lk-row { spacing: 8px; }
+.lk-chip { border-radius: 999px; padding: 7px 14px; background-color: #15161c; color: #c9d6e2; font-size: 13px; font-weight: 600; }
+.lk-chip:hover, .lk-chip:focus { background-color: #262833; color: white; }
+.lk-chip.lk-on { color: #04131a; font-weight: 700; }
+.lk-quiet { color: #8a96a3; }
+.lk-auto { spacing: 8px; }
+.lk-label { color: #7d8b98; font-size: 13px; padding: 0 4px 0 2px; }
+.lk-scroll { height: 96px; }
+.lk-strip { spacing: 12px; padding: 6px 4px; }
+.lk-card { width: 128px; height: 80px; border-radius: 16px; border: 3px solid transparent; background-color: #15161c; padding: 0; }
+.lk-card:hover { border-color: rgba(255,255,255,0.35); }
+.lk-image { border-radius: 13px; background-size: cover; background-color: #1c1d24; }
+.lk-dot { width: 12px; height: 12px; border-radius: 99px; border: 2px solid black; margin: 0 6px 6px 0; }
+.lk-swatch { width: 20px; height: 20px; border-radius: 99px; border: 2px solid black; }
+.lk-swatch:hover, .lk-swatch:focus { border-color: rgba(255,255,255,0.6); }
+.lk-hint { color: #5f6b77; font-size: 11px; }
