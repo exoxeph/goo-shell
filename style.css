@@ -1,0 +1,204 @@
+/* Hallmark · shape: the island's drop line, every recording a goo body hanging on a strand · genre: playful · theme: custom · job: try · idea: "the page hangs off the island the way the shell does: each recording is a black goo body on a strand" · vibe: "black goo, lit from behind, alive"
+ * paper: oklch(13% 0.008 270), black like the shell, the user's pick · accent: oklch(85% 0.095 220), the lock-screen clock's ice blue · display: Chubbo (Fontshare) · body: Inter, found in the project's own stylesheets · hero: headline and actions on the left, the hero recording hanging from the top edge on a goo strand on the right · nav: the island, a black pill hanging from the top edge with curved shoulders, the wordmark, three links and Install · footer: a goo lip rising from the bottom edge holding credits · imagery: the product, 15 screen recordings (showcase capture) and a film · signature: the hero recording dangling from the top edge on a dripping strand
+ * axes: dark/rounded-heavy/cool · posture: restrained, a black page with blacker goo lit by a rim and the accent glowing behind it · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5 · weakest: E, the rail autoplays eight recordings at once; each slot is lazy-loaded so only the ones in view play */
+/* Hallmark · waive 79 · 174px from the hanging recording to the parts heading · the gap is the 120px section step and the heading's own line box adds the rest, gate 59 wants the step kept */
+/* Hallmark · waive 29 · a rim and an accent glow traced around each goo silhouette · the goo is blacker than a black page, the user asked for the shapes to pop out without changing them */
+/* Hallmark · waive 77 · a code block beside a three-row table · the close is the install command itself, which a visitor copies, so it stays a block and a table */
+/* Hallmark · dismissed F4 · the selected part's play button is an accent ring on black goo, not a filled primary; the one filled primary is .btn */
+/* Hallmark · dismissed 49 · the six part tabs are two-line rows by design, a name over one short line, at full column width */
+/* Hallmark · waive 47b · one frame, the goo body around real recordings · the black body is the product's own shape, not a device frame */
+@import url("./tokens.css");
+@import url("./base.css");
+
+/* ── the island ── */
+.island-bar { position: fixed; inset: 0 0 auto; z-index: var(--z-sticky-nav); display: flex; justify-content: center; pointer-events: none; }
+.island { pointer-events: auto; position: relative; display: flex; align-items: center; gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg); background: var(--color-goo);
+  border-radius: 0 0 var(--space-lg) var(--space-lg); font-size: var(--text-sm); }
+.island::before, .island::after { content: ""; position: absolute; top: 0; width: var(--shoulder); height: var(--shoulder);
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--shoulder) - 0.5px), var(--color-goo) var(--shoulder)); }
+.island::before { left: calc(var(--shoulder) * -1); transform: scaleX(-1); }
+.island::after { right: calc(var(--shoulder) * -1); }
+.island a { color: var(--color-ink-2); text-decoration: none; padding: var(--space-2xs) 0; transition: color var(--dur-short) var(--ease-out); }
+.island a:hover { color: var(--color-ink); }
+.island a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; border-radius: var(--space-2xs); }
+.wordmark { font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); color: var(--color-ink); letter-spacing: -0.01em; }
+.island .wordmark { color: var(--color-ink); margin-right: var(--space-xs); }
+.island .island-action { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 600;
+  padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); }
+.island .island-action:hover { color: var(--color-accent-ink); background: color-mix(in oklab, var(--color-accent) 86%, var(--color-ink)); }
+
+/* ── buttons: one filled primary, one quiet ── */
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--space-lg); border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-accent-ink); font: 600 var(--text-md)/1 var(--font-body);
+  white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { background: color-mix(in oklab, var(--color-accent) 86%, var(--color-ink)); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.btn:disabled, .btn[aria-disabled="true"], .copy:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn--quiet { background: transparent; color: var(--color-ink); border-color: var(--color-rule); }
+.btn--quiet:hover { background: var(--color-paper-2); }
+
+/* ── a recording as a goo body hanging on a strand ── */
+.hanging { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.strand { position: relative; width: 64px; height: var(--space-3xl); background: var(--color-goo); }
+.strand::before, .strand::after { content: ""; position: absolute; bottom: 0; width: var(--shoulder); height: var(--shoulder);
+  background: radial-gradient(circle at 0 0, transparent calc(var(--shoulder) - 0.5px), var(--color-goo) var(--shoulder)); }
+.strand::before { left: calc(var(--shoulder) * -1); transform: scaleX(-1); }
+.strand::after { right: calc(var(--shoulder) * -1); }
+.strand.short { height: var(--space-xl); width: 48px; }
+.body { margin: 0; width: 100%; padding: var(--space-xs); background: var(--color-goo); border-radius: var(--radius-goo); box-shadow: var(--shadow-card); }
+.body > img, .body > video { position: static; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+  border-radius: var(--radius-card); background: var(--color-goo-2); }
+.body[data-shot] { background: var(--color-goo); overflow: visible; }
+
+.body { position: relative; }
+
+/* ── hero ── */
+.hero { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap-columns); align-items: center;
+  min-height: 0; padding-top: var(--space-3xl); padding-bottom: 0; }
+.hero-text { grid-column: 1 / span 4; }
+.hero-hang { grid-column: 5 / span 8; align-self: start; margin-top: calc(var(--space-3xl) * -1); }
+.hero-hang .strand { height: 200px; }
+.hero-hang .strand.from-island { align-self: flex-start; margin-left: calc(var(--strand-x, 50%) - 32px); }
+h1 { font-size: var(--text-display); font-weight: 700; line-height: 1.02; letter-spacing: var(--tracking-display); color: var(--color-ink); }
+.lede { margin-top: var(--space-lg); font-size: var(--text-lead); color: var(--color-ink-2); max-width: 28ch; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-xl); }
+
+h2 { font-size: var(--text-section); font-weight: 700; line-height: 1.04; letter-spacing: var(--tracking-display); color: var(--color-ink); }
+h3 { font-family: var(--font-display); font-size: var(--text-title); font-weight: 700; color: var(--color-ink); margin-top: var(--space-md); }
+section p { color: var(--color-muted); }
+
+/* ── six parts: a vertical tab list beside the playing recording ── */
+.parts { margin-top: var(--section-gap-s); }
+.parts-head { max-width: 40rem; }
+.parts-head p { margin-top: var(--space-md); }
+.parts-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap-columns); margin-top: var(--space-2xl); align-items: start; }
+.parts-pick { grid-column: 1 / span 4; }
+.parts-hint { font-size: var(--text-sm); color: var(--color-ink-2); margin-bottom: var(--space-sm); }
+.parts-list { display: flex; flex-direction: column; gap: var(--space-xs); }
+.parts-grid .hanging { grid-column: 5 / span 8; margin-top: var(--space-lg); }
+/* each part is a tile you can press: a soft fill, a round play button, a lift and a lit rim on hover */
+.parts-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--space-md);
+  align-items: center; text-align: left; padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-lg); border: 0;
+  border-radius: var(--space-lg); background: var(--color-paper-2); color: var(--color-ink-2); cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.parts-list button:hover { transform: translateX(4px); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-rim); }
+.parts-list button:active { transform: translateX(4px) scale(0.99); }
+.parts-list button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.parts-list button[aria-selected="true"] { color: var(--color-ink); box-shadow: inset 0 0 0 1.5px var(--color-accent); }
+.parts-list button[aria-selected="true"] .part-name { color: var(--color-accent); }
+.part-name { grid-column: 1; font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); line-height: 1.1; }
+.part-line { grid-column: 1; font-size: var(--text-sm); }
+.part-play { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--color-goo); box-shadow: inset 0 0 0 1px var(--color-rule); fill: var(--color-ink-2);
+  transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.parts-list button:hover .part-play { fill: var(--color-accent); transform: scale(1.08); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.parts-list button[aria-selected="true"] .part-play { background: var(--color-goo); fill: var(--color-accent); box-shadow: inset 0 0 0 2px var(--color-accent); }
+
+/* ── wallpaper and feel: a band of the deeper ground ── */
+.feel { margin-top: var(--section-gap-l); background: var(--color-paper-3); padding-block: var(--space-4xl); }
+.feel-inner { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap-columns); align-items: center; }
+.feel-head { grid-column: 1 / span 4; }
+.feel-head p { margin-top: var(--space-md); }
+.feel-shot { grid-column: 5 / span 8; }
+.swatches { border: 0; padding: 0; margin: var(--space-xl) 0 0; display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.swatches legend { font-size: var(--text-sm); color: var(--color-ink-2); margin-bottom: var(--space-sm); padding: 0; }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--color-goo); background: var(--c); cursor: pointer;
+  transition: transform var(--dur-short) var(--ease-out); }
+.swatch:hover { transform: scale(1.1); }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+.swatch:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+
+/* ── around the island: a rail cut by the edge ── */
+.desktop { margin-top: var(--section-gap); }
+.desktop-head p { margin-top: var(--space-sm); }
+.rail { list-style: none; margin: var(--space-2xl) 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(18rem, 30%);
+  gap: var(--gap-columns); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter);
+  padding: 0 var(--gutter) var(--space-lg); overscroll-behavior-x: contain; scrollbar-color: var(--color-rule) transparent; }
+.rail > li { scroll-snap-align: start; min-width: 0; }
+.rail p { margin-top: var(--space-2xs); font-size: var(--text-sm); max-width: 36ch; }
+.rail:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+.body.small { padding: var(--space-xs); border-radius: var(--space-lg); }
+.body.small > img { border-radius: var(--space-md); }
+@media (min-width: 90rem) { .rail { padding-inline: calc((100% - var(--container)) / 2 + var(--gutter)); } }
+
+/* ── the film ── */
+.film { margin-top: var(--section-gap-l); }
+.film-body { margin-top: var(--space-2xl); }
+.film-note { margin-top: var(--space-md); font-size: var(--text-sm); }
+.film-note a, .needs a, .rise a { color: var(--color-ink); }
+
+/* ── install, the close ── */
+.install { margin-top: var(--section-gap); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap-columns); row-gap: var(--space-2xl); align-items: start; }
+.install-head { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: var(--gap-columns); }
+.install-head h2 { grid-column: 1; }
+.install-head p { grid-column: 1; margin-top: var(--space-md); }
+.install-head .btn { grid-column: 2; grid-row: 1 / span 2; }
+.install-body { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--gap-columns); align-items: start; }
+.code { position: relative; background: var(--color-goo); border-radius: var(--space-lg); padding: var(--space-xl) var(--space-xl) var(--space-lg); overflow-x: auto; }
+.code pre { margin: 0; }
+.code code { font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.9; color: var(--color-ink); }
+.copy { position: absolute; top: var(--space-sm); right: var(--space-sm); min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule);
+  border-radius: var(--radius-pill); background: var(--color-goo-2); color: var(--color-ink); font-size: var(--text-sm); cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out); }
+.copy:hover { background: var(--color-paper-3); }
+.copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.needs { width: 100%; border-collapse: collapse; }
+.needs a, .rise a { white-space: nowrap; }
+.needs caption { text-align: left; font-size: var(--text-sm); color: var(--color-ink-2); padding-bottom: var(--space-sm); }
+.needs th, .needs td { text-align: left; padding: var(--space-sm) 0; border-top: 1px solid var(--color-rule); font-weight: 400; }
+.needs th { font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); width: 40%; }
+.needs td { color: var(--color-muted); }
+
+/* ── the footer: a goo lip rising from the bottom edge ── */
+.rise { margin-top: var(--section-gap-l); display: flex; justify-content: center; padding-top: var(--shoulder); }
+.rise-body { position: relative; width: min(100% - 2 * var(--gutter), 52rem); background: var(--color-goo); border-radius: var(--radius-goo) var(--radius-goo) 0 0;
+  padding: var(--space-2xl) var(--space-2xl) var(--space-xl); display: grid; gap: var(--space-sm); }
+.rise-body::before, .rise-body::after { content: ""; position: absolute; bottom: 0; width: var(--shoulder); height: var(--shoulder);
+  background: radial-gradient(circle at 0 0, transparent calc(var(--shoulder) - 0.5px), var(--color-goo) var(--shoulder)); }
+.rise-body::before { left: calc(var(--shoulder) * -1); }
+.rise-body::after { right: calc(var(--shoulder) * -1); transform: scaleX(-1); }
+.rise-body p { color: var(--color-ink-2); font-size: var(--text-sm); max-width: 60ch; }
+.rise-body .wordmark { font-size: var(--text-2xl); color: var(--color-ink); }
+
+@media (max-width: 60rem) {
+  .hero, .parts-grid, .feel-inner, .install { grid-template-columns: minmax(0, 1fr); }
+  .hero-text, .hero-hang, .parts-pick, .parts-grid .hanging, .feel-head, .feel-shot, .install-head, .install-body { grid-column: 1; }
+  .hero { min-height: auto; padding-top: 7rem; row-gap: var(--space-2xl); }
+  .hero-hang { margin-top: 0; }
+  .hero-hang .strand { height: var(--space-xl); }
+  .parts-grid .hanging { margin-top: var(--space-xl); }
+  .feel-shot { margin-top: var(--space-xl); }
+  .install-head, .install-body { grid-template-columns: minmax(0, 1fr); }
+  .install-head .btn { grid-column: 1; grid-row: auto; justify-self: start; margin-top: var(--space-lg); }
+  .needs { margin-top: var(--space-xl); }
+  .rail { grid-auto-columns: minmax(16rem, 78%); }
+  .island { gap: var(--space-md); }
+  .island a:not(.wordmark):not(.island-action) { display: none; }
+}
+
+/* ── the living headline: each letter breathes on its own beat and swells under the pointer (transform only) ── */
+.letter { display: inline-block; transform-origin: 50% 85%; will-change: transform; animation: breathe 5.2s var(--ease-in-out) infinite;
+  animation-delay: calc(var(--i) * -0.37s); transition: transform var(--dur-long) cubic-bezier(0.34, 1.56, 0.64, 1); }
+.letter.swell { animation-play-state: paused; transform: scale(1.14, 1.2) translateY(-2px); }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(1.025, 1.045) translateY(-1px); } 70% { transform: scale(0.99, 0.985); } }
+@media (prefers-reduced-motion: reduce) { .letter { animation: none; } .letter.swell { transform: none; } }
+
+/* ── the goo pops off the black page: a rim along each silhouette, the accent glowing behind, a drop below.
+   Only static shapes carry the filter; the boxes holding video take a plain shadow, and each video gets its own layer,
+   so playing never repaints a glow ── */
+.island-bar, .strand, .rise, .code {
+  filter: drop-shadow(0 0 1.5px var(--color-rim)) drop-shadow(0 0 14px color-mix(in oklab, var(--color-accent) 45%, transparent)) drop-shadow(0 0 44px color-mix(in oklab, var(--color-accent) 30%, transparent)); }
+.body { box-shadow: 0 0 0 1.5px var(--color-rim), 0 0 16px color-mix(in oklab, var(--color-accent) 45%, transparent),
+  0 0 52px color-mix(in oklab, var(--color-accent) 28%, transparent), 0 26px 40px var(--color-shadow); }
+.body > video { transform: translateZ(0); }
+.feel { background: var(--color-paper-3); }
+.swatch { border-color: var(--color-paper); }
+@media (prefers-reduced-motion: reduce) { .island-bar, .strand, .rise, .code { filter: drop-shadow(0 0 1.5px var(--color-rim)); } }
+
+/* sections below the fold are not drawn until they come near the screen */
+.parts, .feel, .desktop, .film, .install, .rise { content-visibility: auto; contain-intrinsic-size: auto 900px; }
