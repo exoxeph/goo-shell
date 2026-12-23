@@ -107,8 +107,9 @@ export class Library {
         this._saving = 0;
     }
 
-    /** [{path, folder}] for every picture in `folders`, plus `current` first if it lives elsewhere. */
-    async list(folders, current, cancellable) {
+    /** [{path, folder}] for every picture in `folders`, plus `current` first and the pictures in `used` (wallpapers
+     * chosen before, wherever they live) that still exist. */
+    async list(folders, current, cancellable, used = []) {
         const seen = new Set();
         const out = [];
         for (const folder of folders) {
@@ -117,6 +118,12 @@ export class Library {
                     seen.add(each.path);
                     out.push({...each, folder});
                 }
+            }
+        }
+        for (const path of used) {
+            if (path && !seen.has(path) && GLib.file_test(path, GLib.FileTest.EXISTS)) {
+                seen.add(path);
+                out.push({path, folder: null, mtime: 0});
             }
         }
         // photos before drawn (SVG) ones, which are mostly plain colours; the wallpaper on screen first of all

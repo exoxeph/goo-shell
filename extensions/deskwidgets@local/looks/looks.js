@@ -38,8 +38,8 @@ export class Looks {
         this.picker = new Picker(this);
         Main.wm.addKeybinding('looks-toggle', settings, Meta.KeyBindingFlags.NONE, Shell.ActionMode.NORMAL,
             () => this.guard(() => this.picker.toggle()));
-        this.signals.on(this.background, 'changed::picture-uri', () => this.changed());
-        this.signals.on(this.background, 'changed::picture-uri-dark', () => this.changed());
+        this.signals.on(this.background, 'changed::picture-uri', () => this.guard(() => this._used()));
+        this.signals.on(this.background, 'changed::picture-uri-dark', () => this.guard(() => this._used()));
         this.signals.on(settings, 'changed::wallpaper-looks', () => this.changed());
         this.saved = this._load();
         // the bar style in use before any wallpaper had its own
@@ -47,10 +47,23 @@ export class Looks {
             this.saved.default = {bar: readBar()};
             this._store();
         }
+        this._used();
         // a bar style chosen anywhere (the picker, the grid menu) belongs to the wallpaper on screen
         this.bar = readBar();
         this.barMonitor = Gio.File.new_for_path(BAR_FILE).monitor_file(Gio.FileMonitorFlags.NONE, null);
         this.signals.on(this.barMonitor, 'changed', () => this.guard(() => this._barChanged()));
+    }
+
+    // every wallpaper that has been on screen stays in the picker, even one from outside its folders
+    _used() {
+        const path = this.current;
+        const used = Array.isArray(this.saved.used) ? this.saved.used : [];
+        if (path && !used.includes(path)) {
+            this.saved.used = [path, ...used].slice(0, 40);
+            this._store();
+        } else {
+            this.changed();
+        }
     }
 
     _load() {
@@ -134,7 +147,8 @@ export class Looks {
 
     /** Every wallpaper on offer: [{path, folder}], the current one included. */
     list() {
-        return this.library.list(this.settings.get_strv('wallpaper-dirs'), this.current, this.cancel);
+        const used = Array.isArray(this.saved.used) ? this.saved.used : [];
+        return this.library.list(this.settings.get_strv('wallpaper-dirs'), this.current, this.cancel, used);
     }
 
     /** {thumb, accent} for `path`, or null. */

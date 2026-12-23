@@ -1022,6 +1022,9 @@ async function looksScenario() {
         await click(again, 0.5, 0.6);
     await wait(2500);
     ok(L.picker.opened, 'Isle Home card opens the picker');
+    for (let i = 0; i < 20 && !L.picker.cards.length; i++)
+        await wait(250);
+    ok(L.picker.cards.some(c => c.path === before), 'the first wallpaper is still offered: ' + GLib.path_get_basename(before ?? ''));
     await shot('10-picker-from-isle');
     L.picker.close();
     await wait(1500);
