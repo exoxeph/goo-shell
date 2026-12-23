@@ -50,7 +50,7 @@
 .strand::after { right: calc(var(--shoulder) * -1); }
 .strand.short { height: var(--space-xl); width: 48px; }
 .body { margin: 0; width: 100%; padding: var(--space-xs); background: var(--color-goo); border-radius: var(--radius-goo); box-shadow: var(--shadow-card); }
-.body > img, .body > video { position: static; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+.body > img, .body > video { position: static; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover;
   border-radius: var(--radius-card); background: var(--color-goo-2); }
 .body[data-shot] { background: var(--color-goo); overflow: visible; }
 
@@ -205,3 +205,6 @@ section p { color: var(--color-muted); }
 
 /* a section reached by a link takes focus for keyboard users, without a ring around the whole section */
 section[tabindex="-1"]:focus { outline: none; }
+
+/* the film keeps its own 16:9 */
+.film-body > video { aspect-ratio: 16 / 9; }
