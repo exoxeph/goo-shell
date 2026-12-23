@@ -103,7 +103,7 @@ document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', asyn
 
 // in-page links glide there: eased out like a settling spring, re-aimed every frame (sections further down are drawn
 // only as they come near, so their place can shift while we travel); the island's height is left clear above
-const glide = (target, hash) => {
+const glide = target => {
   const offset = () => (document.querySelector('.island')?.getBoundingClientRect().bottom ?? 0) + 24;
   const goal = () => Math.max(0, Math.min(target.getBoundingClientRect().top + window.scrollY - offset(),
     document.documentElement.scrollHeight - window.innerHeight));
@@ -127,7 +127,6 @@ const glide = (target, hash) => {
     };
     requestAnimationFrame(step);
   }
-  history.pushState(null, '', hash);
 };
 document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
   const hash = a.getAttribute('href');
@@ -135,5 +134,14 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click
   if (!target) return;
   e.preventDefault();
   if (target !== document.body && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-  glide(target, hash);
+  glide(target);
 }));
+
+// a link that arrives with a #section still lands there, then the address bar is tidied back to the plain URL
+if (location.hash) {
+  window.addEventListener('load', () => {
+    const target = document.querySelector(location.hash);
+    if (target) glide(target);
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+}
