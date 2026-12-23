@@ -19,6 +19,8 @@ function naturalHeight(actor, width) {
 // where each card starts (logical px from the work area's corner) until the user moves it
 const DEFAULTS = {wifi: {x: 40, y: 60}, updates: {x: 494, y: 60}};
 
+const closeMenu = menu => menu.close(menu._getPopupAnimationFromParams ? {animate: false} : false);
+
 export class Grid {
     _items = new Map();
     _signals = new Signals();
@@ -142,7 +144,7 @@ export class Grid {
         const target = container ?? this._layer.actor;
         for (const {actor, menu, move, card} of this._items.values()) {
             move.visible = !container;
-            menu.close(false);
+            closeMenu(menu);
             if (actor.get_parent() !== target) {
                 actor.get_parent().remove_child(actor);
                 actor.set_position(0, 0);
@@ -179,7 +181,7 @@ export class Grid {
             const active = visible && !covers.some(r => r.x <= a.x && r.y <= a.y &&
                 r.x + r.width >= a.x + a.width && r.y + r.height >= a.y + a.height);
             if (!active)
-                item.menu.close(false);
+                closeMenu(item.menu);
             item.card.setActive(active);
         }
     }
@@ -194,7 +196,7 @@ export class Grid {
             return;
         this._release();
         this._items.delete(id);
-        item.menu.close(false);
+        closeMenu(item.menu);
         item.menu.destroy();
         item.card.destroy();
         if (!this._items.size)

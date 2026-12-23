@@ -6,11 +6,12 @@ import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import {VERTICAL} from '../box.js';
 import {Checker, loadCache, saveCache} from '../updates/sources.js';
 import {KINDS, KIND_LABELS, nextDue, summarize} from '../updates/summary.js';
 
 const center = Clutter.ActorAlign.CENTER;
-const box = (style_class, vertical = false) => new St.BoxLayout({style_class, vertical});
+const box = (style_class, vertical = false) => new St.BoxLayout({style_class, ...(vertical && VERTICAL)});
 const label = (style_class, text = '') => new St.Label({style_class, text, y_align: center});
 
 const TICK_S = 60;            // refreshes "Checked N minutes ago" and starts a check when one is due

@@ -21,7 +21,9 @@ fi
 for uuid in "$@"; do
     src="$here/extensions/$uuid"
     [ -f "$src/metadata.json" ] || { echo "no such add-on: $uuid" >&2; exit 1; }
-    rsync -a --delete --exclude tests "$src/" "$dest/$uuid/"
+    rm -rf "${dest:?}/$uuid"
+    cp -a "$src" "$dest/$uuid"
+    rm -rf "$dest/$uuid/tests"
     [ -d "$dest/$uuid/schemas" ] && glib-compile-schemas --strict "$dest/$uuid/schemas"
     echo "installed $uuid"
 done
@@ -47,16 +49,16 @@ need() { echo "  missing: $1"; echo "           $2"; missing=$((missing + 1)); }
 echo
 echo "Checking what the goo needs..."
 . /etc/os-release 2>/dev/null || true
-[ "${ID-}" = zorin ] || need "Zorin OS 18 (this is ${PRETTY_NAME:-unknown})" "the goo is built on Zorin's taskbar and menu; elsewhere parts of it will not show"
+[ "${ID-}" = zorin ] || echo "  note: this is ${PRETTY_NAME:-not Zorin OS}. The bottom taskbar goo and its stats need Zorin's taskbar and stay off here."
 case "$(gnome-shell --version 2>/dev/null)" in
-    "GNOME Shell 46"*) ;;
-    *) need "GNOME Shell 46 (found: $(gnome-shell --version 2>/dev/null || echo none))" "other versions are untested" ;;
+    "GNOME Shell 46"* | "GNOME Shell 51"*) ;;
+    *) need "GNOME Shell 46 or 51 (found: $(gnome-shell --version 2>/dev/null || echo none))" "GNOME will not load the add-ons on a version they have not been tested on" ;;
 esac
 have_ext isle@zickrian.github.io || need "Isle, the island everything pours out of" "https://github.com/zickrian/isle"
 have_ext openbar@neuromorph || need "Open Bar (bar styling)" "https://github.com/neuromorph/openbar"
 have_ext modernclock@gnome-port || need "Modern Clock (the desktop clock)" "https://github.com/Tony-Rain/modern-clock-gnome"
 have_ext unlockDialogBackground@sun.wxg@gmail.com || need "Lock screen background" "https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground"
-have_ext zorin-taskbar@zorinos.com || need "Zorin Taskbar (comes with Zorin OS)" "the taskbar goo pills draw on it"
+[ "${ID-}" != zorin ] || have_ext zorin-taskbar@zorinos.com || need "Zorin Taskbar (comes with Zorin OS)" "the taskbar goo pills draw on it"
 { [ -x "$HOME/.local/bin/isled" ] || command -v isled >/dev/null; } || need "isled, Isle's helper (music, timers)" "installed with Isle: https://github.com/zickrian/isle"
 [ -x /usr/bin/node ] || need "Node.js at /usr/bin/node (only for the notes MCP server for Claude Code / Codex)" "sudo apt install nodejs"
 { [ -x "$HOME/.local/opt/vicinae/AppRun" ] || command -v vicinae >/dev/null; } || need "Vicinae (optional: the launcher the Super key opens)" "https://github.com/vicinaehq/vicinae"

@@ -21,6 +21,8 @@ import {Signals} from './signals.js';
 import {FullView} from './ui/view.js';
 import * as W from './ui/widgets.js';
 
+const noAnimation = menu => menu._getPopupAnimationFromParams ? {animate: false} : false;
+
 const TESTING = GLib.getenv('SHOT_OUT') !== null;
 
 const Badge = GObject.registerClass(
@@ -116,7 +118,7 @@ export default class Codepulse extends Extension {
         // PopupMenu.destroy() destroys its actors and only then emits 'destroy', so listeners that dress menus
         // (Parasite's goo) touch dead actors. Close it, then tell them it is going while it is still whole.
         try {
-            this._button?.menu.close(false);
+            this._button?.menu.close(noAnimation(this._button.menu));
             this._button?.menu.emit('destroy');
         } catch {}
         this._button?.destroy();
@@ -449,7 +451,7 @@ export default class Codepulse extends Extension {
             },
             showAll: () => this._ensureView().tabs.get('tree').open(''),
             open: () => {
-                this._button.menu.open(false);
+                this._button.menu.open(noAnimation(this._button.menu));
                 return this._button.menu.isOpen;
             },
             close: () => this._button.menu.close(),

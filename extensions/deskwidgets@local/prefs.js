@@ -49,7 +49,7 @@ function wallpapers(window, settings) {
     const page = new Adw.PreferencesPage({title: 'Wallpaper', icon_name: 'preferences-desktop-wallpaper-symbolic'});
     window.add(page);
     const group = new Adw.PreferencesGroup({title: 'Wallpaper folders',
-        description: 'The wallpaper picker (the wallpaper button in Isle, or Wallpaper & feel in the grid menu) shows the pictures in these folders.'});
+        description: 'The wallpaper picker (the wallpaper button in Isle, or Wallpaper &amp; feel in the grid menu) shows the pictures in these folders.'});
     page.add(group);
     const rows = [];
     function refresh() {
@@ -85,7 +85,11 @@ function wallpapers(window, settings) {
         group.add(add);
         rows.push(add);
     }
-    settings.connect('changed::wallpaper-dirs', refresh);
+    const changed = settings.connect('changed::wallpaper-dirs', refresh);
+    window.connect('close-request', () => {
+        settings.disconnect(changed);
+        return false;
+    });
     refresh();
 }
 

@@ -1,4 +1,5 @@
 import St from 'gi://St';
+import {VERTICAL} from '../box.js';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import Gio from 'gi://Gio';
@@ -6,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 export const center = Clutter.ActorAlign.CENTER;
 export const box = (vertical = false, style_class = 'db-row', props = {}) =>
-    new St.BoxLayout({vertical, style_class, ...props});
+    new St.BoxLayout({...(vertical && VERTICAL), style_class, ...props});
 export const label = (text, style_class = 'db-label') =>
     new St.Label({text, style_class, y_align: center});
 export const spacer = () => new St.Widget({x_expand: true});

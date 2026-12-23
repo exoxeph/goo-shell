@@ -1,1 +1,1 @@
-{ "uuid": "barstats@local", "name": "Bar Stats", "description": "CPU, temperature, RAM, disk and network in the Zorin taskbar", "shell-version": ["46"] }
+{ "uuid": "barstats@local", "name": "Bar Stats", "description": "CPU, temperature, RAM, disk and network in the Zorin taskbar", "shell-version": ["46", "51"] }

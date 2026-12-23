@@ -2,7 +2,7 @@
     "uuid": "islehome@local",
     "name": "Isle Home Controls",
     "description": "Quick controls, weather and session actions for Isle’s Home page.",
-    "shell-version": ["46"],
+    "shell-version": ["46", "51"],
     "version": 1,
     "settings-schema": "org.gnome.shell.extensions.islehome"
 }

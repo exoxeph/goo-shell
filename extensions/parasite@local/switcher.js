@@ -25,7 +25,8 @@ export class Switcher extends Part {
     }
 
     disable() {
-        Main.layoutManager.uiGroup.disconnect(this._added);
+        if (this._added)
+            Main.layoutManager.uiGroup.disconnect(this._added);
         super.disable();
         for (const state of [...(this._states ?? [])])
             this._detach(state);

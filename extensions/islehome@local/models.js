@@ -51,7 +51,8 @@ function level(source, volume) {
         signals,
         read() {
             const brightness = source?._proxy?.Brightness;
-            const available = volume ? source?.stream : Number.isInteger(brightness) && brightness >= 0;
+            const available = volume ? source?.stream :
+                source?._manager?.globalScale ?? (Number.isInteger(brightness) && brightness >= 0);
             return {
                 enabled: Boolean(slider && source.visible && available),
                 value: slider?.value ?? 0,

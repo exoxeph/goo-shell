@@ -67,7 +67,7 @@ export class Layer {
             if (!win.located_on_workspace(workspace) || !win.showing_on_its_workspace())
                 return;
             ceiling = Math.min(ceiling, i);
-            if (win.get_maximized() === Meta.MaximizeFlags.BOTH) {
+            if (win.is_maximized?.() ?? win.get_maximized() === Meta.MaximizeFlags.BOTH) {
                 this._windows.on(win, 'position-changed', () => this.queue());
                 this._windows.on(win, 'size-changed', () => this.queue());
                 covers.push(win.get_frame_rect());

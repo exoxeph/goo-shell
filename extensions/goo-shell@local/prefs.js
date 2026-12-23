@@ -93,7 +93,7 @@ class Controller {
             this.presets.add(row);
         }
         for (const [title, features] of GROUPS) {
-            const group = new Adw.PreferencesGroup({title});
+            const group = new Adw.PreferencesGroup({title: GLib.markup_escape_text(title, -1)});
             page.add(group);
             for (const feature of features)
                 this.addFeature(group, ...feature);
@@ -117,13 +117,13 @@ class Controller {
         });
     }
 
-    call(method, uuid) {
+    call(method, uuid, cancel = this.cancel) {
         const args = method === 'OpenExtensionPrefs'
             ? new GLib.Variant('(ssa{sv})', [uuid, '', {}])
             : new GLib.Variant('(s)', [uuid]);
         return new Promise((resolve, reject) => {
             this.bus.call(BUS, PATH, BUS, method, args, null, Gio.DBusCallFlags.NONE,
-                -1, this.cancel, (bus, result) => {
+                -1, cancel, (bus, result) => {
                     try {
                         resolve(bus.call_finish(result).recursiveUnpack()[0]);
                     } catch (error) {
@@ -145,7 +145,9 @@ class Controller {
             valign: Gtk.Align.CENTER, css_classes: ['flat'], visible: false,
         });
         gear.connect('clicked', () => {
-            this.call('OpenExtensionPrefs', uuid).catch(error => this.toast(error.message));
+            // Shell's preferences service only hosts one dialog at a time.
+            this.call('OpenExtensionPrefs', uuid, null).catch(error => console.warn(error.message));
+            this.window.close();
         });
         row.add_suffix(gear);
         group.add(row);
