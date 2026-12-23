@@ -11,9 +11,9 @@ goo and drain back into it.**
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-8A2BE2?style=flat-square)
 ![Add-ons](https://img.shields.io/badge/add--ons-11-111111?style=flat-square)
 
-<img src="assets/showcase/hero.webp" alt="Goo Shell: the lock screen drops out of the notch, menus pour, Alt+Tab hangs, the board drops in, a new wallpaper brings a new feel" width="100%">
+<img src="assets/showcase/hero.webp" alt="Your desktop is alive: the lock screen drops out of the notch as black goo" width="100%">
 
-**[▶ Watch the one-minute film, with sound](assets/showcase/goo-shell-film-60s.mp4)** · [the 22-second cut](assets/showcase/goo-shell-film.mp4)
+**[▶ Watch the one-minute film, with sound](assets/showcase/goo-shell-film-60s.mp4)**
 
 </div>
 
