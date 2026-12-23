@@ -1,4 +1,4 @@
-import {Drawer} from './drawer.js';
+import {Drawer, Editor} from './drawer.js';
 import {autocomplete} from './address.js';
 import {controls, settings} from './actions.js';
 import {cleanTitle, visibleText, identity, identify, metadata, working, setWorking} from '../agents/model.js';
@@ -33,7 +33,7 @@ export class Board {
     clearTicks() {
         for (const id of this.ticks.splice(0))
             GLib.Source.remove(id);
-        this.address = null;
+        this.address = this.drawer?.address ?? null;
     }
     details(card, draft = '') {
         if (this.host.hidden || this.editing || !this.find(card.id)) return;
@@ -47,6 +47,11 @@ export class Board {
         this.drawer.destroy();
         this.drawer = null;
         if (focus) this.focus();
+    }
+    // Leave the open card, keeping an edit in progress.
+    closeCard() {
+        if (this.drawer instanceof Editor) this.drawer.leave();
+        else this.closeDetails();
     }
     constructor(host, screen) {
         this.screen = screen;
@@ -69,7 +74,7 @@ export class Board {
     }
     read() {
         const openId = this.drawer && identity(this.drawer.card);
-        const draft = this.drawer?.input?.get_text();
+        const draft = this.drawer?.input?.get_text(); // an unsent comment
         this.closeDetails(false);
         this.model = parse(this.doc.text || template);
         this.columns = this.model.columns.filter(c => c.name !== 'Archive');
@@ -208,19 +213,24 @@ export class Board {
         this.save();
     }
     edit(column, card = newCard('')) {
-        this.closeDetails(false);
+        if (this.drawer) {
+            this.closeCard();
+            column = this.column(column.name);
+        }
         if (this.editing || this.doc.conflict || this.doc.error)
             return;
-        this.editing = {column, card, value: [visibleText(card), ...card.details.filter(t => !metadata(t))].join('\n')};
-        this.render();
-        this.input.grab_key_focus();
+        const value = [visibleText(card), ...card.details.filter(t => !metadata(t))].join('\n');
+        this.editing = {column, card, value, start: value};
+        this.index = this.columns.indexOf(column);
+        if (column.items.includes(card)) this.id = card.id;
+        this.drawer = new Editor(this, this.editing);
+        this.address = this.drawer.address;
     }
-    form() {
-        const draft = this.editing;
+    compose(draft) {
         const preserved = draft.card.details.filter(metadata);
         const active = working(draft.card);
-        const input = this.input = editor(draft.value, 'Title, #tag, @{date}…');
-        const address = this.address = autocomplete(this.host, input);
+        const input = editor(draft.value, 'Title, #tag, @{date}…');
+        const address = autocomplete(this.host, input);
         const apply = (column, card) => {
             const [title, ...details] = draft.value.split('\n');
             if (!title.trim())
@@ -238,15 +248,16 @@ export class Board {
                 complete(card, true, today());
             return true;
         };
-        const accept = () => {
-            const target = address.resolve();
-            if (target === null) return;
+        // literal: keep the text here even if it starts with an unfinished @board
+        const accept = (literal = false) => {
+            const target = literal ? '' : address.resolve();
+            if (target === null) return false;
             if (target) {
                 const value = draft.value.replace(/^@\S+\s*/, '');
-                if (!value.trim()) return;
+                if (!value.trim()) return false;
                 if (target !== this.name) {
                     const doc = this.host.document('boards/' + target + '.md');
-                    if (doc.dirty || doc.conflict || !doc.check()) return;
+                    if (doc.dirty || doc.conflict || !doc.check()) return false;
                     const model = parse(doc.text || template);
                     const [title, ...details] = value.split('\n');
                     const copy = newCard(title);
@@ -254,21 +265,26 @@ export class Board {
                     copy.details.push(...preserved);
                     setWorking(copy, null);
                     insert(ensure(model, 'Inbox'), copy);
-                    if (!doc.edit(serialize(model), 0)) return;
+                    if (!doc.edit(serialize(model), 0)) return false;
                     doc.emit(true);
                     const i = draft.column.items.indexOf(draft.card);
                     if (i >= 0) draft.column.items.splice(i, 1);
                     this.save();
                     this.select(target);
-                    return;
+                    return true;
                 }
                 draft.value = value;
             }
             if (!apply(draft.column, draft.card))
-                return;
+                return false;
             this.index = this.columns.indexOf(draft.column);
             this.id = draft.card.id;
             this.save();
+            return true;
+        };
+        const cancel = () => {
+            this.doc.load();
+            this.focus();
         };
         // Stage an independent copy so a monitor event during typing prompts
         // for a decision instead of replacing the in-place editor.
@@ -294,11 +310,7 @@ export class Board {
             accept();
             return true;
         });
-        return add(box(true), input, address.list, add(box(), button('Save', accept, 'db-button db-active'),
-            button('Cancel', () => {
-                this.doc.load();
-                this.focus();
-            })));
+        return {input, address, accept, cancel};
     }
     render() {
         this.clearTicks();
@@ -326,11 +338,9 @@ export class Board {
             add(lane, add(box(), label(this.host.hidden ? '•••' : col.name, 'db-column'), spacer(),
                 label(count, list.length > col.limit ? 'db-chip db-over' : 'db-chip')));
             for (const card of list)
-                add(lane, this.host.hidden ? mask() : this.editing?.card === card ? this.form() : this.tile(col, card, i));
+                add(lane, this.host.hidden ? mask() : this.tile(col, card, i));
             if (!list.length)
                 add(lane, label('Drop a card here', 'db-muted'));
-            if (this.editing?.column === col && !list.includes(this.editing.card) && !this.host.hidden)
-                add(lane, this.form());
             if (this.host.hidden) {
                 add(row, lane);
                 return;
@@ -346,7 +356,7 @@ export class Board {
         });
     }
     pick() {
-        this.closeDetails(false);
+        this.closeCard();
         if (this.host.hidden)
             return;
         this.clearTicks();
@@ -416,8 +426,14 @@ export class Board {
             const source = global.stage.get_event_actor(event);
             for (let actor = source; actor && actor !== tile; actor = actor.get_parent())
                 if (actor instanceof St.Button || actor instanceof St.Entry) return false;
-            if (this.editing)
+            if (this.editing) {
+                // Keep the edit, then show the clicked card. Closing may have re-read the board.
+                const id = identity(card);
+                this.closeCard();
+                const next = this.columns.flatMap(cards).find(c => identity(c) === id);
+                if (next) this.details(next);
                 return true;
+            }
             tile.grab_key_focus();
             if (event.get_button() === 3) {
                 this.menu = card;

@@ -58,6 +58,31 @@ export function editor(text, hint, mono = false) {
     t.ellipsize = Pango.EllipsizeMode.NONE;
     return entry;
 }
+// An editor that fills its panel and scrolls. The entry takes only its wrapped
+// text height so St cannot centre it in the empty space.
+export function paper(entry) {
+    const content = box(true, 'db-row', {reactive: true});
+    const viewport = scroll(content);
+    viewport.style_class = 'db-paper';
+    entry.y_align = Clutter.ActorAlign.START;
+    entry.y_expand = false;
+    entry.clutter_text.y_align = Clutter.ActorAlign.START;
+    if (entry.hint_actor)
+        entry.hint_actor.y_align = Clutter.ActorAlign.START;
+    content.connect('button-press-event', () => {
+        entry.grab_key_focus();
+        return true;
+    });
+    entry.clutter_text.connect('cursor-changed', text => {
+        if (!text.has_key_focus() || !text.has_allocation())
+            return;
+        const rect = text.get_cursor_rect();
+        const top = entry.y + text.y + rect.origin.y;
+        viewport.get_vadjustment().clamp_page(top, top + rect.size.height);
+    });
+    add(content, entry);
+    return viewport;
+}
 export function mask() {
     const bars = box(true, 'db-tile');
     for (const width of [80, 55, 70])

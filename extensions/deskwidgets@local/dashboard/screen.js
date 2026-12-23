@@ -76,7 +76,7 @@ export class Screen {
         this.banner?.destroy();
         this.banner = null;
         if (this.host.hidden) {
-            this.board?.closeDetails(false);
+            this.board?.closeCard();
             this.banner = add(box(false, 'db-banner db-amber'),
                 label("You're sharing your screen. Notes and cards are hidden.", 'db-alert'), spacer(),
                 button('Show anyway', () => this.host.reveal()));
@@ -107,7 +107,7 @@ export class Screen {
             add(this.body, this.board.actor, this.notes.actor);
         }
         if (this.board) {
-            if (index) this.board.closeDetails(false);
+            if (index) this.board.closeCard();
             this.board.actor.visible = !index;
             this.notes.actor.visible = !index && !this.board.drawer;
         }

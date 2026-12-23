@@ -1,10 +1,9 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
-import Clutter from 'gi://Clutter';
 import {today, timeout} from './store.js';
 import {search} from './search.js';
-import {add, box, label, button, link, wrap, scroll, editor, conflict, mask, spacer} from '../dashboard/ui.js';
+import {add, box, label, button, link, wrap, scroll, editor, paper, conflict, mask, spacer} from '../dashboard/ui.js';
 
 const colors = ['#a693ff', '#ff8fa4', '#ffb76c', '#f5dc75', '#77dfae', '#62d4e3', '#80abff'];
 
@@ -66,35 +65,14 @@ export class Notes {
         this.warning = doc.conflict || doc.error;
         if (this.warning)
             add(this.actor, conflict(doc));
-        const content = box(true);
-        const viewport = scroll(content);
-        add(this.actor, viewport);
         if (!this.preview) {
             const entry = this.entry = editor(doc.text, 'Write a note…', this.mono);
-            // Let the viewport fill the panel. The entry takes only its
-            // wrapped text height so St cannot centre it in the empty space.
-            viewport.style_class = 'db-paper';
-            entry.y_align = Clutter.ActorAlign.START;
-            entry.y_expand = false;
-            entry.clutter_text.y_align = Clutter.ActorAlign.START;
-            if (entry.hint_actor)
-                entry.hint_actor.y_align = Clutter.ActorAlign.START;
-            content.reactive = true;
-            content.connect('button-press-event', () => {
-                entry.grab_key_focus();
-                return true;
-            });
-            entry.clutter_text.connect('cursor-changed', text => {
-                if (!text.has_key_focus() || !text.has_allocation())
-                    return;
-                const rect = text.get_cursor_rect();
-                const top = entry.y + text.y + rect.origin.y;
-                viewport.get_vadjustment().clamp_page(top, top + rect.size.height);
-            });
             entry.clutter_text.connect('text-changed', () => doc.edit(entry.get_text(), 600, this.changed));
-            add(content, entry);
+            add(this.actor, paper(entry));
             return;
         }
+        const content = box(true);
+        add(this.actor, scroll(content));
         const lines = doc.text.split('\n');
         lines.forEach((line, i) => {
             if (/^- \[[ xX]\]/.test(line)) {

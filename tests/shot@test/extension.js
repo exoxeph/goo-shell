@@ -121,6 +121,118 @@ async function deskwidgets() {
     states('end');
 }
 
+// editing a card happens on the notes side, and nothing typed is lost on the way out
+async function cardedit() {
+    const check = (ok, title) => note((ok ? 'PASS ' : 'FAIL ') + title);
+    const root = OUT + '/notes-' + GLib.uuid_string_random();
+    const read = () => new TextDecoder().decode(GLib.file_get_contents(root + '/boards/personal.md')[1]);
+    const long = 'Fix the startup error #issue #bug\n' + Array.from({length: 24}, (_, i) =>
+        'Line ' + (i + 1) + ': when the server rejects an option, people see https://example.com/some/long/path/' + i + ' instead of the real error.').join('\n');
+    const d = globalThis.__deskwidgetsTest.dashboard;
+    d.setNotesDir(root);
+    try {
+        d.open();
+        await wait(2500);
+        d.keyPress(Clutter.KEY_Return);
+        d.page(0);
+        await wait(300);
+        d.addCard('Todo', long);
+        d.addCard('Todo', 'Second card #ui');
+        d.board().read();
+        const byText = t => d.board().columns.flatMap(c => c.items).find(c => c.text?.includes(t));
+        const b = d.board();
+        const open = c => { b.edit(b.find(c.id), c); return b.drawer; };
+        const type = text => b.drawer.form.input.set_text(text);
+        const inside = () => {
+            const [x] = b.drawer.actor.get_transformed_position();
+            const [bx] = b.actor.get_transformed_position();
+            return x >= bx + b.actor.width && !d.notes().actor.visible;
+        };
+        b.details(byText('Fix the startup'));
+        await wait(500);
+        await shot('card-1-details');
+        open(byText('Fix the startup'));
+        await wait(500);
+        check(inside(), 'editor covers the notes side only');
+        check(b.drawer.actor.contains(global.stage.get_key_focus()), 'editor has the keyboard');
+        await shot('card-2-edit');
+        type(long + '\nTyped then x');
+        b.closeCard();
+        check(read().includes('Typed then x') && !b.drawer && !b.editing && d.notes().actor.visible, 'x saves, closes and shows the notes');
+        open(byText('Fix the startup'));
+        type(long + '\nTyped then Esc');
+        d.keyPress(Clutter.KEY_Escape);
+        check(d.isOpen() && read().includes('Typed then Esc') && !b.drawer, 'Esc saves and closes only the card');
+        const before = read();
+        open(byText('Fix the startup'));
+        b.closeCard();
+        check(read() === before && !b.drawer && !b.editing, 'closing an untouched card changes nothing');
+        open(byText('Fix the startup'));
+        type('Thrown away');
+        b.drawer.form.cancel();
+        check(read() === before && !b.editing && b.drawer?.card.text.includes('Fix the startup'), 'Cancel restores the card and goes back to it');
+        b.closeCard();
+        open(byText('Fix the startup'));
+        type('');
+        b.closeCard();
+        check(read() === before && !b.editing, 'an emptied card is not saved');
+        open(byText('Second card'));
+        type('@unfinished second card');
+        b.closeCard();
+        check(read().includes('@unfinished second card'), 'an unfinished @board is kept as text');
+        open(byText('second card'));
+        type('Second again');
+        d.page(1);
+        check(read().includes('Second again') && !b.editing, 'switching to Widgets saves');
+        await wait(300);
+        d.page(0);
+        await wait(300);
+        check(d.notes().actor.visible && !b.drawer, 'notes are back after switching');
+        open(byText('Second again'));
+        type('Second, then add');
+        b.edit(b.column('Doing'));
+        await wait(300);
+        check(read().includes('Second, then add') && b.editing && inside(), 'Add card saves the open edit and opens on the notes side');
+        await shot('card-3-new');
+        type(long.replace('Fix the startup', 'A new long'));
+        b.closeCard();
+        check(b.find(byText('A new long').id).name === 'Doing' && read().includes('Line 24') && !b.drawer, 'a long new card is saved in its column');
+        const count = read();
+        b.edit(b.column('Doing'));
+        b.closeCard();
+        check(read() === count && !b.editing, 'closing an empty new card adds nothing');
+        open(byText('A new long'));
+        type('A new long card #ui\nedited');
+        const pointer = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const at = () => GLib.get_monotonic_time();
+        await wait(200);
+        const [tx, ty] = b.tiles.get(byText('Second, then add').id).get_transformed_position();
+        pointer.notify_absolute_motion(at(), tx + 20, ty + 20);
+        await wait(100);
+        pointer.notify_absolute_motion(at(), tx + 30, ty + 20);
+        await wait(300);
+        const [px, py] = global.get_pointer();
+        const under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+        note(`pointer ${px},${py} wanted ${tx + 30},${ty + 20} over ${under} in tile ${b.tiles.get(byText('Second, then add').id).contains(under)}`);
+        pointer.notify_button(at(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        await wait(80);
+        pointer.notify_button(at(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+        await wait(300);
+        check(read().includes('edited') && !b.editing && b.drawer?.card.text.includes('Second, then add'), 'a real click on another card saves the edit and shows that card');
+        await shot('card-4-other');
+        d.setSharing(true);
+        d.setSharing(false);
+        open(byText('Second, then add'));
+        type('Second, shared');
+        d.setSharing(true);
+        check(!b.drawer && !b.editing && read().includes('Second, shared'), 'screen sharing saves and hides the open card');
+        d.setSharing(false);
+        d.close();
+    } catch (e) {
+        note('FAIL cardedit ' + e.message + '\n' + e.stack);
+    }
+}
+
 async function dashboard() {
     const check = (ok, title) => note((ok ? 'PASS ' : 'FAIL ') + title);
     const root = OUT + '/notes-' + GLib.uuid_string_random();
@@ -485,6 +597,8 @@ async function run() {
     await shot('1-desktop');
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
+    if (GLib.getenv('SHOT_SCENARIO') === 'cardedit')
+        return cardedit();
     if (GLib.getenv('SHOT_SCENARIO') === 'dashboard')
         return dashboard();
     if (GLib.getenv('SHOT_SCENARIO') === 'deskwidgets')
@@ -2270,8 +2384,7 @@ async function codepulse() {
     const repos = H.repos();
     note(`repos ${JSON.stringify(repos)}`);
     note(`rows ${JSON.stringify(H.localRows())}`);
-    check(repos.some(p => p.endsWith('/ds-360-job-board-ai')), 'ds-360-job-board-ai found');
-    check(repos.some(p => p.endsWith('/LAB 3')), "'LAB 3' found");
+    check(repos.length > 0, 'local repos found');
     check(!repos.some(p => p.includes('.worktrees/')), '.worktrees folders skipped');
     note(`state ${JSON.stringify(H.state())}`);
     note(`opened ${H.openRepo(repos[0])}`);

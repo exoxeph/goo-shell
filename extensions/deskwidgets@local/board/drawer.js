@@ -3,9 +3,50 @@ import Gio from 'gi://Gio';
 import {Signals} from '../signals.js';
 import {activityFile} from '../notes/store.js';
 import {describe, addComment} from '../agents/model.js';
-import {add, box, button, label, wrap, scroll, spacer} from '../dashboard/ui.js';
+import {add, box, button, label, wrap, scroll, paper, spacer} from '../dashboard/ui.js';
 import {badge} from './actions.js';
 import {recent} from './activity.js';
+
+// Writing or editing a card, on the notes side: a column is too narrow for a long one.
+export class Editor {
+    constructor(view, draft) {
+        this.view = view;
+        this.draft = draft;
+        this.card = draft.card;
+        const {screen} = view;
+        const {input, address, accept, cancel} = this.form = view.compose(draft);
+        this.address = address;
+        const actor = this.actor = box(true, 'db-panel db-drawer', {
+            name: 'dashboard-card-editor', reactive: true, width: screen.notes.actor.width, x_expand: false,
+        });
+        const close = button('×', () => this.leave());
+        close.accessible_name = 'Save and close card';
+        add(actor, add(box(), label(draft.column.name, 'db-chip'), label('Shift + Enter   New line'), spacer(),
+            button('Cancel', cancel), button('Save', () => {
+                const known = draft.column.items.includes(draft.card);
+                if (accept() && known && !view.doc.dirty) view.details(draft.card);
+            }, 'db-button db-active'), close), address.list, paper(input));
+        screen.notes.actor.hide();
+        add(screen.body, actor);
+        input.grab_key_focus();
+    }
+
+    // × and Esc keep what was typed; only Cancel throws it away.
+    leave() {
+        const {view, draft} = this;
+        if (draft.value !== draft.start && this.form.accept(true))
+            return;
+        view.editing = null;
+        view.closeDetails(false);
+        if (view.doc.dirty) view.doc.load();
+        view.focus();
+    }
+
+    destroy() {
+        this.actor.destroy();
+        this.view.screen.notes.actor.visible = !this.view.screen.index;
+    }
+}
 
 export class Drawer {
     signals = new Signals();

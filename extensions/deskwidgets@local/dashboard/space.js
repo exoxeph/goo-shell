@@ -314,7 +314,7 @@ export class Dashboard {
                 const focus = global.stage.get_key_focus();
                 const screen = this.screens.find(s => focus && s.board?.drawer?.actor.contains(focus)) ??
                     this.screens.find(s => s.board?.drawer);
-                screen.board.closeDetails();
+                screen.board.closeCard();
             } else
                 this.close();
             return true;
@@ -333,7 +333,7 @@ export class Dashboard {
                 return true;
             }
             if (key === Clutter.KEY_f && !screen.index) {
-                screen.board?.closeDetails(false);
+                screen.board?.closeCard();
                 screen.notes.find();
                 return true;
             }
