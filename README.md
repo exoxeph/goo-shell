@@ -204,9 +204,9 @@ capture still works, with the text you type masked.
 | `extensions/codepulse@local` | The GitHub badge and the repo tree (a GNOME port of Gitpulse, MIT) |
 | `greeter/` | The login screen: the goo greeter add-on and the login-screen theme |
 | `config/` | Settings for every add-on (`dconf/`), the goo's own files (`home/`), the launcher theme (`launcher/`), the optional terminal setup (`dotfiles/`), and [`THIRD-PARTY.md`](config/THIRD-PARTY.md) |
-| `assets/` | The lock-screen picture, small fonts, and the showcase GIFs |
+| `assets/` | The lock-screen picture, small fonts, and the animations and films in this README |
 | `tests/` | The headless GNOME Shell test harness and its scenarios |
-| `tools/` | Install and restore scripts, plus `tools/showcase/`, which makes the GIFs in this README |
+| `tools/` | The install and restore scripts |
 
 ## Install
 
@@ -270,36 +270,10 @@ The add-ons expose small test hooks only while the harness runs. For example, Pa
 point or stepped one frame at a time, so the motion is the same on every run. The virtual keyboard delivers no key
 events, so scenarios drive everything through those hooks and pointer clicks.
 
-### How the animations and films are made
-
-The animations and films in this README are filmed with the same harness, using only demo data. See
-[`docs/showcase.md`](docs/showcase.md):
-
-```sh
-bash tools/showcase/demo.sh <demo folder>             # demo notes, boards and git repos
-tools/showcase/capture.sh <scene> <demo folder> <runs folder>
-python3 -I tools/showcase/apple.py gifs <runs folder> assets/showcase    # every animation (WebP)
-python3 -I tools/showcase/apple.py film <runs folder> <output folder>    # the 22 s film and the hero
-python3 -I tools/showcase/film_long.py film <runs folder> <output folder> # the one-minute film (60 fps)
-```
-
-`tests/shot@test/showcase.js` films each scene in slow motion. It slows the shell's clock, timers and animations by
-the same factor (50×), so taking one 4K screenshot a second still gives about 45 frames a second of footage.
-
-`tools/showcase/apple.py` (Pillow only) then cuts them in a keynote style: a black stage, the screen in a dark laptop,
-and one continuous eased camera that rises, pushes in and dives into the part of the screen that matters while the
-rest dims. Headlines are set in Inter with a white-to-accent gradient, on soft scrims. The shots and copy live in
-`tools/showcase/apple_recipes.py`. The film's music is synthesised there too: 100 BPM in A minor, with every cut on
-the beat. Every animation is an animated WebP at a steady 30 fps and 1280×720: full colour, and a fraction of a
-GIF's size. A cut that comes out too big is written at a lower image quality, never at fewer frames.
-
-The one-minute film (`tools/showcase/film_long.py`) is 1920×1080 at 60 fps. Each frame blends the two nearest frames
-of footage by time, so the goo moves continuously. It has its own 120 BPM soundtrack that builds to a montage.
-
 ## Privacy
 
-Neither this repo nor its GIFs contain any personal data:
-- Everything shown in the GIFs is demo data: the user, notes, boards, repos, the GitHub account, the Wi-Fi network
+Neither this repo nor its animations contain any personal data:
+- Everything shown in the animations and films is demo data: the user, notes, boards, repos, the GitHub account, the Wi-Fi network
   and the weather city.
 - While filming, the real user name and every network name are masked in every frame.
 - Your own notes, tokens and folders stay on your machine. The settings in `config/` use placeholders for anything

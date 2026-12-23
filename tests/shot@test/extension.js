@@ -482,9 +482,6 @@ async function run() {
         note(`display ? ${e.message}`);
     }
     states('start');
-    // README showcase frames (tests/shot@test/showcase.js): demo data only, so no real-settings screenshot first
-    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('showcase'))
-        return (await import('./showcase.js')).run(GLib.getenv('SHOT_SCENARIO'));
     await shot('1-desktop');
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
