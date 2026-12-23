@@ -951,7 +951,7 @@ async function looksScenario() {
     for (let i = 0; i < 8; i++)
         await (async () => { await wait(150); await shot('4-wave-' + i); })();
     await wait(3500);
-    ok(L.current === target.path && L.current !== before, 'wallpaper is now ' + GLib.path_get_basename(L.current ?? ''));
+    ok(L.current === target.path && L.current !== before, 'wallpaper is now ' + GLib.path_get_basename(L.current ?? '') + ' (wanted ' + GLib.path_get_basename(target.path) + ', was ' + GLib.path_get_basename(before ?? '') + ')');
     ok(accentFile() === target.accent, `accent file ${accentFile()} = ${target.accent}`);
     const clock = clockColor();
     ok(clock === null || clock === rgba(target.accent), 'Modern Clock colour ' + clock);

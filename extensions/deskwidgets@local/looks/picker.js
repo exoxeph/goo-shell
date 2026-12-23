@@ -247,10 +247,18 @@ export class Picker {
     dress(card, look) {
         card.accent = look.accent;
         card.image.style = `background-image: url("file://${look.thumb}");`;
-        card.dot.style = `background-color: ${look.accent};`;
+        this.dot(card);
         card.dot.show();
         if (card.path === this.looks.current)
             this.paint();
+    }
+
+    // the colour this wallpaper gives the desktop: the one pinned for it, or its picture's
+    dot(card) {
+        if (!card.accent)
+            return;
+        const feel = this.looks.lookFor(card.path).feel;
+        card.dot.style = `background-color: ${feel === 'auto' ? card.accent : feel};`;
     }
 
     visible() {
@@ -279,6 +287,7 @@ export class Picker {
         const current = this.looks.current;
         const shown = this.visible();
         for (const card of this.cards) {
+            this.dot(card);
             const on = card.path === current;
             const here = shown[this.cursor] === card;
             card.actor.style_class = 'lk-card' + (on ? ' lk-on' : '') + (here ? ' lk-cursor' : '');

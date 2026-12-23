@@ -40,7 +40,11 @@ export class Looks {
             () => this.guard(() => this.picker.toggle()));
         this.signals.on(this.background, 'changed::picture-uri', () => this.guard(() => this._used()));
         this.signals.on(this.background, 'changed::picture-uri-dark', () => this.guard(() => this._used()));
-        this.signals.on(settings, 'changed::wallpaper-looks', () => this.changed());
+        // re-read on every change, so looks set from outside (dconf, a restore) are not overwritten by an old copy
+        this.signals.on(settings, 'changed::wallpaper-looks', () => this.guard(() => {
+            this.saved = this._load();
+            this.changed();
+        }));
         this.saved = this._load();
         // the bar style in use before any wallpaper had its own
         if (!this.saved.default?.bar && readBar()) {
