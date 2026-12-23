@@ -202,3 +202,6 @@ section p { color: var(--color-muted); }
 
 /* sections below the fold are not drawn until they come near the screen */
 .parts, .feel, .desktop, .film, .install, .rise { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* a section reached by a link takes focus for keyboard users, without a ring around the whole section */
+section[tabindex="-1"]:focus { outline: none; }

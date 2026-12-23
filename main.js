@@ -100,3 +100,40 @@ document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', asyn
   }
   setTimeout(() => (b.textContent = 'Copy'), 1600);
 }));
+
+// in-page links glide there: eased out like a settling spring, re-aimed every frame (sections further down are drawn
+// only as they come near, so their place can shift while we travel); the island's height is left clear above
+const glide = (target, hash) => {
+  const offset = () => (document.querySelector('.island')?.getBoundingClientRect().bottom ?? 0) + 24;
+  const goal = () => Math.max(0, Math.min(target.getBoundingClientRect().top + window.scrollY - offset(),
+    document.documentElement.scrollHeight - window.innerHeight));
+  if (still) {
+    window.scrollTo(0, goal());
+  } else {
+    const from = window.scrollY;
+    const time = Math.min(1100, 500 + Math.abs(goal() - from) * 0.18);
+    const start = performance.now();
+    const ease = t => 1 - Math.pow(1 - t, 4);
+    let stop = false;
+    const cancel = () => { stop = true; };
+    window.addEventListener('wheel', cancel, {once: true, passive: true});
+    window.addEventListener('touchstart', cancel, {once: true, passive: true});
+    const step = now => {
+      if (stop) return;
+      const t = Math.min(1, (now - start) / time);
+      window.scrollTo(0, from + (goal() - from) * ease(t));
+      if (t < 1) requestAnimationFrame(step);
+      else target.focus({preventScroll: true});
+    };
+    requestAnimationFrame(step);
+  }
+  history.pushState(null, '', hash);
+};
+document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+  const hash = a.getAttribute('href');
+  const target = hash === '#top' ? document.body : document.querySelector(hash);
+  if (!target) return;
+  e.preventDefault();
+  if (target !== document.body && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  glide(target, hash);
+}));
