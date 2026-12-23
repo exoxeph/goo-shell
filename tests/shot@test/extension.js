@@ -994,6 +994,21 @@ async function looksScenario() {
     await shot('10-picker-from-isle');
     L.picker.close();
     await wait(1500);
+    // the wallpaper button in Isle Home's top row
+    for (let i = 0; i < 10 && !H.openHome(); i++)
+        await wait(1000);
+    await wait(4000);
+    const isleButton = find(global.stage, 'ih-action').find(a => a.accessible_name === 'Wallpaper & feel');
+    ok(!!isleButton, 'wallpaper button in Isle');
+    await shot('11-isle-button');
+    if (isleButton)
+        await click(isleButton);
+    await wait(2500);
+    ok(L.picker.opened, 'the Isle button opens the picker');
+    await shot('12-picker-from-button');
+    L.picker.close();
+    await wait(1500);
+    ok(L.settings.get_strv('looks-toggle').length === 0, 'no keyboard shortcut by default');
 }
 
 // steps each menu's close by hand, a 60 fps frame at a time, photographing it to the frame the goo is removed

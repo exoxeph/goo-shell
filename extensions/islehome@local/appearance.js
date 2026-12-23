@@ -112,7 +112,7 @@ function arrow(name, accessible, fn) {
 }
 
 // Wallpaper & feel: the wallpaper itself with the top bar drawn on it. ‹ › change the wallpaper right here; a click
-// opens the picker (Super+W). Without the picker it cycles the bar style, and without that it opens Isle's settings.
+// opens the picker. Without the picker it cycles the bar style, and without that it opens Isle's settings.
 export function appearance(settings, collapse = null) {
     const backdrop = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
     const wallpaper = new St.Widget({style_class: 'ih-wall', x_expand: true, y_expand: true});

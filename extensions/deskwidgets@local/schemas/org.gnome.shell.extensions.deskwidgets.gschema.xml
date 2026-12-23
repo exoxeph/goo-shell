@@ -20,8 +20,8 @@
     <key name="monitor-pages" type="a{ss}"><default>{}</default></key>
     <key name="coach-seen" type="b"><default>false</default></key>
     <key name="looks-toggle" type="as">
-      <default>['&lt;Super&gt;w']</default>
-      <summary>Open the wallpaper and feel picker</summary>
+      <default>[]</default>
+      <summary>Shortcut for the wallpaper and feel picker (none by default: it opens from Isle and the grid menu)</summary>
     </key>
     <key name="wallpaper-dirs" type="as">
       <default>['~/Pictures/Wallpapers', '/usr/share/backgrounds']</default>

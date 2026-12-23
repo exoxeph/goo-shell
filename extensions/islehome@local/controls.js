@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {box, card, center, icon, label} from './widgets.js';
 import {models, sessionActions} from './models.js';
@@ -252,7 +254,29 @@ export function actions(close, strip = false) {
         buttons.splice(1, 0, ['Night Light', 'night-light', 'nightLight']);
         for (const [title, symbol, key] of buttons)
             tile(row, parts, title, symbol, key, true);
+        // Wallpaper & feel: the picker pours out of the island (deskwidgets@local), when it is running
+        const looks = () => Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.looks ?? null;
+        const wallpaper = new St.Button({style_class: 'ih-action', child: icon('preferences-desktop-wallpaper-symbolic'),
+            accessible_name: 'Wallpaper & feel', x_expand: true, y_expand: true, visible: !!looks()});
+        wallpaper.connect('clicked', () => {
+            close();
+            // once Isle has let go of the keyboard
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                try {
+                    looks()?.picker.open();
+                } catch (error) {
+                    console.warn('islehome: wallpaper picker unavailable (' + error.message + ')');
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        row.add_child(wallpaper);
         const entry = liveCard('actions', row, parts);
+        const start = entry.start;
+        entry.start = () => {
+            wallpaper.visible = !!looks();
+            start();
+        };
         entry.actor.style_class = 'ih-strip';
         return entry;
     }

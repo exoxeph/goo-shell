@@ -17,7 +17,7 @@ export default class DesktopWidgets extends Extension {
         this._grid = new Grid(this, this._settings, this._layer);
         this.dashboard = new Dashboard(this._settings, this._grid);
         this._dashButton = new DashboardButton(this.dir, this.dashboard);
-        // wallpaper and feel: Super+W, the grid menu and Isle Home use it (stateObj.looks)
+        // wallpaper and feel: Isle's wallpaper button, the grid menu and Isle Home's card use it (stateObj.looks)
         this.looks = new Looks(this._settings, () => this.openPreferences());
         this._ids = ['wifi-enabled', 'updates-enabled'].map(key =>
             this._settings.connect('changed::' + key, () => this._sync()));

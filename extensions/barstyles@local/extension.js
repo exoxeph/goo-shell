@@ -192,9 +192,6 @@ export default class BarStyles extends Extension {
         section.add_child(column);
         menu.addMenuItem(section);
         this._looksItem = new PopupMenu.PopupMenuItem('Wallpaper & feel');
-        this._looksKey = new St.Label({text: 'Super+W', style_class: 'barstyles-shortcut', x_expand: true,
-            x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER});
-        this._looksItem.add_child(this._looksKey);
         this._looksItem.connect('activate', () => {
             // after the menu has closed, so the picker can take the keyboard
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {

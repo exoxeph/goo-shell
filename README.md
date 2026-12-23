@@ -45,9 +45,10 @@ There are four layouts for the top bar:
 
 Pick one from the four pictures in the grid button's menu. Each change animates into place.
 
-### Wallpaper & feel · `deskwidgets` (Super+W)
+### Wallpaper & feel · `deskwidgets`
 
-Press **Super+W**, pick **Wallpaper & feel** in the grid menu, or tap the wallpaper card in Isle Home. A goo panel
+Tap the **wallpaper button** in Isle Home's top row, the wallpaper card in Isle Home, or **Wallpaper & feel** in the
+grid menu. A goo panel
 pours out of the island with your wallpapers, taken from `~/Pictures/Wallpapers` and Zorin's built-in ones; you can
 add your own folders in the settings.
 - Arrow keys or the mouse wheel browse. Enter or a click applies. Esc or a click outside drains the panel back.

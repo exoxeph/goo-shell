@@ -44,12 +44,12 @@ export default class Preferences extends ExtensionPreferences {
     }
 }
 
-// The folders the wallpaper picker (Super+W) shows
+// The folders the wallpaper picker shows
 function wallpapers(window, settings) {
     const page = new Adw.PreferencesPage({title: 'Wallpaper', icon_name: 'preferences-desktop-wallpaper-symbolic'});
     window.add(page);
     const group = new Adw.PreferencesGroup({title: 'Wallpaper folders',
-        description: 'The picker (Super+W, or Wallpaper & feel in the grid menu) shows the pictures in these folders.'});
+        description: 'The wallpaper picker (the wallpaper button in Isle, or Wallpaper & feel in the grid menu) shows the pictures in these folders.'});
     page.add(group);
     const rows = [];
     function refresh() {

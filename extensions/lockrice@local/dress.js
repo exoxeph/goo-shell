@@ -27,7 +27,7 @@ export function weatherPlace() {
 // light enough to stand out on black
 export const MASCOT = 'lavender';
 
-// the desktop's accent colour, written by the wallpaper picker (Super+W); the clock's minutes and the weather use it
+// the desktop's accent colour, written by the wallpaper picker; the clock's minutes and the weather use it
 function accent() {
     try {
         const saved = new TextDecoder().decode(GLib.file_get_contents(

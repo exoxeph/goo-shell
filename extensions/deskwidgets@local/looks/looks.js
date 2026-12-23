@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Wallpaper and feel: what the picker (Super+W), the grid menu and Isle Home all use. Changing the wallpaper floods it
+// Wallpaper and feel: what the picker (opened from Isle and the grid menu) and Isle Home's card use. Changing the wallpaper floods it
 // out of the island; the feel (accent colour) follows the wallpaper unless one is pinned.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
