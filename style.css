@@ -208,3 +208,6 @@ section[tabindex="-1"]:focus { outline: none; }
 
 /* the film keeps its own 16:9 */
 .film-body > video { aspect-ratio: 16 / 9; }
+
+/* the film always fits one screen with its heading, so sectional scrolling shows it whole */
+@media (min-width: 60rem) and (min-height: 35rem) { .film-body { max-width: max(30rem, calc((100svh - 19rem) * 16 / 9)); } }

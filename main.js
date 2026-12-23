@@ -101,33 +101,104 @@ document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', asyn
   setTimeout(() => (b.textContent = 'Copy'), 1600);
 }));
 
-// in-page links glide there: eased out like a settling spring, re-aimed every frame (sections further down are drawn
-// only as they come near, so their place can shift while we travel); the island's height is left clear above
-const glide = target => {
-  const offset = () => (document.querySelector('.island')?.getBoundingClientRect().bottom ?? 0) + 24;
-  const goal = () => Math.max(0, Math.min(target.getBoundingClientRect().top + window.scrollY - offset(),
-    document.documentElement.scrollHeight - window.innerHeight));
+// every move down the page is one slow glide to a place that is re-aimed each frame (sections further down are drawn only
+// as they come near, so their place can shift while we travel)
+const islandEnd = () => document.querySelector('.island')?.getBoundingClientRect().bottom ?? 0;
+const clampY = y => Math.max(0, Math.min(y, document.documentElement.scrollHeight - window.innerHeight));
+const slowly = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+let travel = null;   // the glide under way
+const glideTo = (goal, time, done) => {
   if (still) {
-    window.scrollTo(0, goal());
-  } else {
-    const from = window.scrollY;
-    const time = Math.min(1100, 500 + Math.abs(goal() - from) * 0.18);
-    const start = performance.now();
-    const ease = t => 1 - Math.pow(1 - t, 4);
-    let stop = false;
-    const cancel = () => { stop = true; };
-    window.addEventListener('wheel', cancel, {once: true, passive: true});
-    window.addEventListener('touchstart', cancel, {once: true, passive: true});
-    const step = now => {
-      if (stop) return;
-      const t = Math.min(1, (now - start) / time);
-      window.scrollTo(0, from + (goal() - from) * ease(t));
-      if (t < 1) requestAnimationFrame(step);
-      else target.focus({preventScroll: true});
-    };
-    requestAnimationFrame(step);
+    window.scrollTo(0, clampY(goal()));
+    done?.();
+    return;
   }
+  const mine = travel = {};
+  const from = window.scrollY;
+  const start = performance.now();
+  const step = now => {
+    if (travel !== mine) return;
+    const t = Math.min(1, Math.max(0, (now - start) / time));
+    window.scrollTo(0, from + (clampY(goal()) - from) * slowly(t));
+    if (t < 1) return requestAnimationFrame(step);
+    travel = null;
+    done?.();
+  };
+  requestAnimationFrame(step);
 };
+// a finger on the screen takes over at once
+window.addEventListener('touchstart', () => { travel = null; }, {passive: true});
+
+// in-page links: the section's top just below the island
+const glide = target => {
+  const goal = () => target === document.body ? 0 : target.getBoundingClientRect().top + window.scrollY - islandEnd() - 24;
+  const time = Math.min(1600, 900 + Math.abs(clampY(goal()) - window.scrollY) * 0.2);
+  glideTo(goal, time, () => target.focus({preventScroll: true}));
+};
+
+// sectional scrolling: one turn of the wheel, one swipe or one Page Down glides to the next section. A section that fits
+// is centred below the island; a taller one gets several stops, so nothing in it is skipped
+const SECTION_TIME = 1200;
+const places = [...document.querySelectorAll('main > section, body > footer')];
+const stops = () => {
+  const top = islandEnd(), room = window.innerHeight - top, y = window.scrollY, out = [];
+  places.forEach((el, n) => {
+    const height = el.getBoundingClientRect().height;
+    const at = () => el.getBoundingClientRect().top + window.scrollY - top;
+    const over = height + 32 - room;
+    if (n === 0) out.push(() => 0);
+    if (over <= 60) {
+      if (n) out.push(() => at() - (room - el.getBoundingClientRect().height) / 2);
+      return;
+    }
+    const more = Math.ceil(over / (room * 0.7));
+    for (let k = n ? 0 : 1; k <= more; k++)
+      out.push(() => at() - 16 + over * k / more);
+  });
+  // stops that land in the same place (the last ones, at the foot of the page) count once
+  return out.map(goal => ({goal, y: clampY(goal())})).filter((s, i, all) => !i || s.y - all[i - 1].y > 60);
+};
+const turnTo = direction => {
+  const y = window.scrollY, all = stops();
+  const next = direction > 0 ? all.find(s => s.y > y + 30) : all.reverse().find(s => s.y < y - 30);
+  if (next) glideTo(next.goal, SECTION_TIME);
+  return !!next;
+};
+const sectional = () => !still && window.innerHeight >= 560;
+let turned = 0, lastWheel = 0, lastSize = 0, waiting = false;
+window.addEventListener('wheel', e => {
+  if (!sectional() || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
+  e.preventDefault();
+  const size = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+  const pause = e.timeStamp - lastWheel > 160;
+  // a trackpad keeps sending ever smaller steps after the fingers leave: wait for a pause or a fresh push. A mouse
+  // wheel's notches are all one size
+  const fresh = pause || size >= 100 || size > lastSize * 1.8 + 4;
+  lastWheel = e.timeStamp;
+  lastSize = size;
+  if (travel) {
+    waiting = true;
+    turned = 0;
+    return;
+  }
+  if (waiting && !fresh) return;
+  waiting = false;
+  if (pause) turned = 0;
+  turned += size * Math.sign(e.deltaY);
+  if (Math.abs(turned) < 24) return;
+  waiting = true;
+  turnTo(Math.sign(turned));
+  turned = 0;
+}, {passive: false});
+window.addEventListener('keydown', e => {
+  if (!sectional() || e.ctrlKey || e.altKey || e.metaKey) return;
+  const space = e.key === ' ' && !e.target.closest?.('button, a, video, input, textarea, select, [role="tab"]');
+  const direction = e.key === 'PageDown' || (space && !e.shiftKey) ? 1 : e.key === 'PageUp' || (space && e.shiftKey) ? -1 : 0;
+  if (!direction) return;
+  e.preventDefault();
+  if (!travel) turnTo(direction);
+});
+
 document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
   const hash = a.getAttribute('href');
   const target = hash === '#top' ? document.body : document.querySelector(hash);
