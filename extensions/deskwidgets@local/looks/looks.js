@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Wallpaper and feel: what the picker (opened from Isle and the grid menu) and Isle Home's card use. Changing the wallpaper floods it
-// out of the island; the feel (accent colour) follows the wallpaper unless one is pinned.
+// Wallpaper and feel: what the picker (opened from Isle and the grid menu) and Isle Home's card use. Changing the wallpaper
+// floods it out of the island. Each wallpaper keeps its own feel (accent colour: its picture's, or one pinned for it) and
+// its own bar style; a wallpaper never given one gets its picture's colour and the default bar style (the one in use
+// before any wallpaper had its own).
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -10,9 +12,18 @@ import {Signals} from '../signals.js';
 import {Library, DEFAULT_ACCENT} from './library.js';
 import {applyFeel, valid} from './feel.js';
 import {WaveTransition} from './wave.js';
-import {Picker} from './picker.js';
+import {Picker, barStyles} from './picker.js';
 
 const BACKGROUND = 'org.gnome.desktop.background';
+const BAR_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'barstyle']);
+
+function readBar() {
+    try {
+        return new TextDecoder().decode(GLib.file_get_contents(BAR_FILE)[1]).trim() || null;
+    } catch {
+        return null;
+    }
+}
 
 export class Looks {
     constructor(settings, openPreferences) {
@@ -29,7 +40,60 @@ export class Looks {
             () => this.guard(() => this.picker.toggle()));
         this.signals.on(this.background, 'changed::picture-uri', () => this.changed());
         this.signals.on(this.background, 'changed::picture-uri-dark', () => this.changed());
-        this.signals.on(settings, 'changed::looks-feel', () => this.changed());
+        this.signals.on(settings, 'changed::wallpaper-looks', () => this.changed());
+        this.saved = this._load();
+        // the bar style in use before any wallpaper had its own
+        if (!this.saved.default?.bar && readBar()) {
+            this.saved.default = {bar: readBar()};
+            this._store();
+        }
+        // a bar style chosen anywhere (the picker, the grid menu) belongs to the wallpaper on screen
+        this.bar = readBar();
+        this.barMonitor = Gio.File.new_for_path(BAR_FILE).monitor_file(Gio.FileMonitorFlags.NONE, null);
+        this.signals.on(this.barMonitor, 'changed', () => this.guard(() => this._barChanged()));
+    }
+
+    _load() {
+        try {
+            const saved = JSON.parse(this.settings.get_string('wallpaper-looks'));
+            return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+        } catch {
+            return {};
+        }
+    }
+
+    _store() {
+        this.settings.set_string('wallpaper-looks', JSON.stringify(this.saved));
+    }
+
+    /** Saves `patch` ({feel} or {bar}) as part of `path`'s own look. */
+    remember(path, patch) {
+        if (!path)
+            return;
+        this.saved[path] = {...this.saved[path], ...patch};
+        this._store();
+    }
+
+    /** What `path` should look like: {feel: 'auto' or a colour, bar: a style or null (leave it)}. */
+    lookFor(path) {
+        const own = (path && this.saved[path]) || {};
+        return {
+            feel: valid(own.feel) ? own.feel.toLowerCase() : 'auto',
+            bar: own.bar ?? this.saved.default?.bar ?? null,
+        };
+    }
+
+    _barChanged() {
+        const mode = readBar();
+        if (!mode || mode === this.bar)
+            return;
+        this.bar = mode;
+        // the change we made ourselves when switching wallpapers is not a choice for the new one
+        if (this._settingBar === mode) {
+            this._settingBar = null;
+            return;
+        }
+        this.remember(this.current, {bar: mode});
     }
 
     guard(fn) {
@@ -52,9 +116,9 @@ export class Looks {
         }
     }
 
+    /** The current wallpaper's feel: 'auto' (its picture's colour) or the colour pinned for it. */
     get feel() {
-        const feel = this.settings.get_string('looks-feel');
-        return valid(feel) ? feel.toLowerCase() : 'auto';
+        return this.lookFor(this.current).feel;
     }
 
     /** Calls `fn()` whenever the wallpaper or the feel changes; returns a function that stops it. */
@@ -92,23 +156,28 @@ export class Looks {
         return (path && (await this.look(path))?.accent) || DEFAULT_ACCENT;
     }
 
-    /** Makes `path` the wallpaper: it floods out of the island, and the feel follows if it is on auto. */
+    /** Makes `path` the wallpaper: it floods out of the island, bringing its own feel and bar style. */
     async apply(path) {
         if (!path || path === this.current)
             return;
         const look = await this.look(path);
         const uri = Gio.File.new_for_path(path).get_uri();
         this.wave.run(path, () => this.guard(() => {
+            const want = this.lookFor(path);
             this.background.set_string('picture-uri', uri);
             this.background.set_string('picture-uri-dark', uri);
-            if (this.feel === 'auto')
-                applyFeel(look?.accent ?? DEFAULT_ACCENT);
+            applyFeel(want.feel === 'auto' ? look?.accent ?? DEFAULT_ACCENT : want.feel);
+            const bar = barStyles();
+            if (want.bar && bar && bar.mode !== want.bar && bar.styles.some(([id]) => id === want.bar)) {
+                this._settingBar = want.bar;
+                bar.select(want.bar);
+            }
         }));
     }
 
-    /** 'auto', or a colour to pin. */
+    /** The current wallpaper's feel: 'auto' (its picture's colour), or a colour to pin for it. */
     async setFeel(value) {
-        this.settings.set_string('looks-feel', value === 'auto' || !valid(value) ? 'auto' : value.toLowerCase());
+        this.remember(this.current, {feel: value === 'auto' || !valid(value) ? 'auto' : value.toLowerCase()});
         applyFeel(await this.accent());
     }
 
@@ -131,6 +200,8 @@ export class Looks {
         Main.wm.removeKeybinding('looks-toggle');
         this.cancel.cancel();
         this.signals.clear();
+        this.barMonitor?.cancel();
+        this.barMonitor = null;
         this.listeners.clear();
         this.picker.destroy();
         this.wave.stop();

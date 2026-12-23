@@ -878,6 +878,13 @@ async function looksScenario() {
     const ok = (cond, what) => note(`${cond ? 'PASS' : 'FAIL'} ${what}`);
     const pointer = globalThis._shotTestDevices[1];
     async function click(actor, dx = 0.5, dy = 0.5) {
+        // a wallpaper card may be scrolled out of the picker's view: bring it in first
+        const card = L.picker.cards?.find(c => c.actor === actor);
+        if (card && L.picker.scroller) {
+            const adjustment = L.picker.scroller.hadjustment;
+            adjustment.value = Math.max(0, card.actor.get_allocation_box().x1 - 40);
+            await wait(300);
+        }
         const [x, y] = actor.get_transformed_position();
         const [w, h] = actor.get_transformed_size();
         pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + w * dx, y + h * dy);
@@ -958,6 +965,30 @@ async function looksScenario() {
     await click(L.picker.auto);
     await wait(1000);
     ok(L.feel === 'auto' && accentFile() === target.accent, 'back to the wallpaper colour ' + accentFile());
+
+    // each wallpaper keeps its own feel and bar style: A gets a pinned colour and its own bar, B is left alone
+    const B2 = Main.extensionManager.lookup('barstyles@local')?.stateObj;
+    const defaultBar = B2.mode;
+    await click(L.picker.swatches[2]);
+    await wait(800);
+    await click(L.picker.barChip);
+    await wait(2500);
+    const aBar = B2.mode, aColor = L.picker.swatches[2]._color;
+    ok(aBar !== defaultBar && L.feel === aColor, `A: colour ${L.feel}, bar ${aBar} (default ${defaultBar})`);
+    const other = L.picker.cards.find(c => c.accent && c.path !== target.path && c.path !== before && /\.jpe?g$/i.test(c.path));
+    await click(other.actor);
+    await wait(6000);
+    ok(L.current === other.path && L.feel === 'auto' && accentFile() === other.accent,
+        `B keeps its own colour: feel ${L.feel}, accent ${accentFile()} = ${other.accent}`);
+    ok(B2.mode === defaultBar, `B gets the default bar: ${B2.mode}`);
+    await shot('6b-other');
+    await click(target.actor);
+    await wait(6000);
+    ok(L.current === target.path && L.feel === aColor && accentFile() === aColor, `back on A: colour ${accentFile()}`);
+    ok(B2.mode === aBar, `back on A: bar ${B2.mode}`);
+    await shot('6c-back');
+    await click(L.picker.auto);
+    await wait(500);
 
     const m = Main.layoutManager.primaryMonitor;
     pointer.notify_absolute_motion(GLib.get_monotonic_time(), m.x + m.width / 2, m.y + m.height - 120);

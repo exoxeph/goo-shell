@@ -119,9 +119,16 @@ export class Library {
                 }
             }
         }
-        if (current && !seen.has(current) && GLib.file_test(current, GLib.FileTest.EXISTS))
-            out.unshift({path: current, folder: null, mtime: 0});
-        return out;
+        // photos before drawn (SVG) ones, which are mostly plain colours; the wallpaper on screen first of all
+        const drawn = each => /\.svg$/i.test(each.path) ? 1 : 0;
+        const sorted = out.map((each, i) => [each, i]).sort(([a, i], [b, j]) => drawn(a) - drawn(b) || i - j)
+            .map(([each]) => each);
+        const at = sorted.findIndex(each => each.path === current);
+        if (at > 0)
+            sorted.unshift(...sorted.splice(at, 1));
+        else if (at < 0 && current && GLib.file_test(current, GLib.FileTest.EXISTS))
+            sorted.unshift({path: current, folder: null, mtime: 0});
+        return sorted;
     }
 
     /** {thumb, accent} for one picture: from the cache, or made now (async). */
