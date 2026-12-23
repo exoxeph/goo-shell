@@ -8,6 +8,34 @@ TOP = (480, 0, 960, 600)
 
 
 def gifs(runs):
+    """Every GIF, newest feature first (edit.py stops once it has made the ones asked for, so a single new GIF
+    can be made without the other scenes' frames)."""
+    yield wallpaper(runs)
+    yield from classic(runs)
+
+
+def wallpaper(runs):
+    """16. Wallpaper & feel: Isle's button, the picker pouring out, a wallpaper flooding out of the island, a colour and
+    a bar style of its own, another wallpaper keeping its own, back again, draining away."""
+    lk = Clip(runs, 'looks', 'looks')
+    isle, panel, middle = (440, 0, 1040, 650), (380, 0, 1160, 725), (240, 0, 1440, 900)
+    a = lk.t(30)   # the first wallpaper is clicked; then 3.6 s wave, 1.4 s colour, 2.6 s bar, 3.8 s, 3.8 s, close
+    return {'name': '16-wallpaper-feel.gif', 'fps': 12, 'segments': [
+        Seg(lk, still=2, dur=1300, box=isle, title='Wallpaper & feel', caption='the wallpaper button in Isle'),
+        Seg(lk, start=lk.t(4), end=lk.t(28), speed=0.6, box=panel, title='Picker', caption='pours out of the island'),
+        Seg(lk, start=a, end=a + 3600, angled=True, title='Wallpaper',
+            caption='floods out of the island, the clock takes its colour'),
+        Seg(lk, start=a + 3600, end=a + 5000, box=middle, title='Feel', caption='pin a colour for this wallpaper'),
+        Seg(lk, start=a + 5000, end=a + 7600, speed=1.2, box=middle, title='Bar', caption='and its own bar style',
+            xfade=0),
+        Seg(lk, start=a + 7600, end=a + 11400, speed=1.3, title='Another wallpaper', caption='keeps its own colour and bar'),
+        Seg(lk, start=a + 11400, end=a + 15200, speed=1.3, title='Back again', caption='its colour and bar come with it'),
+        Seg(lk, start=a + 15200, end=None, hold=500, box=panel, title='Click outside',
+            caption='it drains back into the island'),
+    ]}
+
+
+def classic(runs):
     out = []
     out.append(hero(runs))
 

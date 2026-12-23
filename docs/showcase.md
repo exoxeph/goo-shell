@@ -19,7 +19,7 @@ tools/showcase/capture.sh <scene> <demo folder> <runs folder>
 ```
 
 The scenes are `lock`, `barstyles`, `island`, `menus`, `switcher`, `dialogs`, `windows`, `overview`, `taskbar`,
-`widgets`, `code`, `dashboard` and `dashpour`. Each scene lives in `tests/shot@test/showcase.js`. Each one:
+`widgets`, `code`, `dashboard`, `dashpour` and `looks` (the wallpaper picker, filmed with Zorin's own wallpapers only). Each scene lives in `tests/shot@test/showcase.js`. Each one:
 
 - **Films in slow motion.** It replaces `GLib.get_monotonic_time`, `GLib.get_real_time`, `Date.now` and
   `GLib.timeout_add`, and sets GNOME's own `slow_down_factor`, all by one factor (25–70×). Every spring, timer and

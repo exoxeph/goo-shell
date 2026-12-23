@@ -46,6 +46,8 @@ There are four layouts for the top bar:
 Pick one from the four pictures in the grid button's menu. Each change animates into place.
 
 ### Wallpaper & feel · `deskwidgets`
+<img src="assets/showcase/16-wallpaper-feel.gif" alt="Wallpaper & feel" width="100%">
+
 
 Tap the **wallpaper button** in Isle Home's top row, the wallpaper card in Isle Home, or **Wallpaper & feel** in the
 grid menu. A goo panel
@@ -57,6 +59,9 @@ add your own folders in the settings.
   swatches. The clock, the lock screen and the bar highlights all follow it.
 - Isle Home's card shows the wallpaper with your bar style drawn on it, and its ‹ › arrows switch wallpapers right
   there.
+- **Each wallpaper keeps its own look:** a colour pinned or a bar style chosen while a wallpaper is on screen belongs
+  to that wallpaper, and comes back with it. Wallpapers you haven't customised use their picture's colour and your
+  default bar style.
 
 ### The island drips · `parasite` (island)
 <img src="assets/showcase/03-island-goo.gif" alt="Island goo" width="100%">

@@ -435,10 +435,15 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import recipes
     os.makedirs(out, exist_ok=True)
+    left = set(only)
     for gif in recipes.gifs(runs):
         if only and gif['name'] not in only and gif['name'].split('.')[0] not in only:
             continue
         build(gif, runs, out)
+        left -= {gif['name'], gif['name'].split('.')[0]}
+        # the rest need their own scenes' frames: stop once the ones asked for are made
+        if only and not left:
+            break
 
 
 if __name__ == '__main__':

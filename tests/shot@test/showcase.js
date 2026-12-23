@@ -680,6 +680,67 @@ SCENES.dashpour = async () => {
     slow(1);
 };
 
+// 16. Wallpaper & feel: Isle's wallpaper button pours the picker out of the island; a wallpaper floods out and the clock
+// takes its colour; a pinned colour and a bar style belong to that wallpaper; another wallpaper keeps its own; back again
+SCENES.looks = async () => {
+    await quiet();
+    const L = globalThis.__deskwidgetsTest?.looks;
+    const H = globalThis.__isleHomeTest;
+    if (!L || !H)
+        return note('FAIL hooks');
+    const find = (actor, test, list = []) => {
+        if (actor.mapped && test(actor))
+            list.push(actor);
+        for (const child of actor.get_children())
+            find(child, test, list);
+        return list;
+    };
+    const centre = actor => {
+        const [x, y, w, h] = rect(actor);
+        return [x + w / 2, y + h / 2];
+    };
+    for (let i = 0; i < 10 && !H.openHome(); i++)
+        await wait(300);
+    await wait(2500);
+    const button = find(global.stage, a => a.has_style_class_name?.('ih-action') && a.accessible_name === 'Wallpaper & feel')[0];
+    if (!button)
+        return note('FAIL no wallpaper button in Isle');
+    await moveTo(...centre(button));
+    for (let i = 0; i < 4; i++)
+        await frame('looks');
+    slow(K);
+    await clickActor(button);
+    await film('looks', 2600);
+    // the previews come in (not filmed)
+    slow(1);
+    for (let i = 0; i < 40 && L.picker.cards.filter(c => c.accent).length < Math.min(7, L.picker.cards.length); i++)
+        await wait(500);
+    const cards = L.picker.cards.filter(c => c.accent && c.path !== L.current);
+    note(`cards ${L.picker.cards.length}: ${cards.slice(0, 6).map(c => GLib.path_get_basename(c.path)).join(' ')}`);
+    await frame('looks');
+    const [a, b] = [cards[1], cards[3]];
+    await moveTo(...centre(a.actor));
+    await frame('looks');
+    slow(K);
+    await clickActor(a.actor);
+    await film('looks', 3600);
+    // a colour and a bar style of its own
+    await clickActor(L.picker.swatches[1]);
+    await film('looks', 1400);
+    await clickActor(L.picker.barChip);
+    await film('looks', 2600);
+    // another wallpaper: its own colour and the default bar
+    await clickActor(b.actor);
+    await film('looks', 3800);
+    // back: the colour and bar come with it
+    await clickActor(a.actor);
+    await film('looks', 3800);
+    note(`A ${GLib.path_get_basename(a.path)} feel ${L.feel}`);
+    // a click outside drains it back into the island
+    await click(1920, 2100);
+    await film('looks', 2000);
+};
+
 export async function run(name) {
     const scene = SCENES[name.replace(/^showcase-/, '')];
     if (!scene)
