@@ -101,6 +101,24 @@ const goal_both = pills => pills.every(Boolean);
 
 export default class BlobBar {
     enable() {
+        // Zorin may start after us, including on unlock. Leave no timer running without it.
+        this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
+            if (extension.uuid === 'zorin-taskbar@zorinos.com')
+                this._sync();
+        });
+        this._sync();
+    }
+
+    disable() {
+        Main.extensionManager.disconnect(this._changed);
+        this._stop();
+    }
+
+    _sync() {
+        if (!global.zorinTaskbar)
+            return this._stop();
+        if (this._watch)
+            return;
         this._bars = new Map();
         this._time = 0;
         this._watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
@@ -122,8 +140,11 @@ export default class BlobBar {
         });
     }
 
-    disable() {
+    _stop() {
+        if (!this._watch)
+            return;
         GLib.source_remove(this._watch);
+        this._watch = 0;
         this._clock.stop();
         this._clock = null;
         for (const bar of [...this._bars.values()])
@@ -208,7 +229,11 @@ export default class BlobBar {
         // off and on, and GNOME then turns this off too, an error here leaving the bar half-dressed)
         // `live`: this panel is still the taskbar's own. A panel it has replaced (after a lid close, a screen change)
         // shares its bar container with the new one, so it must not lay that container out again.
+        const box = panel.panelBox;
+        const destroyed = box.connect('destroy', () => (box._blobbarGone = true));
         bar.undo = (live = true) => {
+            if (!box._blobbarGone)
+                box.disconnect(destroyed);
             delete panel._setPanelBoxStyle;
             delete menu._updateClip;
             delete menu._animateOpenOrClose;
@@ -223,7 +248,6 @@ export default class BlobBar {
             }
             this._bars?.delete(panel);
         };
-        panel.panelBox.connect('destroy', box => (box._blobbarGone = true));
         canvas.connect('destroy', () => {
             canvas._gone = true;
             this._bars?.delete(panel);
@@ -269,8 +293,9 @@ export default class BlobBar {
                 w.get_window_type() !== Meta.WindowType.NORMAL || w.is_hidden?.())
                 return false;
             const r = w.get_frame_rect();
+            const maximized = w.is_maximized?.() ?? w.get_maximized() === Meta.MaximizeFlags.BOTH;
             return r.x < monitor.x + monitor.width && r.x + r.width > monitor.x &&
-                (w.get_maximized() === Meta.MaximizeFlags.BOTH || w.is_fullscreen() || r.y + r.height >= top - margin);
+                (maximized || w.is_fullscreen() || r.y + r.height >= top - margin);
         });
     }
 

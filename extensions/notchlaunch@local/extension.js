@@ -141,10 +141,17 @@ export default class NotchLaunch {
         if (this._actor) {
             this._actor.opacity = 255;
             this._actor.set_scale(1, 1);
+            this._actor.set_pivot_point(...this._pivot);
+            const window = this._actor.meta_window;
+            if (window && !this._above)
+                window.unmake_above();
+            const frame = window?.get_frame_rect();
+            if (frame && frame.x === this._target[0] && frame.y === this._target[1])
+                window.move_frame(true, this._origin.x, this._origin.y);
         }
         this._actor = null;
         this._canvas?.destroy();
-        this._canvas = null;
+        this._canvas = this._effect = null;
     }
 
     _takeKey() {
@@ -196,11 +203,17 @@ export default class NotchLaunch {
         const window = actor.meta_window;
         if (!isLauncher(window))
             return;
-        actor.remove_all_transitions();   // GNOME's own pop-up animation
         const scale = this._scale;
         const monitor = Main.layoutManager.monitors[window.get_monitor()];
+        const buffer = window.get_buffer_rect();
+        if (!monitor || !buffer.width || !buffer.height || actor.get_parent() !== global.window_group)
+            return;
+        actor.remove_all_transitions();   // GNOME's own pop-up animation
         const island = this._island(monitor);
         const frame = window.get_frame_rect();
+        this._origin = frame;
+        this._above = window.is_above();
+        this._pivot = actor.get_pivot_point();
         const x = monitor.x + Math.round((monitor.width - frame.width) / 2);
         const y = Math.round(Math.max(island[3], Main.panel.height) + DROP * scale);
         window.move_frame(true, x, y);
@@ -217,7 +230,6 @@ export default class NotchLaunch {
         this._life.target = 0.45;   // they never quite go: the shape stays alive while open
         this._open = true;
 
-        const buffer = window.get_buffer_rect();
         actor.set_pivot_point((frame.x - buffer.x + frame.width / 2) / buffer.width, (frame.y - buffer.y) / buffer.height);
         actor.opacity = 0;
 

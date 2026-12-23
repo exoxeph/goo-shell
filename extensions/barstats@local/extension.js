@@ -3,6 +3,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import Pango from 'gi://Pango';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const ITEMS = [ // key, icon, colour, widest text it shows (sets a fixed width)
@@ -28,6 +29,24 @@ const rate = bytes => bytes >= 1048576
 
 export default class BarStats extends Extension {
     enable() {
+        // Zorin may start after us, including on unlock. Leave no timer running without it.
+        this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
+            if (extension.uuid === 'zorin-taskbar@zorinos.com')
+                this._sync();
+        });
+        this._sync();
+    }
+
+    disable() {
+        Main.extensionManager.disconnect(this._changed);
+        this._stop();
+    }
+
+    _sync() {
+        if (!global.zorinTaskbar)
+            return this._stop();
+        if (this._timer)
+            return;
         this._prev = null;
         this._box = null;
         this._temp = null;
@@ -35,7 +54,8 @@ export default class BarStats extends Extension {
             if (read(`/sys/class/hwmon/hwmon${i}/name`).trim() === 'coretemp')
                 this._temp = `/sys/class/hwmon/hwmon${i}/temp1_input`;
         }
-        this._hook = global.zorinTaskbar?.connect('panels-created', () => this._attach());
+        this._taskbar = global.zorinTaskbar;
+        this._hook = this._taskbar.connect('panels-created', () => this._attach());
         this._attach();
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
             if (!this._box)
@@ -45,10 +65,15 @@ export default class BarStats extends Extension {
         });
     }
 
-    disable() {
+    _stop() {
+        if (!this._timer)
+            return;
         GLib.source_remove(this._timer);
+        this._timer = 0;
         if (this._hook)
-            global.zorinTaskbar?.disconnect(this._hook);
+            this._taskbar.disconnect(this._hook);
+        this._taskbar = null;
+        this._labels = null;
         this._box?.destroy();
         this._box = null;
     }

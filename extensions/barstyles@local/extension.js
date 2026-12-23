@@ -10,6 +10,9 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {Bezel} from './bezel.js';
 import {restore} from './settings.js';
 
+const VERTICAL = 'orientation' in St.BoxLayout.prototype
+    ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
+
 const STYLES = [
     ['spread', 'Spread'],
     ['grouped', 'Grouped'],
@@ -104,10 +107,20 @@ export default class BarStyles extends Extension {
 
         this._button = new PanelMenu.Button(0.5, 'Bar style');
         this._button.add_child(new St.Icon({icon_name: 'view-grid-symbolic', style_class: 'system-status-icon'}));
-        this._buildMenu();
         this._button.connect('destroy', () => {
+            // Shell can tear down the panel before the last timer tick at shutdown.
+            if (this._timer)
+                GLib.source_remove(this._timer);
+            this._timer = 0;
             this._button = null;
         });
+        try {
+            this._buildMenu();
+        } catch (e) {
+            this._button.destroy();
+            this._capsule.destroy();
+            throw e;
+        }
         Main.panel.addToStatusArea(this.uuid, this._button, 0, 'right');
 
         // In the grouped and one-island looks most of the bar is empty, see-through space; GNOME still grabs the
@@ -120,6 +133,10 @@ export default class BarStyles extends Extension {
             this._drag = event => this._mode === 'spread'
                 ? drag.call(Main.panel, event) : Clutter.EVENT_PROPAGATE;
             Main.panel._tryDragWindow = this._drag;
+        } else {
+            // Newer panels use a named gesture instead of _tryDragWindow.
+            this._gesture = Main.panel.get_action?.('window-drag');
+            this._dragEnabled = this._gesture?.enabled;
         }
 
         if (GLib.getenv('SHOT_OUT') !== null) {
@@ -139,7 +156,9 @@ export default class BarStyles extends Extension {
     }
 
     disable() {
-        GLib.source_remove(this._timer);
+        if (this._pickerIdle)
+            GLib.source_remove(this._pickerIdle);
+        this._pickerIdle = 0;
         if (GLib.getenv('SHOT_OUT') !== null)
             delete globalThis.__barstylesTest;
         if (this._drag && Main.panel._tryDragWindow === this._drag) {
@@ -149,6 +168,9 @@ export default class BarStyles extends Extension {
                 delete Main.panel._tryDragWindow;
         }
         this._drag = null;
+        if (this._gesture)
+            this._gesture.enabled = this._dragEnabled;
+        this._gesture = null;
         this._leaveBezel();
         this._watch(null);
         this._uncover(new Set());
@@ -161,6 +183,7 @@ export default class BarStyles extends Extension {
         this._capsule.destroy();
         this._button?.destroy();
         this._capsule = this._button = null;
+        this._tiles = this._items = this._looksItem = this._mode = null;
     }
 
     // ---- the menu: four pictures of the top bar, then Wallpaper & feel ----
@@ -169,7 +192,7 @@ export default class BarStyles extends Extension {
     _buildMenu() {
         const menu = this._button.menu;
         const section = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'barstyles-tiles-item'});
-        const column = new St.BoxLayout({vertical: true, x_expand: true, style_class: 'barstyles-tiles-column'});
+        const column = new St.BoxLayout({...VERTICAL, x_expand: true, style_class: 'barstyles-tiles-column'});
         column.add_child(new St.Label({text: 'TOP BAR', style_class: 'barstyles-heading'}));
         const row = new St.BoxLayout({style_class: 'barstyles-tiles', x_expand: true});
         this._tiles = new Map();
@@ -178,7 +201,7 @@ export default class BarStyles extends Extension {
         for (const [id, label] of STYLES) {
             const picture = new St.DrawingArea({style_class: 'barstyles-sketch'});
             picture.connect('repaint', () => sketch(picture, id));
-            const inside = new St.BoxLayout({vertical: true, style_class: 'barstyles-tile-box'});
+            const inside = new St.BoxLayout({...VERTICAL, style_class: 'barstyles-tile-box'});
             inside.add_child(picture);
             inside.add_child(new St.Label({text: label, style_class: 'barstyles-tile-label', x_align: Clutter.ActorAlign.CENTER}));
             const tile = new St.Button({style_class: 'barstyles-tile', can_focus: true, child: inside,
@@ -194,7 +217,8 @@ export default class BarStyles extends Extension {
         this._looksItem = new PopupMenu.PopupMenuItem('Wallpaper & feel');
         this._looksItem.connect('activate', () => {
             // after the menu has closed, so the picker can take the keyboard
-            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._pickerIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._pickerIdle = 0;
                 try {
                     looks()?.picker.open();
                 } catch (e) {
@@ -237,7 +261,7 @@ export default class BarStyles extends Extension {
 
     /** For other add-ons (the wallpaper picker): the styles, the one in use, and a way to choose one. */
     get styles() {
-        return STYLES;
+        return this._button ? STYLES : null;
     }
 
     get mode() {
@@ -245,7 +269,7 @@ export default class BarStyles extends Extension {
     }
 
     select(id) {
-        if (STYLES.some(([each]) => each === id))
+        if (this._button && STYLES.some(([each]) => each === id))
             this._select(id);
     }
 
@@ -495,6 +519,8 @@ export default class BarStyles extends Extension {
         this._syncBezel();
         const grouped = this._mode === 'grouped' || this._mode === 'capsule';
         this._paintTiles();
+        if (this._gesture)
+            this._gesture.enabled = this._dragEnabled && this._mode === 'spread';
         this._balance(grouped);
 
         let leftShift = 0, rightShift = 0, start = 0, end = 0;

@@ -2,7 +2,7 @@
     "uuid": "deskwidgets@local",
     "name": "Desktop Widgets",
     "description": "Desktop cards with Wi-Fi diagnostics",
-    "shell-version": ["46"],
+    "shell-version": ["46", "51"],
     "session-modes": ["user"],
     "settings-schema": "org.gnome.shell.extensions.deskwidgets"
 }

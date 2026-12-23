@@ -7,6 +7,9 @@ import Soup from 'gi://Soup';
 import St from 'gi://St';
 import {botFace} from './bot/face.js';
 
+const VERTICAL = 'orientation' in St.BoxLayout.prototype
+    ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
+
 const FONT = 'font-family: Inter; ';
 const UNSET = 'Set your city in GNOME Weather';
 const forecastUrl = place => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day`;
@@ -101,7 +104,7 @@ const label = (text, style) => new St.Label({text, style, x_align: Clutter.Actor
 export class Column {
     constructor(dir, {weather = true} = {}) {
         const s = scaleFactor();
-        this.actor = new St.BoxLayout({vertical: true, style: 'spacing: 14px;'});
+        this.actor = new St.BoxLayout({...VERTICAL, style: 'spacing: 14px;'});
         this._date = label('', `${FONT}font-size: 15pt; font-weight: 600; color: #cfe9ff;`);
         // hours over minutes, set close together by hand: big type carries a lot of empty line above and below
         this._time = new St.Widget({x_align: Clutter.ActorAlign.CENTER});
@@ -115,7 +118,7 @@ export class Column {
             const row = new St.BoxLayout({x_align: Clutter.ActorAlign.CENTER, style: 'spacing: 12px;'});
             this._icon = new St.Icon({icon_name: 'weather-overcast-symbolic', icon_size: 34, style: `color: ${accent()};`,
                 y_align: Clutter.ActorAlign.CENTER});
-            const words = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
+            const words = new St.BoxLayout({...VERTICAL, y_align: Clutter.ActorAlign.CENTER});
             const place = weatherPlace();
             this._temp = new St.Label({text: place?.name ?? 'Weather', style: `${FONT}font-size: 15pt; font-weight: 700; color: #ffffff;`});
             this._detail = new St.Label({text: place ? 'Checking the sky…' : UNSET, style: `${FONT}font-size: 9.5pt; color: rgba(233,248,255,0.62);`});
@@ -279,7 +282,7 @@ export function askingCard(dir) {
 /** The mascot, pleased, over a line of text. */
 export function greetingCard(dir, text) {
     // room all round: clear of the notch's rounded bottom and its sides
-    const box = new St.BoxLayout({vertical: true, style: 'spacing: 8px; padding: 6px 28px 26px 28px;'});
+    const box = new St.BoxLayout({...VERTICAL, style: 'spacing: 8px; padding: 6px 28px 26px 28px;'});
     const face = botFace(dir, 96, MASCOT);
     face.bot.setForm('success');
     const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1100, () => {
@@ -299,7 +302,7 @@ export function namePill(name, hint) {
     });
     pill.add_child(new St.Icon({icon_name: 'avatar-default-symbolic', icon_size: 18,
         style: 'color: #ffffff; padding: 7px; border-radius: 999px; background-color: #2c2c2e;'}));
-    const who = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
+    const who = new St.BoxLayout({...VERTICAL, y_align: Clutter.ActorAlign.CENTER});
     pill.nameLabel = new St.Label({text: name, style: `${FONT}font-size: 11pt; font-weight: 700; color: #ffffff;`});
     who.add_child(pill.nameLabel);
     who.add_child(new St.Label({text: hint, style: `${FONT}font-size: 8.5pt; color: rgba(255,255,255,0.6);`}));

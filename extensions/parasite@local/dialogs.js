@@ -34,7 +34,8 @@ export class Dialogs extends Part {
     }
 
     disable() {
-        Main.layoutManager.modalDialogGroup.disconnect(this._added);
+        if (this._added)
+            Main.layoutManager.modalDialogGroup.disconnect(this._added);
         for (const id of this._pending ?? [])
             GLib.source_remove(id);
         this._pending = null;
@@ -50,7 +51,7 @@ export class Dialogs extends Part {
 
     _attach(dialog) {
         // gone again before we got to look at it
-        if (!dialog.get_parent())
+        if (!Main.layoutManager.modalDialogGroup.get_children().includes(dialog))
             return;
         // the box GNOME draws the dialog in; anything else in this group is left alone
         const box = dialog instanceof ModalDialog.ModalDialog ? dialog.dialogLayout?._dialog : null;

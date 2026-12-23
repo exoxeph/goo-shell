@@ -5,7 +5,7 @@
 **A black, living desktop for Zorin OS: menus, dialogs, windows and the lock screen pour out of the top-bar island as
 goo and drain back into it.**
 
-![GNOME Shell 46](https://img.shields.io/badge/GNOME_Shell-46-4A86CF?style=flat-square&logo=gnome&logoColor=white)
+![GNOME Shell 46 and 51](https://img.shields.io/badge/GNOME_Shell-46_%7C_51-4A86CF?style=flat-square&logo=gnome&logoColor=white)
 ![Zorin OS 18](https://img.shields.io/badge/Zorin_OS-18-15A6F0?style=flat-square&logo=zorin&logoColor=white)
 ![Wayland](https://img.shields.io/badge/Wayland-ready-FFBC00?style=flat-square&logo=wayland&logoColor=black)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-8A2BE2?style=flat-square)
@@ -212,8 +212,10 @@ capture still works, with the text you type masked.
 
 ### You need
 
-- **Zorin OS 18** (GNOME Shell 46, Wayland). The goo is drawn on Zorin's own taskbar and menu, so other distros will
-  only get part of it.
+- **Zorin OS 18** (GNOME Shell 46, Wayland), where everything works and where it is used every day.
+- Or **GNOME Shell 51** on another distro. This is new: it is tested in a headless Fedora 45, not yet in daily use. The
+  bottom taskbar goo and its stats need Zorin's taskbar, so they stay off, and Isle closes GNOME's calendar as soon as
+  it opens. The login screen (`greeter/`) is for Zorin only. GNOME 47 to 50 are untested, so the add-ons do not load there.
 - **[Isle](https://github.com/zickrian/isle)** with its helper `isled`. This is the island everything pours out of.
 - **[Open Bar](https://github.com/neuromorph/openbar)**, **[Modern Clock](https://github.com/Tony-Rain/modern-clock-gnome)**
   and **[Lock screen background](https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground)**.

@@ -3,10 +3,11 @@ import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
+import {VERTICAL} from '../box.js';
 import {stats} from '../wifi/verdict.js';
 
 const center = Clutter.ActorAlign.CENTER;
-const box = (style_class, vertical = false) => new St.BoxLayout({style_class, vertical});
+const box = (style_class, vertical = false) => new St.BoxLayout({style_class, ...(vertical && VERTICAL)});
 const label = (style_class, text = '') => new St.Label({style_class, text, y_align: center});
 const number = n => Number.isFinite(n) ? String(Math.round(n)) : '—';
 

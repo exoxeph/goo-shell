@@ -99,7 +99,7 @@
 .ih-centre .ih-empty-music .isle-empty { spacing: 4px; }
 
 /* Wallpaper & feel: the wallpaper preview behind the bar sketch */
-.ih-wall { border-radius: 12px; background-size: cover; background-position: center; }
+.ih-wall { border-radius: 12px; background-size: cover; }
 .ih-wall-arrows { padding: 8px; }
 .ih-wall-arrow { width: 26px; height: 26px; border-radius: 13px; background-color: rgba(0,0,0,0.55); color: white; }
 .ih-wall-arrow:hover, .ih-wall-arrow:focus { background-color: rgba(0,0,0,0.85); }

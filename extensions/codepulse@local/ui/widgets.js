@@ -6,6 +6,9 @@ import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+const VERTICAL = 'orientation' in St.BoxLayout.prototype
+    ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
+
 export const LANE_COLORS = ['#60a5fa', '#c084fc', '#fb923c', '#4ade80', '#f472b6', '#2dd4bf', '#facc15', '#a78bfa'];
 /** Pill tone per lane colour, so a branch pill matches its lane. */
 export const LANE_TONES = ['blue', 'purple', 'orange', 'green', 'pink', 'teal', 'yellow', 'violet'];
@@ -26,7 +29,7 @@ export function box(styleClass = '', props = {}) {
 }
 
 export function vbox(styleClass = '', props = {}) {
-    return new St.BoxLayout(Object.assign({style_class: styleClass, vertical: true}, props));
+    return new St.BoxLayout(Object.assign({style_class: styleClass, ...VERTICAL}, props));
 }
 
 export function spacer() {

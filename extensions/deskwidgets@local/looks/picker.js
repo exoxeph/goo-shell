@@ -6,6 +6,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import {VERTICAL} from '../box.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
 import {pour} from '../dashboard/motion.js';
@@ -117,7 +118,7 @@ export class Picker {
         const left = monitor.x + (monitor.width - width) / 2;
         const top = Math.max(monitor.y, anchor[3]) + PANEL.gap * s;
         const rect = [left, top, left + width, top + PANEL.height * s];
-        const content = new St.BoxLayout({vertical: true, style_class: 'lk-panel', reactive: true,
+        const content = new St.BoxLayout({...VERTICAL, style_class: 'lk-panel', reactive: true,
             x: rect[0] - monitor.x, y: rect[1] - monitor.y, width, height: PANEL.height * s, opacity: 0});
         actor.add_child(content);
         this.page = {
@@ -224,7 +225,7 @@ export class Picker {
         const image = new St.Widget({style_class: 'lk-image', x_expand: true, y_expand: true});
         const dot = new St.Widget({style_class: 'lk-dot', visible: false});
         // the colour dot in the bottom-right corner, over the preview
-        const corner = new St.BoxLayout({vertical: true, x_expand: true, y_expand: true});
+        const corner = new St.BoxLayout({...VERTICAL, x_expand: true, y_expand: true});
         corner.add_child(new St.Widget({y_expand: true}));
         const line = new St.BoxLayout({x_expand: true});
         line.add_child(new St.Widget({x_expand: true}));

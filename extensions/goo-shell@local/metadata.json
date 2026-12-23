@@ -2,5 +2,5 @@
     "uuid": "goo-shell@local",
     "name": "Goo Shell",
     "description": "Manage Goo features, motion effects, desktop widgets and companion extensions in one place.",
-    "shell-version": ["46"]
+    "shell-version": ["46", "51"]
 }

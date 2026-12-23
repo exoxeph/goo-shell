@@ -125,6 +125,8 @@ export function summarize(result, now, {checking = false, limit = 4} = {}) {
         pill = {text: "Can't check", style: 'dw-up-neutral'};
     else if (total > 0)
         pill = {text: `${total} waiting`, style: 'dw-up-waiting'};
+    else if (failed.includes('system'))
+        pill = {text: 'Partly checked', style: 'dw-up-neutral'};
     else
         pill = {text: 'All up to date', style: 'dw-up-clear'};
 
@@ -137,6 +139,8 @@ export function summarize(result, now, {checking = false, limit = 4} = {}) {
         message = checking ? 'Looking for updates…' : 'No check has run yet.';
     else if (allFailed)
         message = "Couldn't read any update source. It will try again soon.";
+    else if (total === 0 && failed.includes('system'))
+        message = "Couldn't check system updates.";
     else if (total === 0)
         message = 'Nothing is waiting. Everything is up to date.';
 

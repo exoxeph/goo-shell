@@ -2,7 +2,7 @@
     "uuid": "codepulse@local",
     "name": "Code",
     "description": "GitHub inbox, Actions, pull requests, issues, profile and status in the top bar, plus a local branch tree for the repos in ~/Projects. Core ported from Gitpulse (MIT).",
-    "shell-version": ["46"],
+    "shell-version": ["46", "51"],
     "version": 1,
     "settings-schema": "org.gnome.shell.extensions.codepulse"
 }

@@ -3,10 +3,13 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+const VERTICAL = 'orientation' in St.BoxLayout.prototype
+    ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
+
 export const center = Clutter.ActorAlign.CENTER;
 
 export function box(style = '', vertical = false) {
-    const actor = new St.BoxLayout({style_class: style, vertical, x_expand: true, y_expand: true});
+    const actor = new St.BoxLayout({style_class: style, ...(vertical && VERTICAL), x_expand: true, y_expand: true});
     // A long SSID mustn't push the other tiles aside.
     if (['ih-row', 'ih-levels', 'ih-ahead'].includes(style))
         actor.layout_manager.homogeneous = true;
