@@ -39,22 +39,33 @@ The scenes are `lock`, `barstyles`, `island`, `menus`, `switcher`, `dialogs`, `w
 that none is left behind. The virtual keyboard sends no keys, so scenes drive everything through hooks and pointer
 clicks.
 
-## 3. Edit
+## 3. Edit: the keynote cut
 
 ```sh
-python3 tools/showcase/edit.py <runs folder> assets/showcase [gif names...]
+python3 -I tools/showcase/apple.py gifs <runs folder> assets/showcase [gif names...]
+python3 -I tools/showcase/apple.py film <runs folder> <output folder>
+python3 -I tools/showcase/apple.py still <runs folder> <folder> <gif name> [ms ...]   # stills, to check a cut
 ```
 
-`edit.py` uses Pillow only. Its effects are:
-- Ken-Burns zooms and pans with ease-in-out.
-- A floating angled screen: a perspective tilt with rounded corners, a glass rim and a soft shadow on a dark
-  gradient.
-- Floating cards for widgets and popups.
-- Cross-fades.
-- Lower-third caption pills in Inter.
+`apple.py` uses Pillow only (the film also needs ffmpeg). The look:
+- A black stage. The screen sits in a dark laptop: a thin bezel with a camera housing, and a base lit along its edge.
+- One continuous camera per shot. It maps the screen's logical pixels to the frame with a scale and a framed point,
+  eased between "the whole laptop" and "one region of the screen". So the laptop rises, the camera pushes in and dives
+  until a menu or a card fills the frame, and the rest of the screen dims around it.
+- Type: an accent eyebrow in small caps, an Inter ExtraBold headline with a white-to-accent gradient, and a grey
+  subline per shot, all on soft black scrims. Each GIF takes one of the wallpaper picker's swatches as its accent.
+- Dips to black between chapters.
 
-Each GIF gets one palette built from a sample of its frames, with no dithering, so frame-to-frame deltas stay small.
-What goes in each GIF (clips, zoom boxes and captions) is in `tools/showcase/recipes.py`.
+What goes in each cut (clips, camera boxes, copy) is in `tools/showcase/apple_recipes.py`. The film is there too:
+22.2 s at 30 fps, 37 beats at 100 BPM with every cut on a beat, plus its synthesised soundtrack (pad, bass, kick,
+hats, a goo "bloop" on each highlight, all in A minor). The film's poster frame is baked in as frame 0, and the hero
+GIF is the film's picture at 960×540.
+
+Every GIF gets one palette built from a sample of its frames, with no dithering. A GIF that comes out over 9 MB is
+written again at fewer frames a second, with the same timing.
+
+The earlier editor, `edit.py` with `recipes.py` (tilted screen and caption pills), still works and shares the clip
+loading.
 
 Two helpers check the result:
 - `contact.py` makes a contact sheet of a clip.

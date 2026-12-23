@@ -11,7 +11,9 @@ goo and drain back into it.**
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-8A2BE2?style=flat-square)
 ![Add-ons](https://img.shields.io/badge/add--ons-11-111111?style=flat-square)
 
-<img src="assets/showcase/hero.gif" alt="goo-shell: the island, goo menus, Alt+Tab, the dashboard and the lock screen" width="100%">
+<img src="assets/showcase/hero.gif" alt="Goo Shell: the lock screen drops out of the notch, menus pour, Alt+Tab hangs, the board drops in, a new wallpaper brings a new feel" width="100%">
+
+**[▶ Watch the 22-second film, with sound](assets/showcase/goo-shell-film.mp4)**
 
 </div>
 
@@ -279,14 +281,20 @@ The GIFs in this README are filmed with the same harness, using only demo data. 
 [`docs/showcase.md`](docs/showcase.md):
 
 ```sh
-tools/showcase/demo.sh <demo folder>                  # demo notes, boards and git repos
+bash tools/showcase/demo.sh <demo folder>             # demo notes, boards and git repos
 tools/showcase/capture.sh <scene> <demo folder> <runs folder>
-python3 tools/showcase/edit.py <runs folder> assets/showcase
+python3 -I tools/showcase/apple.py gifs <runs folder> assets/showcase    # every GIF
+python3 -I tools/showcase/apple.py film <runs folder> <output folder>    # the film, its music and the hero GIF
 ```
 
 `tests/shot@test/showcase.js` films each scene in slow motion. It slows the shell's clock, timers and animations by
-the same factor, so taking one 4K screenshot a second still gives smooth 25 fps motion. `tools/showcase/edit.py`
-(Pillow only) then adds the eased zooms and pans, the floating angled screen, cross-fades and caption pills.
+the same factor, so taking one 4K screenshot a second still gives smooth 25 fps motion.
+
+`tools/showcase/apple.py` (Pillow only) then cuts them in a keynote style: a black stage, the screen in a dark laptop,
+and one continuous eased camera that rises, pushes in and dives into the part of the screen that matters while the
+rest dims. Headlines are set in Inter with a white-to-accent gradient, on soft scrims. The shots and copy live in
+`tools/showcase/apple_recipes.py`. The film's music is synthesised there too: 100 BPM in A minor, with every cut on
+the beat. Every GIF stays under 9 MB; a cut that comes out bigger is re-timed at fewer frames a second.
 
 ## Privacy
 
