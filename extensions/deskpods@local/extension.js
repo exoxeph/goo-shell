@@ -1,0 +1,130 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import St from 'gi://St';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+export default class DeskPods extends Extension {
+    enable() {
+        this.failures = 0;
+        this.signals = [];
+        const on = (obj, name, fn) => this.signals.push([obj,
+            obj === global.window_manager ? obj.connect_after(name, fn) : obj.connect(name, fn)]);
+        on(global.window_manager, 'map', (_, actor) => {
+            const w = actor.meta_window;
+            if (this.actor || !this.client?.owns_window(w) || w.get_title() !== 'Desk Pods') return;
+            this.actor = actor;
+            if (Meta.WaylandClient.new_subprocess) {
+                w.set_type(Meta.WindowType.DESKTOP);
+                w.hide_from_window_list();
+            } else {
+                this.client.make_desktop(w);
+                this.client.hide_from_window_list(w);
+            }
+            this.place();
+        });
+        on(Main.layoutManager, 'monitors-changed', () => this.place());
+        on(global.display, 'workareas-changed', () => this.place());
+        on(global.workspace_manager, 'active-workspace-changed', () => this.place());
+        // Observe clicks without grabbing the pointer or covering other desktops.
+        const stage = global.stage;
+        this.signals.push([stage, stage.connect('captured-event', (_, event) => {
+            // A drag can open a pod without transferring keyboard focus.
+            if (this.actor && event.type() === Clutter.EventType.KEY_PRESS &&
+                event.get_key_symbol() === Clutter.KEY_Escape &&
+                global.display.focus_window !== this.actor.meta_window)
+                this.send('close');
+            if (this.actor && event.type() === Clutter.EventType.BUTTON_PRESS) {
+                const target = stage.get_event_actor(event);
+                if (target && (target === this.actor || this.actor.contains(target)))
+                    this.actor.meta_window.focus(event.get_time());
+                else if (!target?.meta_window || !this.client.owns_window(target.meta_window))
+                    this.send('close');
+            }
+            return Clutter.EVENT_PROPAGATE;
+        })]);
+        this.start();
+    }
+
+    area() {
+        const i = Main.layoutManager.primaryIndex;
+        return i >= 0 ? Main.layoutManager.getWorkAreaForMonitor(i) : null;
+    }
+
+    // The helper sizes itself in its own pixels; at scale 2 the Shell may count twice as many.
+    height(area) {
+        return Math.floor(area.height / St.ThemeContext.get_for_stage(global.stage).scale_factor);
+    }
+
+    place() {
+        const a = this.area();
+        if (!a || !this.actor) return;
+        this.actor.meta_window.move_frame(true, a.x, a.y);
+        this.send(String(this.height(a)));
+    }
+
+    send(line) {
+        // Only short, occasional messages. Serialize async writes to the pipe.
+        const proc = this.proc;
+        if (!proc) return;
+        this.pending = this.pending.then(() => new Promise(resolve => {
+            if (this.proc !== proc) return resolve();
+            proc.get_stdin_pipe().write_bytes_async(new GLib.Bytes(new TextEncoder().encode(line + '\n')),
+                0, null, (pipe, result) => {
+                    try { pipe.write_bytes_finish(result); } catch { /* child exited */ }
+                    resolve();
+                });
+        }));
+    }
+
+    start() {
+        const started = GLib.get_monotonic_time();
+        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDIN_PIPE});
+        launcher.setenv('GDK_BACKEND', 'wayland', true);
+        const area = this.area();
+        const args = ['gjs', '-m', this.path + '/helper.js', String(area ? this.height(area) : 720)];
+        this.pending = Promise.resolve();
+        try {
+            if (Meta.WaylandClient.new_subprocess) {
+                this.client = Meta.WaylandClient.new_subprocess(global.context, launcher, args);
+                this.proc = this.client.get_subprocess();
+            } else {
+                this.client = Meta.WaylandClient.new(global.context, launcher);
+                this.proc = this.client.spawnv(global.display, args);
+            }
+            this.proc.wait_async(null, (proc, result) => {
+                proc.wait_finish(result);
+                if (proc === this.proc) this.retry(started);
+            });
+        } catch (e) {
+            console.error(e);
+            this.retry(started);
+        }
+    }
+
+    retry(started) {
+        this.actor = this.client = this.proc = null;
+        if (GLib.get_monotonic_time() - started >= 10e6) this.failures = 0;
+        else this.failures++;
+        if (this.failures >= 3) {
+            console.error('Desk Pods stopped after three quick failures');
+            return;
+        }
+        this.timer = GLib.timeout_add(0, 500 * 2 ** Math.max(0, this.failures - 1), () => {
+            this.timer = 0;
+            this.start();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    disable() {
+        for (const [obj, id] of this.signals) obj.disconnect(id);
+        this.signals = [];
+        if (this.timer) GLib.Source.remove(this.timer);
+        this.timer = 0;
+        this.proc?.force_exit();
+        this.actor = this.client = this.proc = null;
+    }
+}

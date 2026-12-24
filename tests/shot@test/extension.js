@@ -997,6 +997,26 @@ async function run() {
     }
     states('start');
     await shot('1-desktop');
+    if (GLib.getenv('SHOT_SCENARIO') === 'pods-beside') {
+        // desktop pods live on the same layer as the widgets and Zorin's icons
+        const desk = GLib.build_filenamev([GLib.get_home_dir(), 'Desktop']);
+        for (const n of ['one.txt', 'two.pdf', 'three.png'])
+            GLib.file_set_contents(`${desk}/${n}`, 'fixture');
+        await wait(6000);
+        await shot('2-beside');
+        states('beside');
+        note('stack ' + global.get_window_actors().map(a => a.meta_window)
+            .map(w => `${w.get_title()} [type ${w.get_window_type()}]`).join(' | '));
+        Main.screenShield.lock(false);
+        await wait(4000);
+        Main.screenShield.deactivate(false);
+        await wait(7000);
+        states('after unlock');
+        note('pods after unlock: ' + global.get_window_actors()
+            .filter(a => a.meta_window.get_title() === 'Desk Pods').length);
+        await shot('3-unlocked');
+        return;
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'editor') {
         const {editor} = await import('./editor.js');
         return editor({note, wait, shot, OUT});
