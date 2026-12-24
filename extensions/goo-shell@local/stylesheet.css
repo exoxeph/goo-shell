@@ -1,0 +1,11 @@
+.goo-update-glow {
+    width: 18px;
+    height: 18px;
+    border-radius: 99px;
+    background-color: rgba(64, 220, 120, 0.9);
+    box-shadow: 0 0 10px 6px rgba(64, 220, 120, 0.8);
+}
+.goo-update-icon { color: #06200f; }
+.goo-update-title { font-weight: bold; color: #ffffff; }
+.goo-update-small { opacity: 0.6; font-size: 0.9em; }
+.goo-update-notes { width: 22em; color: #dddddd; }

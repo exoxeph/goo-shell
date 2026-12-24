@@ -1,11 +1,10 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
-import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as Updates from './updates.js';
+import {UpdateButton} from './button.js';
 
 export default class GooShell extends Extension {
     enable() {
@@ -20,7 +19,11 @@ export default class GooShell extends Extension {
         this._settings = this.getSettings();
         this._session = new Soup.Session({timeout: 15});
         this._cancel = new Gio.Cancellable();
-        this._switched = this._settings.connect('changed::check-updates', () => this._look());
+        this._switched = [
+            this._settings.connect('changed::check-updates', () => this._look()),
+            this._settings.connect('changed::latest-version', () => this._show()),
+        ];
+        this._show();
         // Not at once: the network is often not up yet at login.
         this._wait(60);
     }
@@ -37,41 +40,38 @@ export default class GooShell extends Extension {
     async _look() {
         const settings = this._settings;
         const cancel = this._cancel;
-        if (!settings.get_boolean('check-updates'))
+        // What an earlier check found shows right away, before asking again.
+        this._show();
+        if (!settings.get_boolean('check-updates') ||
+            Updates.now() - settings.get_int64('last-checked') < Updates.EVERY_S)
             return;
-        let latest = settings.get_string('latest-version');
-        if (Updates.now() - settings.get_int64('last-checked') >= Updates.EVERY_S) {
-            try {
-                latest = await Updates.check(settings, this._session, cancel);
-            } catch (error) {
-                if (!cancel.is_cancelled())
-                    console.debug(`goo-shell: could not look for an update: ${error.message}`);
-                return;
-            }
+        try {
+            await Updates.check(settings, this._session, cancel);
+        } catch (error) {
+            if (!cancel.is_cancelled())
+                console.debug(`goo-shell: could not look for an update: ${error.message}`);
         }
-        if (cancel.is_cancelled() || latest === settings.get_string('update-shown') ||
-            !Updates.isNewer(latest, this.metadata['version-name']))
-            return;
-        settings.set_string('update-shown', latest);
-        this._announce(latest);
     }
 
-    _announce(latest) {
-        this._source?.destroy();
-        const source = this._source = new MessageTray.Source({title: 'Goo Shell',
-            iconName: 'software-update-available-symbolic'});
-        source.connect('destroy', () => {
-            if (this._source === source)
-                this._source = null;
+    // The icon is there exactly while the latest release is newer than the copy on disk.
+    _show() {
+        const latest = this._settings.get_string('latest-version');
+        const installed = Updates.installedVersion(this.dir, this.metadata['version-name']);
+        const wanted = this._settings.get_boolean('check-updates') && Updates.isNewer(latest, installed);
+        if (this._update && (!wanted || this._update.latest !== latest)) {
+            this._update.destroy();
+            this._update = null;
+            GLib.source_remove(this._watch);
+            this._watch = 0;
+        }
+        if (!wanted || this._update)
+            return;
+        this._update = new UpdateButton(latest, installed, this._session);
+        // Only while the icon shows: gone as soon as the new files are in place.
+        this._watch = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 5, () => {
+            this._show();
+            return GLib.SOURCE_CONTINUE;
         });
-        Main.messageTray.add(source);
-        const notification = new MessageTray.Notification({source, title: `Goo Shell ${latest} is out`,
-            body: 'Copy the update command, run it in a terminal, then log out and back in.'});
-        notification.addAction('Copy command', () =>
-            St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, Updates.COMMAND));
-        notification.addAction('What’s new', () => Gio.AppInfo.launch_default_for_uri(
-            Updates.notesUrl(latest), global.create_app_launch_context(0, -1)));
-        source.addNotification(notification);
     }
 
     _attach() {
@@ -89,10 +89,13 @@ export default class GooShell extends Extension {
         GLib.source_remove(this._timer);
         this._cancel.cancel();
         this._session.abort();
-        this._settings.disconnect(this._switched);
-        this._source?.destroy();
-        this._timer = this._switched = 0;
-        this._source = this._settings = this._session = this._cancel = null;
+        for (const id of this._switched)
+            this._settings.disconnect(id);
+        if (this._watch)
+            GLib.source_remove(this._watch);
+        this._update?.destroy();
+        this._timer = this._watch = 0;
+        this._switched = this._update = this._settings = this._session = this._cancel = null;
         Main.extensionManager.disconnect(this._changed);
         this._changed = 0;
         this._item?.destroy();

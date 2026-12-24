@@ -42,6 +42,43 @@ export function latestVersion(session, cancellable) {
     });
 }
 
+/** The release's own notes as plain lines, without code blocks and Markdown marks. */
+export function plainNotes(body) {
+    const lines = body.replace(/```[\s\S]*?```/g, '').split('\n')
+        .map(l => l.replace(/\*\*|`/g, '').replace(/^#+\s*/, '').replace(/^- /, '• ').trim())
+        .filter(l => l && !l.startsWith('Install with') && !l.startsWith('Then log out'));
+    return lines.slice(0, 10).join('\n') + (lines.length > 10 ? '\n…' : '');
+}
+
+export function releaseNotes(version, session, cancellable) {
+    const message = Soup.Message.new('GET', GLib.getenv('GOO_NOTES_URL') ||
+        `https://api.github.com/repos/exoxeph/goo-shell/releases/tags/${version}`);
+    message.get_request_headers().append('User-Agent', 'goo-shell');
+    return new Promise((resolve, reject) => {
+        session.send_and_read_async(message, GLib.PRIORITY_LOW, cancellable, (_, result) => {
+            try {
+                const bytes = session.send_and_read_finish(result);
+                const {body} = JSON.parse(new TextDecoder().decode(bytes.get_data()));
+                if (message.status_code !== 200 || !body)
+                    throw new Error(`no notes (HTTP ${message.status_code})`);
+                resolve(plainNotes(body));
+            } catch (error) {
+                reject(error);
+            }
+        });
+    });
+}
+
+/** The version of the copy on disk, which an update replaces while the old one still runs. */
+export function installedVersion(dir, fallback) {
+    try {
+        const [, bytes] = dir.get_child('metadata.json').load_contents(null);
+        return JSON.parse(new TextDecoder().decode(bytes))['version-name'] ?? fallback;
+    } catch {
+        return fallback;
+    }
+}
+
 /** Asks GitHub and remembers the answer. */
 export async function check(settings, session, cancellable = new Gio.Cancellable()) {
     const latest = await latestVersion(session, cancellable);

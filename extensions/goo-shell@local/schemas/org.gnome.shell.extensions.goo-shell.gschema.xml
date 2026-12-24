@@ -14,9 +14,5 @@
       <default>''</default>
       <summary>The latest release GitHub named</summary>
     </key>
-    <key name="update-shown" type="s">
-      <default>''</default>
-      <summary>The newest version already announced, so each is said once</summary>
-    </key>
   </schema>
 </schemalist>
