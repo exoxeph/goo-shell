@@ -34,7 +34,7 @@ for u in openbar@neuromorph modernclock@gnome-port unlockDialogBackground@sun.wx
     if [ -d "$exts/$u" ]; then echo "  got $u for GNOME $(tr -d "\n " < "$exts/$u/metadata.json" | grep -o "\"shell-version\":\[[^]]*\]" | cut -d: -f2)"; else echo "  did not get $u"; fi
 done
 
-check "Isle is the tested version" 'grep -q "\"version-name\": *\"1.8.6\"" "$exts/isle@zickrian.github.io/metadata.json"'
+check "Isle is the tested version" 'grep -q "\"version-name\": *\"1.9.1\"" "$exts/isle@zickrian.github.io/metadata.json"'
 
 dconf write /org/gnome/shell/enabled-extensions "$(dconf read /org/gnome/shell/enabled-extensions | sed "s/]$/, 'later@example']/")"
 dconf write /org/gnome/desktop/interface/color-scheme "'default'"

@@ -89,8 +89,8 @@ from_ego() {
     [ -n "$path" ] && curl -fsSL "https://extensions.gnome.org$path" -o "$get" && gnome-extensions install --force "$get"
 }
 isle_url=${GOO_ISLE_URL:-https://raw.githubusercontent.com/zickrian/isle/main/get.sh}
-# the newest Isle version goo-shell is tested with: 1.9 changed its Home page, and goo's control centre cannot hook into it
-isle_version=1.8.6
+# the newest Isle version goo-shell is tested with (islehome@local lists the versions it accepts)
+isle_version=1.9.1
 deps='openbar@neuromorph:Open_Bar modernclock@gnome-port:Modern_Clock unlockDialogBackground@sun.wxg@gmail.com:Lock_screen_background'
 
 dependencies() {

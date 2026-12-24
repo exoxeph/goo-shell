@@ -220,7 +220,7 @@ Then log out and back in. Run it as yourself, not with `sudo`.
 It downloads about 5 MB (not this repo), says what it is going to do, and asks before each step:
 
 1. Remembers your current settings, so they can be put back.
-2. Offers each missing add-on: [Isle](https://github.com/zickrian/isle) 1.8.6 (the island everything pours out of),
+2. Offers each missing add-on: [Isle](https://github.com/zickrian/isle) 1.9.1 (the island everything pours out of),
    [Open Bar](https://github.com/neuromorph/openbar), [Modern Clock](https://github.com/Tony-Rain/modern-clock-gnome) and
    [Lock screen background](https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground).
 3. Installs goo-shell's add-ons.
@@ -243,8 +243,8 @@ the third-party add-ons.
   opens. Open Bar does not support GNOME 51 yet, so its bar styling is missing. The login screen (`greeter/`) is for
   Zorin only.
 - GNOME 47 to 50 are untested, so the installer stops there.
-- **Isle 1.9 is not supported yet:** goo-shell's control centre does not show with it. Don't update Isle from its
-  settings for now.
+- **Isle 1.9.1** (or 1.8.6). The control centre stays off on other versions, so a newer Isle may need a goo-shell update
+  first.
 
 Optional: **[Vicinae](https://github.com/vicinaehq/vicinae)** (the launcher the Super key opens out of the notch), and
 **Node.js** at `/usr/bin/node` (only for letting Claude Code and Codex use the Dashboard notes).

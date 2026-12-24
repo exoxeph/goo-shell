@@ -24,7 +24,7 @@ function method(object, key, count) {
 }
 
 export async function rulesFor(extension) {
-    check(extension.metadata?.['version-name'] === '1.8.6', 'version');
+    check(['1.8.6', '1.9.1'].includes(extension.metadata?.['version-name']), 'version');
     const src = extension.dir.get_child('src');
     const load = file => import(src.get_child(file + '.js').get_uri());
     const [rules, playback, compat, expanded] = await Promise.all(['homeRules', 'playback', 'compat', 'expanded'].map(load));
