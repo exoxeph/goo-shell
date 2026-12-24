@@ -206,40 +206,63 @@ capture still works, with the text you type masked.
 | `config/` | Settings for every add-on (`dconf/`), the goo's own files (`home/`), the launcher theme (`launcher/`), the optional terminal setup (`dotfiles/`), and [`THIRD-PARTY.md`](config/THIRD-PARTY.md) |
 | `assets/` | The lock-screen picture, small fonts, and the animations and films in this README |
 | `tests/` | The headless GNOME Shell test harness and its scenarios |
-| `tools/` | The install and restore scripts |
+| `get.sh` | The one-command web installer |
+| `tools/` | The setup, install, restore and release-packing scripts |
 
 ## Install
 
-### You need
+```sh
+curl -fsSL https://github.com/exoxeph/goo-shell/releases/latest/download/get.sh | sh
+```
+
+Then log out and back in. Run it as yourself, not with `sudo`.
+
+It downloads about 5 MB (not this repo), says what it is going to do, and asks before each step:
+
+1. Remembers your current settings, so they can be put back.
+2. Offers each missing add-on: [Isle](https://github.com/zickrian/isle) 1.8.6 (the island everything pours out of),
+   [Open Bar](https://github.com/neuromorph/openbar), [Modern Clock](https://github.com/Tony-Rain/modern-clock-gnome) and
+   [Lock screen background](https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground).
+3. Installs goo-shell's add-ons.
+4. Offers the goo look: dark theme, wallpaper and bar style.
+
+**Update:** run the same command again. **Uninstall:**
+
+```sh
+curl -fsSL https://github.com/exoxeph/goo-shell/releases/latest/download/get.sh | sh -s -- uninstall
+```
+
+Uninstall removes goo-shell's add-ons and puts your settings and files back as they were. Your notes stay, and so do
+the third-party add-ons.
+
+### What it works on
 
 - **Zorin OS 18** (GNOME Shell 46, Wayland), where everything works and where it is used every day.
-- Or **GNOME Shell 51** on another distro. This is new: it is tested in a headless Fedora 45, not yet in daily use. The
-  bottom taskbar goo and its stats need Zorin's taskbar, so they stay off, and Isle closes GNOME's calendar as soon as
-  it opens. The login screen (`greeter/`) is for Zorin only. GNOME 47 to 50 are untested, so the add-ons do not load there.
-- **[Isle](https://github.com/zickrian/isle)** with its helper `isled`. This is the island everything pours out of.
-- **[Open Bar](https://github.com/neuromorph/openbar)**, **[Modern Clock](https://github.com/Tony-Rain/modern-clock-gnome)**
-  and **[Lock screen background](https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground)**.
-- Optional: **[Vicinae](https://github.com/vicinaehq/vicinae)** (the launcher the Super key opens out of the notch),
-  and **Node.js** at `/usr/bin/node` (only for letting Claude Code and Codex use the Dashboard notes).
+- **GNOME Shell 51** on another distro. This is new: it is tested in a headless Fedora 45, not yet in daily use. The
+  bottom taskbar goo and its stats need Zorin's taskbar, so they stay off. Isle closes GNOME's calendar as soon as it
+  opens. Open Bar does not support GNOME 51 yet, so its bar styling is missing. The login screen (`greeter/`) is for
+  Zorin only.
+- GNOME 47 to 50 are untested, so the installer stops there.
+- **Isle 1.9 is not supported yet:** goo-shell's control centre does not show with it. Don't update Isle from its
+  settings for now.
 
-`tools/install.sh` checks for all of these when it finishes and lists anything missing, with a link for each.
+Optional: **[Vicinae](https://github.com/vicinaehq/vicinae)** (the launcher the Super key opens out of the notch), and
+**Node.js** at `/usr/bin/node` (only for letting Claude Code and Codex use the Dashboard notes).
 
-### Steps
+### From a clone
 
 ```sh
 git clone https://github.com/exoxeph/goo-shell.git && cd goo-shell
-tools/install.sh --enable-all          # install every add-on and switch them all on
-# or only some:  tools/install.sh parasite@local lockrice@local
+tools/setup.sh install                 # the same steps as the one command
+# or only some add-ons:  tools/install.sh parasite@local lockrice@local
 ```
-
-Then log out and back in. On Wayland, the shell only loads extension code at login.
 
 To change things later, open **Goo Shell settings…** from the bar-style menu (the grid button in the top bar), or run
 `gnome-extensions prefs goo-shell@local`. Every feature has its own switch.
 
 ## Restore the whole look
 
-1. Install the parts under **You need** above.
+1. Install the add-ons listed under **Install** above.
 2. Run `tools/install.sh --enable-all`, then `tools/apply-config.sh`.
    - It asks for your **notes folder** (default `~/Notes`) and for the **project folders** the Code widget reads
      (default `~/Projects`, separated by commas). Set `NOTES_DIR` and `PROJECT_DIRS` to skip these questions.

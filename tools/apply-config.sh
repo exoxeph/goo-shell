@@ -54,7 +54,9 @@ mkdir -p "$notes"
 
 # settings: the add-ons (Isle, Open Bar, Zorin taskbar, the goo add-ons...), dark theme, wallpaper
 fill "$c/dconf/shell-extensions.ini" | dconf load /org/gnome/shell/extensions/
-fill "$c/dconf/interface.ini" | dconf load /org/gnome/desktop/interface/
+# Zorin's themes are only named where they exist
+if [ -d /usr/share/themes/ZorinBlue-Dark ]; then drop='^$'; else drop='^(gtk|icon)-theme='; fi
+fill "$c/dconf/interface.ini" | grep -vE "$drop" | dconf load /org/gnome/desktop/interface/
 fill "$c/dconf/background.ini" | dconf load /org/gnome/desktop/background/
 fill "$c/dconf/screensaver.ini" | dconf load /org/gnome/desktop/screensaver/
 dconf write /org/gnome/shell/extensions/deskwidgets/notes-dir "$(quote "$notes")"

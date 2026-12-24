@@ -5,3 +5,4 @@ __pycache__/
 *.bak
 greeter/gdm-theme/theme.gresource
 specs/
+dist/
