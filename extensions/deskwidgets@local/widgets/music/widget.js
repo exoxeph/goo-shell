@@ -2,11 +2,13 @@
 // Cover downloads, title fallback and player choice follow Isle's media daemon
 // (https://github.com/zickrian/isle, Copyright (C) 2026 zickrian, GPL-3.0-or-later).
 import Gio from 'gi://Gio';
+import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 import {starter, row, text, action} from '../../host/starter.js';
 import {Signals} from '../../signals.js';
+import {Spectrum, levels} from './spectrum.js';
 
 const prefix = 'org.mpris.MediaPlayer2.';
 const iface = prefix + 'Player';
@@ -38,12 +40,40 @@ function fileTitle(url) {
 }
 
 export function create(context) {
-    return starter(context, ({actor, body, clear, empty, preview, small, large, end, guard}) => {
+    return starter(context, ({actor, body, header, clear, empty, preview, small, large, end, guard}) => {
         const players = new Map();
         const cancel = new Gio.Cancellable();
         const session = new Soup.Session({timeout: 10});
         const asked = new Set();
         let order = 0;
+        // across the whole card; the large one has height to spare
+        const count = small ? 24 : 56;
+        const tall = small ? 22 : large ? 124 : 30;
+        let bars = [];
+        // the newest levels; each bar glides there, so twenty readings a second look continuous
+        const sound = new Spectrum(line => {
+            const heard = line === null ? Array(count).fill(0) : levels(line, count);
+            if (!heard)
+                return;
+            bars.forEach((bar, i) => bar.ease({scale_y: Math.max(0.1, heard[i] ?? 0), duration: 70,
+                mode: Clutter.AnimationMode.LINEAR}));
+        });
+        end(() => sound.stop());
+        function visualiser(parent) {
+            const strip = row(parent, false, 'dw-bars');
+            strip.x_expand = true;
+            strip.x_align = Clutter.ActorAlign.CENTER;
+            const color = header.style?.match(/color: *([^;]+)/)?.[1] ?? '#ffffff';
+            bars = Array.from({length: count}, () => {
+                const bar = new St.Widget({style_class: 'dw-bar-level', y_expand: false,
+                    y_align: Clutter.ActorAlign.END, height: tall * St.ThemeContext.get_for_stage(global.stage).scale_factor});
+                bar.style = 'background-color: ' + color + ';';
+                bar.set_pivot_point(0.5, 1);
+                bar.scale_y = 0.1;
+                strip.add_child(bar);
+                return bar;
+            });
+        }
         function download(url) {
             const message = !asked.has(url) && Soup.Message.new('GET', url);
             if (!message)
@@ -85,8 +115,13 @@ export function create(context) {
             }
             list.sort((a, b) => (b.played ?? 0) - (a.played ?? 0));
             const current = list.find(p => p.playing) ?? list.find(p => state(p) === 'Paused');
-            if (!current)
+            // listen only while something plays
+            if (!current?.playing || preview)
+                sound.stop();
+            if (!current) {
+                bars = [];
                 return empty('No music playing');
+            }
             clear();
             const {proxy} = current;
             const metadata = proxy.get_cached_property('Metadata')?.recursiveUnpack() ?? {};
@@ -119,6 +154,10 @@ export function create(context) {
                 }, icon);
                 button.reactive = !preview;
             }
+            // a row of its own: next to three buttons it runs off a small card
+            visualiser(body);
+            if (current.playing && !preview)
+                sound.start();
         }
         function track(name, present) {
             if (!name.startsWith(prefix))

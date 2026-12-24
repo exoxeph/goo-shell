@@ -155,19 +155,36 @@ export async function starters(scenario, {note, wait, shot}) {
             }
             if (size === 'medium') {
                 const body = type => host.live.get(ids.get(type)).card.body;
-                const music = host.live.get(ids.get('music')).card;
+                let music = host.live.get(ids.get('music')).card;
                 const says = () => music.body.get_first_child()?.text;
                 check(music.actor.visible && says() === 'No music playing', 'Music shows without a player');
                 const calls = [];
                 const art = Gio.File.new_for_path(GLib.getenv('SHOT_OUT') + '/1-desktop.png').get_uri();
+                // no sound server here: a stand-in prints what GStreamer would
+                globalThis.__gooSpectrumTest = ['sh', '-c', 'while :; do echo "spectrum, magnitude=(float){ ' +
+                    Array.from({length: 64}, (_, i) => Math.round(-22 - 30 * Math.abs(Math.sin(i / 5)))).join(', ') +
+                    ' };"; sleep 0.05; done'];
+                const bars = () => {
+                    const all = [];
+                    const walk = a => {
+                        if (a.style_class === 'dw-bar-level')
+                            all.push(a);
+                        a.get_children().forEach(walk);
+                    };
+                    walk(music.body);
+                    return all;
+                };
                 const player = Gio.DBusExportedObject.wrapJSObject(`<node>
                     <interface name="org.mpris.MediaPlayer2.Player">
                     <property name="CanPlay" type="b" access="read"/>
+                    <property name="CanGoPrevious" type="b" access="read"/>
+                    <method name="Previous"/>
                     <property name="PlaybackStatus" type="s" access="read"/>
                     <property name="Metadata" type="a{sv}" access="read"/>
                     <method name="PlayPause"/><method name="Next"/>
                     </interface></node>`, {
-                    CanPlay: true, PlaybackStatus: 'Playing',
+                    CanPlay: true, CanGoPrevious: true, PlaybackStatus: 'Playing',
+                    Previous() {},
                     Metadata: {'xesam:title': new GLib.Variant('s', 'Test title'),
                         'mpris:artUrl': new GLib.Variant('s', art)},
                     PlayPause() { calls.push('play'); },
@@ -180,9 +197,27 @@ export async function starters(scenario, {note, wait, shot}) {
                     for (let i = 0; i < 40 && says() === 'No music playing'; i++)
                         await wait(50);
                     const line = music.body.get_first_child();
-                    const info = line?.get_last_child();
+                    let info = line?.get_last_child();
                     check(music.actor.visible && info?.get_first_child()?.text === 'Test title' &&
                         line.get_first_child().gicon?.get_file?.().get_uri() === art, 'Music title and local artwork');
+                    await wait(500);
+                    check(bars().length === 56 && bars().some(b => b.scale_y > 0.5), 'the visualiser follows the sound');
+                    await shot('music');
+                    for (const size of ['small', 'large', 'medium']) {
+                        host.change(ids.get('music'), size, {});
+                        await wait(900);
+                        const card = host.live.get(ids.get('music')).card;
+                        const inside = a => a.get_transformed_position()[0] + a.width <= card.actor.get_transformed_position()[0] + card.actor.width - 16;
+                        const all = [];
+                        const walk = a => { if (a.style_class === 'dw-bar-level') all.push(a); a.get_children().forEach(walk); };
+                        walk(card.body);
+                        check(all.length && all.every(inside) && card.actor.width === (size === 'small' ? 416 : 864), 'the visualiser fits the ' + size + ' card');
+                        if (size !== 'medium')
+                            await shot('music-' + size);
+                    }
+                    music = host.live.get(ids.get('music')).card;
+                    await wait(300);
+                    info = music.body.get_first_child()?.get_last_child();
                     for (const control of info?.get_last_child()?.get_children() ?? [])
                         control.emit('clicked', 1);
                     await wait(350);
@@ -193,6 +228,7 @@ export async function starters(scenario, {note, wait, shot}) {
                 }
                 await wait(350);
                 check(music.actor.visible && says() === 'No music playing', 'Music empties on player exit');
+                delete globalThis.__gooSpectrumTest;
                 const find = (actor, test) => !actor ? null : test(actor) ? actor
                     : actor.get_children().map(a => find(a, test)).find(Boolean);
                 find(body('today'), a => a.style_class === 'dw-check')?.emit('clicked', 1);
