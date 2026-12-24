@@ -1,21 +1,90 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Cover downloads, title fallback and player choice follow Isle's media daemon
+// (https://github.com/zickrian/isle, Copyright (C) 2026 zickrian, GPL-3.0-or-later).
 import Gio from 'gi://Gio';
 import St from 'gi://St';
+import GLib from 'gi://GLib';
+import Soup from 'gi://Soup?version=3.0';
 import {starter, row, text, action} from '../../host/starter.js';
 import {Signals} from '../../signals.js';
 
 const prefix = 'org.mpris.MediaPlayer2.';
 const iface = prefix + 'Player';
 const path = '/org/mpris/MediaPlayer2';
+const MAX_BYTES = 8 * 1024 * 1024;
+const KEPT = 50;
+
+// A player that sends its cover as a web link (Spotify does) gets it saved here first.
+const cacheDir = () => GLib.build_filenamev([GLib.get_user_cache_dir(), 'goo-shell', 'art']);
+const cached = url => Gio.File.new_for_path(GLib.build_filenamev(
+    [cacheDir(), GLib.compute_checksum_for_string(GLib.ChecksumType.SHA1, url, -1)]));
+
+function prune() {
+    const dir = Gio.File.new_for_path(cacheDir());
+    const list = dir.enumerate_children('standard::name,time::modified', 0, null);
+    const files = [];
+    for (let info; (info = list.next_file(null));)
+        files.push([info.get_attribute_uint64('time::modified'), info.get_name()]);
+    for (const [, name] of files.sort((a, b) => b[0] - a[0]).slice(KEPT))
+        dir.get_child(name).delete(null);
+}
+
+/** The file name, for something with no title tag (a video in a file player). */
+function fileTitle(url) {
+    if (!url?.startsWith('file://'))
+        return '';
+    const name = Gio.File.new_for_uri(url).get_basename() ?? '';
+    return name.replace(/\.[^.]+$/, '');
+}
 
 export function create(context) {
     return starter(context, ({actor, body, clear, empty, preview, small, large, end, guard}) => {
         const players = new Map();
         const cancel = new Gio.Cancellable();
+        const session = new Soup.Session({timeout: 10});
+        const asked = new Set();
+        let order = 0;
+        function download(url) {
+            const message = !asked.has(url) && Soup.Message.new('GET', url);
+            if (!message)
+                return;
+            asked.add(url);
+            session.send_and_read_async(message, GLib.PRIORITY_LOW, cancel, guard((_, result) => {
+                try {
+                    const bytes = session.send_and_read_finish(result);
+                    if (message.status_code !== 200 || !bytes.get_size() || bytes.get_size() > MAX_BYTES)
+                        return;
+                    GLib.mkdir_with_parents(cacheDir(), 0o700);
+                    cached(url).replace_contents(bytes.get_data(), null, false, Gio.FileCreateFlags.PRIVATE, null);
+                    prune();
+                    render();
+                } catch {
+                    // No network: the note icon stays.
+                }
+            }));
+        }
+        function coverFile(url) {
+            if (url?.startsWith('file://'))
+                return Gio.File.new_for_uri(url);
+            if (!/^https?:\/\//.test(url ?? ''))
+                return null;
+            const file = cached(url);
+            if (file.query_exists(null))
+                return file;
+            download(url);
+            return null;
+        }
         function render() {
             const list = [...players.values()].filter(p => p.proxy?.g_name_owner);
             const state = p => p.proxy.get_cached_property('PlaybackStatus')?.unpack();
-            const current = list.find(p => state(p) === 'Playing') ?? list.find(p => state(p) === 'Paused');
+            // The one that started playing last; when nothing plays, the one that played last.
+            for (const p of list) {
+                if (state(p) === 'Playing' && !p.playing)
+                    p.played = ++order;
+                p.playing = state(p) === 'Playing';
+            }
+            list.sort((a, b) => (b.played ?? 0) - (a.played ?? 0));
+            const current = list.find(p => p.playing) ?? list.find(p => state(p) === 'Paused');
             actor._dwDormant = !current && !preview;
             if (!current) {
                 actor.visible = preview;
@@ -25,27 +94,33 @@ export function create(context) {
             clear();
             const {proxy} = current;
             const metadata = proxy.get_cached_property('Metadata')?.recursiveUnpack() ?? {};
-            const uri = metadata['mpris:artUrl'];
             const main = row(body);
             const art = new St.Icon({icon_size: small ? 44 : large ? 144 : 96,
                 style_class: 'dw-cover', icon_name: 'audio-x-generic-symbolic'});
-            if (typeof uri === 'string' && uri.startsWith('file://'))
-                art.gicon = Gio.FileIcon.new(Gio.File.new_for_uri(uri));
+            const cover = coverFile(metadata['mpris:artUrl']);
+            if (cover)
+                art.gicon = Gio.FileIcon.new(cover);
             main.add_child(art);
             const info = row(main, true);
-            text(info, metadata['xesam:title'] || 'Unknown track', 'dw-strong');
-            if (!small)
-                text(info, metadata['xesam:artist']?.join(', ') || 'Unknown artist');
-            if (large)
-                text(info, metadata['xesam:album'] || 'Unknown album');
+            const title = metadata['xesam:title']?.trim() || fileTitle(metadata['xesam:url']);
+            text(info, title || 'Unknown track', 'dw-strong');
+            const artist = metadata['xesam:artist']?.join(', ');
+            if (!small && artist)
+                text(info, artist);
+            if (large && metadata['xesam:album'])
+                text(info, metadata['xesam:album']);
             const controls = row(small ? body : info);
-            for (const [method, icon] of [['PlayPause', state(current) === 'Playing' ? 'pause' : 'start'], ['Next', 'skip-forward']]) {
+            const can = name => proxy.get_cached_property(name)?.unpack();
+            const buttons = [
+                ['Previous', 'media-skip-backward-symbolic', can('CanGoPrevious') === true],
+                ['PlayPause', 'media-playback-' + (current.playing ? 'pause' : 'start') + '-symbolic', true],
+                ['Next', 'media-skip-forward-symbolic', can('CanGoNext') !== false],
+            ];
+            for (const [method, icon] of buttons.filter(b => b[2])) {
                 const button = action(controls, method, () => {
                     if (!preview)
                         proxy.call(method, null, Gio.DBusCallFlags.NONE, 3000, cancel, null);
-                }, 'media-playback-' + icon + '-symbolic');
-                if (method === 'Next')
-                    button.child.icon_name = 'media-skip-forward-symbolic';
+                }, icon);
                 button.reactive = !preview;
             }
         }
@@ -79,6 +154,7 @@ export function create(context) {
         end(() => {
             bus.signal_unsubscribe(id);
             cancel.cancel();
+            session.abort();
             for (const player of players.values())
                 player.signals.clear();
         });
