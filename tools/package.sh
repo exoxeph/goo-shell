@@ -5,7 +5,7 @@ cd "$(dirname -- "$0")/.."
 mkdir -p dist
 git ls-files -co --exclude-standard -- extensions tools config greeter assets/fonts assets/lockscreen-cat.png LICENSE |
     grep -vE '^tools/showcase/|^extensions/[^/]*/tests/' |
-    tar -czf dist/goo-shell.tar.gz --transform 's#^#goo-shell/#' -T -
+    tar -czf dist/goo-shell.tar.gz --owner=0 --group=0 --numeric-owner --transform 's#^#goo-shell/#' -T -
 (cd dist && sha256sum goo-shell.tar.gz > goo-shell.tar.gz.sha256)
 cp get.sh dist/
 ls -l dist
