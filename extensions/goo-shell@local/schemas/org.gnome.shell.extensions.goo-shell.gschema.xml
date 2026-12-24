@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.goo-shell" path="/org/gnome/shell/extensions/goo-shell/">
+    <key name="check-updates" type="b">
+      <default>true</default>
+      <summary>Say when a newer Goo Shell is out</summary>
+      <description>Asks GitHub for the latest release number at most once a day.</description>
+    </key>
+    <key name="last-checked" type="x">
+      <default>0</default>
+      <summary>When GitHub last answered, in seconds since 1970</summary>
+    </key>
+    <key name="latest-version" type="s">
+      <default>''</default>
+      <summary>The latest release GitHub named</summary>
+    </key>
+    <key name="update-shown" type="s">
+      <default>''</default>
+      <summary>The newest version already announced, so each is said once</summary>
+    </key>
+  </schema>
+</schemalist>

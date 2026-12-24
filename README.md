@@ -226,7 +226,8 @@ It downloads about 5 MB (not this repo), says what it is going to do, and asks b
 3. Installs goo-shell's add-ons.
 4. Offers the goo look: dark theme, wallpaper and bar style.
 
-**Update:** run the same command again. **Uninstall:**
+**Update:** run the same command again. Goo Shell tells you when a newer release is out: once a day it
+asks GitHub for the latest release number, and you can switch that off in its settings. **Uninstall:**
 
 ```sh
 curl -fsSL https://github.com/exoxeph/goo-shell/releases/latest/download/get.sh | sh -s -- uninstall

@@ -1,4 +1,7 @@
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
+import Soup from 'gi://Soup?version=3.0';
+import * as Updates from './updates.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
@@ -75,11 +78,12 @@ function loadSettings(uuid, path) {
 }
 
 class Controller {
-    constructor(window) {
+    constructor(window, first) {
         this.window = window;
         window.title = 'Goo Shell';
         const page = new Adw.PreferencesPage({title: 'Goo Shell'});
         window.add(page);
+        page.add(first);
         this.entries = new Map();
         this.cancel = new Gio.Cancellable();
         this.bus = Gio.DBus.session;
@@ -287,8 +291,44 @@ class Controller {
     }
 }
 
+function updatesGroup(window, settings, version) {
+    const group = new Adw.PreferencesGroup({title: 'Updates'});
+    const row = new Adw.ActionRow({title: `Goo Shell ${version}`});
+    const check = new Gtk.Button({label: 'Check now', valign: Gtk.Align.CENTER});
+    const copy = new Gtk.Button({label: 'Copy update command', valign: Gtk.Align.CENTER,
+        css_classes: ['suggested-action']});
+    row.add_suffix(check);
+    row.add_suffix(copy);
+    group.add(row);
+    const session = new Soup.Session({timeout: 15});
+    const show = () => {
+        const latest = settings.get_string('latest-version');
+        const newer = Updates.isNewer(latest, version);
+        copy.visible = newer;
+        row.subtitle = newer ? `${latest} is out. Run the command in a terminal, then log out and back in.`
+            : settings.get_int64('last-checked') ? 'Up to date' : 'Not checked yet';
+    };
+    check.connect('clicked', () => {
+        check.sensitive = false;
+        row.subtitle = 'Checking…';
+        Updates.check(settings, session).then(show)
+            .catch(() => (row.subtitle = 'Could not reach GitHub'))
+            .finally(() => (check.sensitive = true));
+    });
+    copy.connect('clicked', () => {
+        Gdk.Display.get_default().get_clipboard().set(Updates.COMMAND);
+        window.add_toast(new Adw.Toast({title: 'Copied'}));
+    });
+    const auto = new Adw.SwitchRow({title: 'Tell me about updates',
+        subtitle: 'Asks GitHub for the latest release number once a day'});
+    settings.bind('check-updates', auto, 'active', Gio.SettingsBindFlags.DEFAULT);
+    group.add(auto);
+    show();
+    return group;
+}
+
 export default class GooPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        new Controller(window);
+        new Controller(window, updatesGroup(window, this.getSettings(), this.metadata['version-name']));
     }
 }
