@@ -9,6 +9,9 @@ import * as Fmt from '../lib/format.js';
 import {ActionsTab, InboxTab, IssuesTab, PullsTab} from './lists.js';
 import {ProfileTab, StatusTab} from './profile.js';
 import {TreeTab} from './tree.js';
+import {IssuePage} from './page.js';
+import {PullPage} from './pull.js';
+import {RunPage} from './run.js';
 import * as W from './widgets.js';
 
 export const TABS = [
@@ -19,10 +22,10 @@ export const TABS = [
 
 export class FullView {
     constructor(ctx) {
-        this.ctx = Object.assign(ctx, {rerender: what => this.queue(what)});
+        this.ctx = Object.assign(ctx, {view: this, openPage: item => this.openPage(item), rerender: what => this.queue(what)});
         this.tab = 'inbox';
         this.tabs = new Map(TABS.map(([id, , Cls]) => [id, new Cls(this.ctx)]));
-        this.actor = W.vbox('cp-view');
+        this.actor = W.vbox('cp-view', {x_expand: true, y_expand: true});
         this._header = W.box('cp-header', {x_expand: true});
         this._strip = W.box('cp-tabs', {x_expand: true});
         this._content = new St.Bin({style_class: 'cp-content', x_expand: true, y_expand: true,
@@ -44,7 +47,37 @@ export class FullView {
         return this.ctx.engine;
     }
 
+    openPage(item) {
+        this.dropPage();
+        const Type = item.runId ? RunPage : item.repo ? PullPage : IssuePage;
+        this.page = new Type(this, item);
+        this._strip.hide();
+        this._header.hide();
+        this._footer.hide();
+        this._content.hide();
+        this.actor.add_child(this.page.actor);
+        this.page.start();
+    }
+
+    dropPage() {
+        if (!this.page) return;
+        this.page.actor.destroy();
+        this.page = null;
+        this._content.show();
+        this._strip.show();
+        this._header.show();
+        this._footer.show();
+    }
+
+    back() {
+        if (this.page?.confirm) return this.page.cancel();
+        if (!this.page) return this.ctx.close();
+        this.dropPage();
+        this.render();
+    }
+
     show(tab) {
+        this.dropPage();
         if (!this.tabs.has(tab))
             return;
         this.tab = tab;
@@ -56,7 +89,8 @@ export class FullView {
 
     /** Coalesce bursts of engine changes into one rebuild. */
     queue(what = '') {
-        if (this._destroyed || this._idle)
+        if (this.page && !this._destroyed) this.page.current();
+        if (this.page || this._destroyed || this._idle)
             return;
         if (what === 'busy') {
             this._renderFooter();
@@ -70,7 +104,7 @@ export class FullView {
     }
 
     render() {
-        if (this._destroyed)
+        if (this.page || this._destroyed)
             return;
         this._guard('header', () => this._renderHeader());
         this._guard('tabs', () => this._renderStrip());

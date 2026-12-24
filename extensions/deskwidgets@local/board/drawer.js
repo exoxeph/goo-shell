@@ -1,10 +1,16 @@
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {cardLink} from './github.js';
+import {parse, cards, ensure, serialize} from './model.js';
+import {identity, detailLines, detailsText} from '../agents/model.js';
 import St from 'gi://St';
 import Gio from 'gi://Gio';
 import {Signals} from '../signals.js';
 import {activityFile} from '../notes/store.js';
 import {describe, addComment, dueLabel, dueState} from '../agents/model.js';
+import {detailsSheet} from './details.js';
+import {prose} from '../notes/prose.js';
 import {dueControls} from './due.js';
-import {add, box, button, label, wrap, scroll, paper, spacer} from '../dashboard/ui.js';
+import {add, box, button, label, wrap, spacer} from '../dashboard/ui.js';
 import {badge} from './actions.js';
 import {recent} from './activity.js';
 
@@ -22,11 +28,19 @@ export class Editor {
         });
         const close = button('×', () => this.leave());
         close.accessible_name = 'Save and close card';
-        add(actor, add(box(), label(draft.column.name, 'db-chip'), label('Shift + Enter   New line'), spacer(),
+        this.mode = button('Edit all', () => this.sheet.toggle());
+        add(actor, add(box(), label(draft.column.name, 'db-chip'), this.mode, spacer(),
             button('Cancel', cancel), button('Save', () => {
                 const known = draft.column.items.includes(draft.card);
                 if (accept() && known && !view.doc.dirty) view.details(draft.card);
-            }, 'db-button db-active'), close), address.list, paper(input), dueControls(input));
+            }, 'db-button db-active'), close), address.list, input);
+        this.sheet = detailsSheet(this, lines => {
+            draft.details = lines;
+            this.form.stage();
+        });
+        this.sheet.note.onOpen = () => address.list.hide();
+        input.clutter_text.connect('key-focus-in', address.update);
+        add(actor, dueControls(input));
         screen.notes.actor.hide();
         add(screen.body, actor);
         input.grab_key_focus();
@@ -35,7 +49,7 @@ export class Editor {
     // × and Esc keep what was typed; only Cancel throws it away.
     leave() {
         const {view, draft} = this;
-        if (draft.value !== draft.start && this.form.accept(true))
+        if ((draft.value !== draft.start || draft.details !== draft.card.details) && this.form.accept(true))
             return;
         view.editing = null;
         view.closeDetails(false);
@@ -65,17 +79,48 @@ export class Drawer {
         const header = add(box(), label(col.name, 'db-chip'));
         const person = data.working?.agent || data.assignee;
         if (person) add(header, badge(person, data.working?.stale), label(person));
-        add(actor, add(header, spacer(), button('Edit', () => view.edit(col, card)), close));
+        this.mode = button('Edit all', () => this.sheet.toggle());
+        add(actor, add(header, spacer(), this.mode, button('Edit', () => view.edit(col, card)), close));
         const content = box(true, 'db-drawer-content');
-        add(actor, scroll(content));
-        add(content, wrap(data.title, 'db-drawer-title'));
+        add(actor, wrap(prose(data.title).plain, 'db-drawer-title'));
         if (data.due) {
             const due = {date: data.due, time: data.time};
             const late = data.status.toLowerCase() !== 'x' && col.name !== 'Done' && dueState(due) === 'overdue';
-            add(content, add(box(), label('◷ Due ' + dueLabel(due), 'db-chip' + (late ? ' db-over' : ''))));
+            add(actor, add(box(), label('◷ Due ' + dueLabel(due), 'db-chip' + (late ? ' db-over' : ''))));
         }
-        add(content, label('DETAILS', 'db-heading'),
-            wrap(data.details || 'No details yet', 'db-prose'), label('COMMENTS', 'db-heading'));
+        const code = Main.extensionManager.lookup('codepulse@local')?.stateObj;
+        if (code?.githubCard) {
+            const {doc, name} = view;
+            const root = host.root;
+            const ready = () => !this.closed && !host.hidden && doc.flush() && doc.check() && !this.closed;
+            const panel = box(true);
+            add(actor, panel);
+            code.githubCard(panel, {title: data.title, details: data.details}, cardLink(data.details), {
+                ready() {
+                    if (!ready()) return false;
+                    if (!identity(card)) view.write(0);
+                    return !doc.dirty && !!identity(card);
+                },
+                done: col.name === 'Done' ? null : () => {
+                    if (!ready()) return;
+                    if (!view.column('Done')) view.columns.push(ensure(view.model, 'Done'));
+                    view.move(card.id, 'Done');
+                },
+                save(url) {
+                    if (host.root !== root) throw Error('Folder changed');
+                    const current = host.document('boards/' + name + '.md');
+                    if (current.dirty || !current.check()) throw Error('Board changed');
+                    const model = parse(current.text);
+                    const target = model.columns.flatMap(cards).find(c => identity(c) === identity(card));
+                    if (!target) throw Error('Card moved');
+                    target.details = detailLines(target.details, [detailsText(target.details), url].filter(Boolean).join('\n\n'));
+                    if (!current.edit(serialize(model), 0)) throw Error('Save failed');
+                    current.emit(true);
+                },
+            });
+        }
+        add(actor, label('DETAILS', 'db-heading'));
+        add(content, label('COMMENTS', 'db-heading'));
         this.thread = box(true);
         for (const c of data.comments) {
             add(this.thread, add(box(true, 'db-tile'), wrap(c.author + ' · ' + c.time, 'db-label'),
@@ -84,11 +129,17 @@ export class Drawer {
         if (!data.comments.length) add(this.thread, label('No comments yet'));
         this.log = wrap('No activity yet', 'db-log');
         add(content, this.thread, label('ACTIVITY', 'db-heading'), this.log);
+        this.sheet = detailsSheet(this, lines => {
+            card.details = lines;
+            view.write(600);
+            this.pending = true;
+        }, content);
         if (data.id) this.watch(data.id);
         const input = this.input = new St.Entry({text: draft, hint_text: 'Add a comment…',
             can_focus: true, x_expand: true, style_class: 'db-editor'});
         const post = button('Comment', () => {
             const text = input.get_text().trim();
+            if (this.pending) view.doc.flush();
             if (!text || host.hidden || view.doc.dirty || !view.doc.check()) return;
             addComment(card, 'Me', text);
             view.save();
@@ -119,6 +170,10 @@ export class Drawer {
     }
     destroy() {
         this.closed = true;
+        if (this.pending) {
+            this.view.doc.flush();
+            this.view.render();
+        }
         this.signals.clear();
         this.monitor?.cancel();
         this.actor.destroy();

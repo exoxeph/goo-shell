@@ -8,7 +8,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
 import {VERTICAL} from '../box.js';
-import {discover} from './catalog.js';
+import {discover, iconFor} from './catalog.js';
 import {widgetAnchor} from './anchor.js';
 import {islandRect} from '../dashboard/growth.js';
 import {Notch} from './notch.js';
@@ -33,7 +33,7 @@ function button(parent, text, action, selected = false) {
     const actor = new St.Button({label: text, can_focus: true, style_class: 'dw-choice'});
     actor.selectedChoice = selected;
     if (selected)
-        actor.style = 'background-color: ' + parent.accent + '; color: black;';
+        actor.style = 'background-color: ' + parent.accent + '; color: black; font-weight: bold;';
     actor.connect('clicked', action);
     parent.add_child(actor);
     return actor;
@@ -198,7 +198,7 @@ export class Gallery {
                 for (const row of [this.list, ...this.detail.get_children()]) {
                     for (const child of row.get_children()) {
                         if (child.selectedChoice)
-                            child.style = 'background-color: ' + color + '; color: black;';
+                            child.style = 'background-color: ' + color + '; color: black; font-weight: bold;';
                     }
                 }
             }
@@ -232,12 +232,14 @@ export class Gallery {
         list.accent = this.accent;
         const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'github', 'system', 'wifi', 'updates'];
         const rank = e => order.includes(e.id) ? order.indexOf(e.id) : order.length;
-        for (const entry of this.choices ? [] : [...host.catalog.values()].sort((a, b) => rank(a) - rank(b))) {
+        for (const entry of this.choices ? [] : [...host.catalog.values()]
+            .filter(e => !host.preferences.get_strv('hidden-widgets').includes(e.id))
+            .sort((a, b) => rank(a) - rank(b))) {
             const count = [...host.live.values()].filter(s => s.item.type === entry.id).length;
             const choice = button(list, entry.name, () => this.select(entry.id), entry.id === type);
             choice.accessible_name = entry.name;
             const line = new St.BoxLayout({style_class: 'dw-strip'});
-            line.add_child(new St.Icon({icon_name: entry.icon ?? 'dialog-warning-symbolic', icon_size: 21}));
+            line.add_child(iconFor(entry, 21));
             textChoice(line, entry.name).x_expand = true;
             const number = textChoice(line, count ? String(count) : '');
             choice.set_child(line);
@@ -249,7 +251,7 @@ export class Gallery {
             const count = [...host.live.values()].filter(s => s.item.type === id).length;
             number.text = count ? String(count) : '';
             choice.selectedChoice = id === type;
-            choice.style = id === type ? 'background-color: ' + this.accent + '; color: black;' : '';
+            choice.style = id === type ? 'background-color: ' + this.accent + '; color: black; font-weight: bold;' : '';
         }
         const entry = host.catalog.get(type);
         if (!entry || entry.error || !host.trusted(entry))
@@ -264,7 +266,7 @@ export class Gallery {
         title.style = 'color: ' + this.accent + ';';
         if (kept)
             detail.set_child_below_sibling(title, kept);
-        title.add_child(new St.Icon({icon_name: entry.icon, icon_size: 22}));
+        title.add_child(iconFor(entry, 22));
         label(title, entry.name.toUpperCase(), 'dw-heading').x_expand = true;
         if (this.copies.length > 1) {
             const i = this.copies.indexOf(item);
@@ -297,6 +299,7 @@ export class Gallery {
         const count = label(sizes, this.copies.length + ' on desktop');
         count.x_expand = true;
         count.x_align = Clutter.ActorAlign.END;
+        count.y_align = Clutter.ActorAlign.CENTER;
         for (const field of this.settingsOpen ? entry.settings : []) {
             const row = box(detail);
             label(row, field.key);
@@ -313,7 +316,7 @@ export class Gallery {
         }
         const actions = box(detail);
         actions.accent = this.accent;
-        button(actions, item ? 'Add another' : 'Add widget', () => {
+        button(actions, item ? '+ Add another' : '+ Add widget', () => {
             this.afterClose = () => host.add(entry, this.size, this.settings);
             this.close();
         }, !item);

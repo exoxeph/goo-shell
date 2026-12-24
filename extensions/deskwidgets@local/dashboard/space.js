@@ -33,6 +33,10 @@ export class Dashboard {
         this.root = expand(settings.get_string('notes-dir'));
         if (GLib.getenv('SHOT_OUT'))
             this.root = GLib.getenv('SHOT_OUT') + '/dashboard-notes';
+        if (GLib.getenv('SHOT_OUT') && GLib.getenv('SHOT_SCENARIO') === 'github') {
+            this.root = GLib.get_home_dir() + '/synthetic-notes';
+            this.fixture = [];
+        }
         try {
             this.start(settings);
         } catch (e) {
@@ -315,11 +319,13 @@ export class Dashboard {
         if (key === Clutter.KEY_Escape) {
             if (this.pill)
                 this.dismiss();
+            else if (this.active?.notes?.actor.mapped && this.active.notes.sheet?.escape())
+                return true;
             else if (this.screens.some(s => s.board?.drawer)) {
                 const focus = global.stage.get_key_focus();
                 const screen = this.screens.find(s => focus && s.board?.drawer?.actor.contains(focus)) ??
                     this.screens.find(s => s.board?.drawer);
-                screen.board.closeCard();
+                if (!screen.board.drawer.sheet?.escape()) screen.board.closeCard();
             } else
                 this.close();
             return true;

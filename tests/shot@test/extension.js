@@ -277,7 +277,7 @@ async function cardedit() {
         d.addCard('Todo', 'Second card #ui');
         d.board().read();
         const byText = t => d.board().columns.flatMap(c => c.items).find(c => c.text?.includes(t));
-        const b = d.board();
+        let b = d.board();
         const open = c => { b.edit(b.find(c.id), c); return b.drawer; };
         const type = text => b.drawer.form.input.set_text(text);
         const inside = () => {
@@ -320,6 +320,23 @@ async function cardedit() {
         press('No date');
         b.closeCard();
         check(!read().includes('@{') && !read().includes('@@{'), 'No date removes both');
+        // leaving and coming back lands on the board you were on
+        GLib.file_set_contents(root + '/boards/garden.md', '## Todo\n- [ ] Water @{2030-01-01}\n');
+        d.board('garden');
+        d.close();
+        await wait(900);
+        d.open();
+        await wait(2500);
+        check(d.board().name === 'garden', 'the dashboard reopens on the last board: ' + d.board().name);
+        d.board('personal');
+        d.close();
+        await wait(900);
+        d.open();
+        await wait(2500);
+        check(d.board().name === 'personal', 'and remembers going back to Personal');
+        d.page(0);
+        await wait(300);
+        b = d.board();
         // dates first, title second: the usual order for someone who starts with the buttons
         b.edit(b.columns.find(c => c.name === 'Todo'));
         press('Tomorrow');
@@ -675,9 +692,9 @@ async function dashboard() {
         await shot('dashboard-note-wall');
         press('Open ' + first);
         await wait(300);
-        press('Preview');
-        await wait(300);
-        press('Edit');
+        check(!n.entry && !!find(n.actor, a => a.accessible_name === 'Edit paragraph'), 'opens rendered');
+        press('Edit paragraph');
+        check(n.entry?.get_text() === 'plain pink', 'click opens the paragraph');
         press('Delete');
         check(!!find(n.actor, a => a.label === 'Delete?'), 'delete asks first');
         // the trash only works where the notes share a disk with home
@@ -695,6 +712,7 @@ async function dashboard() {
         check(read(n.path).includes('Launch'), 'notes autosave');
         write(n.path, '# External change\n- [ ] Check release notes');
         await wait(1000);
+        press('Edit heading');
         check(n.entry.get_text().includes('External change'), 'external reload');
         n.entry.set_text('Local changes');
         write(n.path, 'Changed elsewhere');
@@ -740,7 +758,7 @@ async function dashboard() {
         check(d.capture('@demo Ship') && read('boards/demo.md').includes('Ship'), 'capture repo');
         d.setSharing(true);
         await wait(350);
-        check(d.state().hidden && !n.entry && !b.tiles.size, 'private content removed');
+        check(d.state().hidden && !n.entry && !n.sheet && !b.tiles.size, 'private content removed');
         await shot('dashboard-07-sharing');
         d.quick(false);
         await wait(400);
@@ -785,7 +803,7 @@ async function dashboard() {
         check(await settled(true), 'reopen settled');
         const again = d.notes().path === null;
         d.notes().select(n.path);
-        check(d.isOpen() && again && d.notes().entry.get_text() === 'Changed elsewhere', 'reopen after unlock');
+        check(d.isOpen() && again && !!find(d.notes().actor, a => a instanceof St.Label && a.text === 'Changed elsewhere'), 'reopen after unlock');
         await shot('dashboard-10-unlocked');
         note('Two-monitor mapping and unplug covered by gjs -m tests/unit.js');
         const log = new TextDecoder().decode(GLib.file_get_contents(OUT + '/shell.log')[1]);
@@ -969,8 +987,20 @@ async function run() {
     } catch (e) {
         note(`display ? ${e.message}`);
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'github') {
+        const {github} = await import('./github.js');
+        return github({wait, note, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'tools') {
+        const {tools} = await import('./tools.js');
+        return tools({wait, note, shot});
+    }
     states('start');
     await shot('1-desktop');
+    if (GLib.getenv('SHOT_SCENARIO') === 'editor') {
+        const {editor} = await import('./editor.js');
+        return editor({note, wait, shot, OUT});
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
     if (['starters', 'widget-views', 'widget-cost', 'widget-tab', 'widget-film'].includes(GLib.getenv('SHOT_SCENARIO'))) {
@@ -2731,7 +2761,7 @@ async function codepulse() {
         return;
     // the throwaway home has no ~/.gitconfig: hand over the real identity so "your commits" can be told apart
     try {
-        const [, bytes] = GLib.file_get_contents(GLib.get_home_dir() + '/.gitconfig');
+        const [, bytes] = GLib.file_get_contents((GLib.getenv('REAL_HOME') || GLib.get_home_dir()) + '/.gitconfig');
         const text = new TextDecoder().decode(bytes);
         const name = /^\s*name\s*=\s*(.+)$/m.exec(text)?.[1]?.trim(), email = /^\s*email\s*=\s*(.+)$/m.exec(text)?.[1]?.trim();
         if (name) {
@@ -2743,7 +2773,8 @@ async function codepulse() {
         note(`identity ? ${e.message}`);
     }
     // the throwaway HOME makes '~' point at an empty folder: search the real ones
-    const FOLDERS = [GLib.get_home_dir() + '/Projects', GLib.get_home_dir() + '/Desktop'];
+    const HOME = GLib.getenv('REAL_HOME') || GLib.get_home_dir();
+    const FOLDERS = [HOME + '/Projects', HOME + '/Desktop'];
     const check = (condition, label) => note((condition ? 'PASS ' : 'FAIL ') + label);
     H.setProjects(FOLDERS);
     // first as the user is today: no token (Status fetches githubstatus.com live, Tree reads git)
@@ -2813,7 +2844,7 @@ async function codepulse() {
     note(`after unlock hook ${H2 ? 'present' : 'gone'} same ${H2 === H}`);
     if (!H2)
         return;
-    H2.setProjects([GLib.get_home_dir() + '/Projects', GLib.get_home_dir() + '/Desktop']);
+    H2.setProjects(FOLDERS);
     if (globalThis._codepulseIdentity)
         H2.setIdentity(...globalThis._codepulseIdentity);
     await H2.fixtures();

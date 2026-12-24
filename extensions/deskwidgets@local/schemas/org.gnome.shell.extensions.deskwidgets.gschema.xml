@@ -32,5 +32,9 @@
       <default>'{}'</default>
       <summary>Each wallpaper's own feel and bar style, as JSON: {"/path": {"feel": "auto" or "#rrggbb", "bar": "grouped"}, "default": {"bar": ...}}</summary>
     </key>
+    <key name="hidden-widgets" type="as">
+      <default>[]</default>
+      <summary>Widget kinds that are switched off (Everyday mode); their saved state is kept</summary>
+    </key>
   </schema>
 </schemalist>

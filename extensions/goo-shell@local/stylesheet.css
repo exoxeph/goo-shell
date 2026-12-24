@@ -10,3 +10,69 @@
 .goo-update-small { opacity: 0.6; font-size: 0.9em; }
 .goo-update-notes { width: 22em; color: #dddddd; }
 .goo-version { color: #8a8f94; font-size: 0.85em; }
+
+/* The cheat sheet and the screen-text panel: black, like the island. */
+.goo-shade { background-color: rgba(0, 0, 0, 0.55); }
+.goo-sheet, .goo-result {
+    background-color: #000000;
+    color: #f2f2f2;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 28px;
+    padding: 20px 22px 16px 22px;
+    spacing: 14px;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+}
+.goo-result { width: 560px; }
+.goo-search {
+    color: #ffffff;
+    background-color: #1c1c1e;
+    border: 1px solid #333336;
+    border-radius: 12px;
+    padding: 8px 12px;
+    caret-color: #ffffff;
+}
+.goo-search StLabel.hint-text { color: #8a8a8e; }
+.goo-columns { spacing: 26px; }
+.goo-column { width: 360px; spacing: 2px; }
+.goo-group { font-weight: bold; color: #9a9aa0; padding: 10px 8px 4px 8px; }
+.goo-row { spacing: 8px; border-radius: 10px; }
+.goo-name { padding: 5px 8px; border-radius: 9px; }
+.goo-name:hover, .goo-name:focus { background-color: #1c1c1e; }
+.goo-key {
+    padding: 4px 9px;
+    border-radius: 8px;
+    background-color: #2a2a2d;
+    font-size: 0.85em;
+    color: #e8e8e8;
+}
+.goo-key:hover, .goo-key:focus { background-color: #4a4a4e; }
+.goo-clash { background-color: #5a2326; color: #ffb4b8; }
+.goo-warn { color: #ff8d94; font-size: 0.8em; padding: 0 8px 4px 8px; }
+.goo-hint { color: #7c7c80; font-size: 0.85em; text-align: center; }
+.goo-text-scroll { max-height: 280px; }
+.goo-text { min-height: 90px; }
+.goo-buttons { spacing: 8px; }
+.goo-button { padding: 7px 16px; border-radius: 99px; background-color: #2a2a2d; color: #f2f2f2; }
+.goo-button:hover, .goo-button:focus { background-color: #47474b; }
+.goo-primary { background-color: #f2f2f2; color: #000000; }
+.goo-primary:hover, .goo-primary:focus { background-color: #cfcfd2; }
+.goo-pick { background-color: rgba(0, 0, 0, 0.3); }
+.goo-box { border: 2px solid #ffffff; border-radius: 4px; background-color: rgba(255, 255, 255, 0.1); }
+.goo-pick-hint { background-color: #000000; color: #ffffff; padding: 8px 16px; border-radius: 99px; }
+
+/* Additions to Isle's clipboard cards. */
+.goo-swatch { height: 26px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.25); }
+.goo-paused { background-color: #8a5a12; color: #ffffff; }
+
+/* The first-run choice. */
+.goo-title { font-size: 1.25em; font-weight: bold; }
+.goo-choices { spacing: 16px; padding-bottom: 2px; }
+.goo-sheet { padding-bottom: 22px; }
+.goo-choice { background-color: #141416; border: 2px solid #2a2a2d; border-radius: 20px; padding: 16px; }
+.goo-choice:hover, .goo-choice:focus { border-color: #f2f2f2; background-color: #1c1c1e; }
+.goo-choice-body { width: 240px; spacing: 10px; }
+.goo-picture { width: 240px; height: 132px; background-color: #2b3550; border-radius: 12px; }
+.goo-pic-island { background-color: #000000; border-radius: 0 0 9px 9px; }
+.goo-pic-card { background-color: rgba(0, 0, 0, 0.72); border-radius: 8px; }
+.goo-pic-code { background-color: #000000; border-radius: 8px; }
+.goo-pic-bar { background-color: #6fdc8c; border-radius: 3px; }

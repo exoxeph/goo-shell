@@ -848,3 +848,29 @@ export function webUrlFor(acct, apiUrl, fallbackRepo) {
     var webKind = kind === "pulls" ? "pull" : kind === "commits" ? "commit" : kind === "releases" ? "releases/tag" : kind;
     return web + "/" + parts[0] + "/" + parts[1] + "/" + webKind + "/" + parts.slice(3).join("/");
 }
+
+// Page requests never reuse a stale response, even across accounts.
+export function detail(acct, path, options, cb) {
+    if (!acct?.token)
+        return Http.noToken(cb);
+    return Http.request({..._get(acct, path, {...options, conditional: false}), text: options.text}, cb);
+}
+
+export function pages(acct, path, field, cb) {
+    const rows = [];
+    let current;
+    function read(page) {
+        current = detail(acct, path + Http.query({per_page: 100, page}), {}, res => {
+            if (!res.ok) return cb(res);
+            const list = field ? res.data?.[field] : res.data;
+            if (!Array.isArray(list)) return cb({ok: false, message: 'Invalid GitHub response'});
+            rows.push(...list);
+            if (list.length === 100 && rows.length < (res.data.total_count ?? Infinity))
+                read(page + 1);
+            else
+                cb({...res, data: rows});
+        });
+    }
+    read(1);
+    return {abort: () => current?.abort()};
+}

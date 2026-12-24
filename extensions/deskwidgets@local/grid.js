@@ -54,7 +54,16 @@ export class Grid {
         const move = menu.addAction('Move widgets', () => this.edit(!this.editing));
         menu.addAction('Hide this widget', () => this._extension.widgets.remove(id));
         menu.addAction('Widget gallery…', () => this._extension.widgets.gallery.open(id));
-        menu.addAction('Widget settings…', () => this._extension.openPreferences());
+        menu.addAction('Widget settings…', () => {
+            const goo = Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools;
+            if (goo)
+                goo.openSettings('widgets');
+            else
+                this._extension.openPreferences();
+        });
+        const sheet = () => Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools?.sheet;
+        const keys = menu.addAction('Shortcut cheat sheet', () => sheet()?.open());
+        menu.connect('open-state-changed', (_, open) => open && (keys.visible = !!sheet()));
         const item = {id, initial, animate, card, actor, done, menu, move, manager};
         this._items.set(id, item);
         actor.connect('captured-event', (_, event) => this._event(item, event));

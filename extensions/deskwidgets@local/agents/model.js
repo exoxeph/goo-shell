@@ -56,7 +56,60 @@ export function dueLabel(due, now = new Date()) {
     return day + (due.time ? ' ' + due.time : '');
 }
 export const metadata = line => marker.test(line) || since.test(line) || comment.test(line);
+export const detailsText = lines => lines.filter(s => !metadata(s)).map(s => s.slice(2)).join('\n');
+
+// A card owns exactly two leading spaces, even on empty and already indented lines.
+// Keep metadata at its boundary in the unchanged prefix or suffix. Within a
+// replacement, retain the original line slots as far as the new length allows.
+export function detailLines(original, text) {
+    const next = text ? text.split(/\r\n?|\n/).map(s => '  ' + s) : [];
+    const reserved = next.findIndex(metadata);
+    if (reserved >= 0) throw Error('Line ' + (reserved + 1) + ' is reserved for board metadata. Escape it with a backslash.');
+    if (detailsText(original) === text) return original.slice();
+    const old = original.filter(s => !metadata(s));
+    let head = 0, tail = 0;
+    const limit = Math.min(old.length, next.length);
+    while (head < limit && old[head] === next[head]) head++;
+    while (tail < limit - head && old.at(-tail - 1) === next.at(-tail - 1)) tail++;
+    const result = [];
+    let before = 0, from = 0;
+    for (const line of original) {
+        if (!metadata(line)) {
+            before++;
+            continue;
+        }
+        const at = before === old.length ? next.length : before <= head ? before :
+            before >= old.length - tail ? next.length - (old.length - before) : Math.min(before, next.length - tail);
+        while (from < at) result.push(next[from++]);
+        result.push(line);
+    }
+    return result.concat(next.slice(from));
+}
+
 export const visibleText = card => card.text.replace(work, '').replace(done, '').trim();
+// Only the visible title is editable. Preserve the exact hidden stamp and
+// working token, including an unchanged suffix after the working token.
+export function editedTitle(card, title) {
+    const visible = visibleText(card);
+    if (title === visible) return card.text;
+    const token = card.text.match(work);
+    const stamp = card.text.replace(work, '').match(done);
+    let value = title.trim();
+    // Older cards can have the working token appended after the completion stamp.
+    if (stamp && token && stamp.index < token.index)
+        return value + card.text.slice(stamp.index);
+    if (token) {
+        const suffix = card.text.slice(token.index + token[0].length).replace(done, '').trimEnd();
+        const prefix = card.text.slice(0, token.index).trimStart();
+        if (!token.index) value = token[0] + ' ' + value;
+        else if (suffix && value.endsWith(suffix))
+            value = value.slice(0, -suffix.length) + token[0] + suffix;
+        else if (value.startsWith(prefix + ' '))
+            value = prefix + token[0] + value.slice(prefix.length);
+        else value += token[0];
+    }
+    return value + (stamp?.[0] ?? '');
+}
 export const cleanTitle = card => visibleText(card).replace(assignment, '').trim();
 export const timestamp = (d = new Date()) =>
     new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -103,6 +156,6 @@ export function describe(card, column, now = Date.now()) {
     const {date: due = null, time = null} = dueOf(raw) ?? {};
     const title = raw.replace(dueTokens, '').replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, '').trim();
     return {id: identity(card), column, title: title || raw, status: card.status,
-        details: card.details.filter(s => !metadata(s)).map(s => s.slice(2)).join('\n'),
+        details: detailsText(card.details),
         tags, due, time, assignee: assignee(card), working: working(card, now), comments: comments(card)};
 }

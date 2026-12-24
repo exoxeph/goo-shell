@@ -33,6 +33,21 @@ export function store(root) {
             fs.renameSync(tmp,dest);
         } finally { fs.rmSync(tmp,{force:true}); }
     }
+    // Only a real picture is copied, so this cannot carry anything else into the notes.
+    function attach(source) {
+        if (!path.isAbsolute(source)) throw Error('Give the full path of the picture');
+        const st = fs.statSync(source);
+        if (!st.isFile() || st.size > 20 * 1024 * 1024) throw Error('Not a picture file under 20 MB');
+        const bytes = fs.readFileSync(source);
+        const hex = bytes.subarray(0, 12).toString('hex');
+        const ext = hex.startsWith('89504e470d0a1a0a') ? 'png' : hex.startsWith('ffd8ff') ? 'jpg'
+            : hex.startsWith('47494638') ? 'gif'
+                : hex.startsWith('52494646') && hex.slice(16) === '57454250' ? 'webp' : null;
+        if (!ext) throw Error('Not a PNG, JPEG, GIF or WebP picture');
+        const name = 'agent-' + randomUUID() + '.' + ext;
+        fs.writeFileSync(file('notes/attachments/' + name, true), bytes, {flag:'wx', mode:0o600});
+        return name;
+    }
     function board(name, fn) {
         if (!valid(name)) throw Error('Invalid board');
         const key = 'boards/'+name+'.md';
@@ -69,7 +84,7 @@ export function store(root) {
         fs.appendFileSync(file('boards/.activity/'+name+'.jsonl',true),
             JSON.stringify({time:Date.now(),board:name,...event})+'\n',{mode:0o600});
     }
-    return {file, read, write, board, activity};
+    return {file, read, write, board, activity, attach};
 }
 export function find(b, id) {
     const found = b.columns.flatMap(col => cards(col).filter(c => identity(c) === id).map(card => ({col,card})));

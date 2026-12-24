@@ -1,12 +1,15 @@
 import {Drawer, Editor} from './drawer.js';
+import {preview} from './preview.js';
+import {picture} from '../notes/reader.js';
+import {prose} from '../notes/prose.js';
 import {autocomplete} from './address.js';
 import {controls, settings} from './actions.js';
-import {cleanTitle, visibleText, identity, identify, metadata, working, setWorking, dueOf, dueLabel, dueState, dueTokens, setDue} from '../agents/model.js';
+import {cleanTitle, visibleText, identity, identify, editedTitle, setWorking, dueOf, dueLabel, dueState, dueTokens, setDue, valid} from '../agents/model.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import {today} from '../notes/store.js';
-import {ensure, parse, serialize, template, archive, cards, complete, newCard, insert, stamp} from './model.js';
+import {ensure, parse, serialize, template, archive, cards, complete, newCard, insert} from './model.js';
 import {add, box, button, label, wrap, scroll, mask, editor, link, conflict, spacer} from '../dashboard/ui.js';
 
 const palette = ['#bcafff', '#82d9ff', '#fbb88d', '#eb9ac5', '#8ee7b6'];
@@ -24,6 +27,27 @@ function chip(token, repo) {
     const hash = [...token].reduce((n, c) => n * 31 + c.codePointAt(0) | 0, 0);
     pill.style = 'color: ' + (date && date < today() ? '#ff727c' : palette[Math.abs(hash) % palette.length]) + ';';
     return pill;
+}
+
+// The board you were on, kept beside the boards so each notes folder has its own.
+export function lastBoard(root) {
+    try {
+        const [, bytes] = GLib.file_get_contents(root + '/boards/.last');
+        const name = new TextDecoder().decode(bytes).trim();
+        return valid(name) ? name : 'personal';
+    } catch {
+        return 'personal';
+    }
+}
+function rememberBoard(root, name) {
+    if (lastBoard(root) === name)
+        return;
+    GLib.mkdir_with_parents(root + '/boards', 0o700);
+    try {
+        GLib.file_set_contents(root + '/boards/.last', name + '\n');
+    } catch {
+        console.warn('Could not remember the board');
+    }
 }
 
 export class Board {
@@ -56,11 +80,12 @@ export class Board {
     constructor(host, screen) {
         this.screen = screen;
         this.host = host;
-        this.select('personal');
+        this.select(lastBoard(host.root));
     }
     select(name) {
         this.stop();
         this.name = name;
+        rememberBoard(this.host.root, name);
         this.index = 0;
         this.doc = this.host.document('boards/' + name + '.md');
         this.changed = reload => {
@@ -108,10 +133,13 @@ export class Board {
     save() {
         this.closeDetails(false);
         this.editing = this.menu = null;
-        for (const card of this.model.columns.flatMap(cards)) identify(card, GLib.uuid_string_random);
-        this.doc.edit(serialize(this.model), 0, this.changed);
+        this.write(0);
         this.render();
         this.focus();
+    }
+    write(delay) {
+        for (const card of this.model.columns.flatMap(cards)) identify(card, GLib.uuid_string_random);
+        this.doc.edit(serialize(this.model), delay, this.changed);
     }
     create(col, text) {
         const target = this.column(col);
@@ -219,34 +247,26 @@ export class Board {
         }
         if (this.editing || this.doc.conflict || this.doc.error)
             return;
-        const value = [visibleText(card), ...card.details.filter(t => !metadata(t))].join('\n');
-        this.editing = {column, card, value, start: value};
+        const value = visibleText(card);
+        this.editing = {column, card, value, start: value, details: card.details};
         this.index = this.columns.indexOf(column);
         if (column.items.includes(card)) this.id = card.id;
         this.drawer = new Editor(this, this.editing);
         this.address = this.drawer.address;
     }
     compose(draft) {
-        const preserved = draft.card.details.filter(metadata);
-        const active = working(draft.card);
         const input = editor(draft.value, 'Title, #tag, due date below…');
         const address = autocomplete(this.host, input);
         const apply = (column, card) => {
-            const [title, ...details] = draft.value.split('\n');
-            // a date on its own is not a card
-            if (!setDue(title, null).trim())
-                return false;
-            card.text = title.trim() + (card.text.match(stamp)?.[0] ?? '');
-            card.details = details.map(line => line.startsWith('  ') ? line : '  ' + line);
-            card.details = [...card.details.filter(t => !metadata(t)), ...preserved];
-            if (active) setWorking(card, active.agent, active.updated, active.since);
+            if (!setDue(draft.value, null).trim()) return false;
+            card.text = editedTitle(draft.card, draft.value);
+            card.details = draft.details;
             if (!column.items.includes(card)) {
                 insert(column, card);
                 if (column.name === 'Doing' || column.name === 'Blocked')
                     card.status = column.name === 'Doing' ? '/' : '!';
+                if (column.name === 'Done') complete(card, true, today());
             }
-            if (column.name === 'Done')
-                complete(card, true, today());
             return true;
         };
         // literal: keep the text here even if it starts with an unfinished @board
@@ -260,11 +280,8 @@ export class Board {
                     const doc = this.host.document('boards/' + target + '.md');
                     if (doc.dirty || doc.conflict || !doc.check()) return false;
                     const model = parse(doc.text || template);
-                    const [title, ...details] = value.split('\n');
-                    const copy = newCard(title);
-                    copy.details = details.map(s => s.startsWith('  ') ? s : '  ' + s);
-                    copy.details.push(...preserved);
-                    setWorking(copy, null);
+                    const copy = newCard(editedTitle(draft.card, value));
+                    copy.details = draft.details;
                     insert(ensure(model, 'Inbox'), copy);
                     if (!doc.edit(serialize(model), 0)) return false;
                     doc.emit(true);
@@ -289,8 +306,7 @@ export class Board {
         };
         // Stage an independent copy so a monitor event during typing prompts
         // for a decision instead of replacing the in-place editor.
-        input.clutter_text.connect('text-changed', () => {
-            draft.value = input.get_text();
+        const stage = () => {
             const column = {...draft.column, items: [...draft.column.items]};
             const card = {...draft.card};
             const index = column.items.indexOf(draft.card);
@@ -304,14 +320,32 @@ export class Board {
                 this.doc.text = this.doc.disk.text;
                 this.doc.dirty = false;
             }
+        };
+        input.clutter_text.connect('text-changed', () => {
+            const [title, ...rest] = input.get_text().split(/\r\n?|\n/);
+            if (rest.length) {
+                // A multiline paste in the title continues in the details.
+                const sheet = this.drawer.sheet;
+                const text = rest.join('\n') + (sheet.doc.text ? '\n' + sheet.doc.text : '');
+                if (!sheet.doc.accepts(text)) {
+                    input.set_text(draft.value);
+                    return;
+                }
+                input.set_text(title);
+                sheet.doc.edit(text);
+                sheet.draw();
+                return;
+            }
+            draft.value = title;
+            stage();
         });
         input.clutter_text.connect('key-press-event', (_, e) => {
-            if (e.get_key_symbol() !== Clutter.KEY_Return || e.get_state() & Clutter.ModifierType.SHIFT_MASK)
-                return false;
-            accept();
+            if (e.get_key_symbol() !== Clutter.KEY_Return) return false;
+            if (e.get_state() & Clutter.ModifierType.SHIFT_MASK) this.drawer.sheet.draw(0, 0);
+            else accept();
             return true;
         });
-        return {input, address, accept, cancel};
+        return {input, address, accept, cancel, stage};
     }
     render() {
         this.clearTicks();
@@ -384,7 +418,7 @@ export class Board {
         });
         const status = {'!': '⛔ ', '/': '◐ ', x: '✓ ', X: '✓ '}[card.status] ?? '';
         if (title.trim() || status)
-            add(tile, wrap(status + title.trim(), 'db-title'));
+            add(tile, wrap(status + prose(title.trim()).plain, 'db-title'));
         const repo = this.host.repos.find(r => r.name === this.name);
         if (tokens.length || due) {
             const gap = 5 * this.host.scale;
@@ -411,9 +445,11 @@ export class Board {
             }
             add(tile, pills);
         }
-        const checks = card.details.filter(s => /^  - \[[ xX]\]/.test(s));
-        if (checks.length)
-            add(tile, label('☑  ' + checks.filter(s => /\[[xX]\]/.test(s)).length + '/' + checks.length));
+        const {picture: shown, summary, done, total} = preview(card);
+        const thumbnail = shown && picture({host: this.host, path: this.doc.path}, shown, 90 * this.host.scale);
+        if (thumbnail) add(tile, thumbnail);
+        if (summary) add(tile, wrap(summary, 'db-label'));
+        if (total) add(tile, label('☑  ' + done + '/' + total));
         controls(this, tile, card);
         if (this.menu === card) {
             add(tile, label('MOVE TO'));

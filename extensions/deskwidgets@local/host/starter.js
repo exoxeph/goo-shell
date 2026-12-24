@@ -5,6 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {VERTICAL} from '../box.js';
 import {Signals} from '../signals.js';
+import {iconFor} from './catalog.js';
 
 export function row(parent, vertical = false, style_class = 'dw-strip') {
     const child = new St.BoxLayout({style_class, ...(vertical && VERTICAL)});
@@ -32,7 +33,7 @@ export function starter(context, start) {
     const actor = new St.BoxLayout({...VERTICAL, reactive: true,
         style_class: 'dw-card dw-starter dw-' + size});
     const header = row(actor, false, 'dw-caption');
-    header.add_child(new St.Icon({icon_name: entry.icon, icon_size: 22}));
+    header.add_child(iconFor(entry, 22));
     text(header, entry.name.toUpperCase(), 'dw-heading').x_expand = true;
     const body = row(actor, true, 'dw-body');
     const small = size === 'small';

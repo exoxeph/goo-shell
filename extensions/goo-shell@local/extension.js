@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Updates from './updates.js';
 import {UpdateButton} from './button.js';
+import {Tools} from './tools/tools.js';
 
 export default class GooShell extends Extension {
     enable() {
@@ -25,6 +26,7 @@ export default class GooShell extends Extension {
             this._settings.connect('changed::latest-version', () => this._show()),
         ];
         this._show();
+        this.tools = new Tools(this, this._settings);
         // Not at once: the network is often not up yet at login.
         this._wait(60);
     }
@@ -100,6 +102,8 @@ export default class GooShell extends Extension {
     }
 
     disable() {
+        this.tools.destroy();
+        this.tools = null;
         GLib.source_remove(this._timer);
         this._cancel.cancel();
         this._session.abort();

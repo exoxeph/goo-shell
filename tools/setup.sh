@@ -142,6 +142,8 @@ install() {
     dependencies
     echo
     if $update; then sh "$here/tools/install.sh"; else sh "$here/tools/install.sh" --enable-all; fi
+    # a fresh install only: ask Everyday or Developer at the next login. Updates keep the setup as it is.
+    $update || dconf write /org/gnome/shell/extensions/goo-shell/first-run true
 
     present=
     for uuid in isle@zickrian.github.io $(for d in $deps; do echo "${d%:*}"; done); do
@@ -168,6 +170,11 @@ uninstall() {
     echo "This removes goo-shell's add-ons and puts your settings and files back as they were before it."
     echo "Your notes, and the other add-ons it installed (Isle, Open Bar...), stay."
     ask "Uninstall?" Y || { echo "Nothing was changed."; exit 0; }
+    # app colours go back first, while Goo Shell is still running to do it
+    if [ -n "$(dconf read /org/gnome/shell/extensions/goo-shell/accent-saved)" ]; then
+        for app in gtk terminal vscode; do dconf write "/org/gnome/shell/extensions/goo-shell/accent-$app" false; done
+        sleep 2
+    fi
 
     if [ -f "$backup/settings" ]; then
         while IFS="$tab" read -r k v; do

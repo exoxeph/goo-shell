@@ -19,8 +19,8 @@ export function position(saved, width, height, snap = false) {
 }
 
 // Preferred slots in the five-column Floating islands layout. Existing positions always win.
-const slots = {clock: [0, 0], weather: [1, 0], today: [3, 0], calendar: [3, 1],
-    system: [4, 1], music: [3, 2], sticky: [0, 2]};
+const slots = {clock: [1, 0], weather: [2, 0], today: [3, 0], calendar: [3, 1],
+    system: [4, 1], music: [3, 2], sticky: [1, 2]};
 
 export function freeSpot(width, height, area, others, type) {
     const fits = (x, y) => x >= 0 && y >= 0 && x + width <= area.width && y + height <= area.height &&

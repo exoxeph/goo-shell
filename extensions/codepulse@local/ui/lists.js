@@ -7,6 +7,7 @@ import St from 'gi://St';
 import * as Contract from '../lib/contract.js';
 import * as Fmt from '../lib/format.js';
 import * as Forge from '../lib/forge.js';
+import {boardButton} from './board.js';
 import * as W from './widgets.js';
 
 const ICON = {
@@ -67,7 +68,7 @@ function chips(defs, current, onPick) {
 
 function signedOut(ctx) {
     return W.placeholder('Sign in to GitHub in settings',
-        'Paste a read-only token (notifications, repo read, read:org, read:user). It is kept in GNOME Keyring. ' +
+        'Paste a token (notifications, repo including writes, read:org, read:user). It is kept in GNOME Keyring. ' +
         'Tree and Status work without it.', 'dialog-password-symbolic', 'Open settings', () => ctx.openPrefs());
 }
 
@@ -141,7 +142,9 @@ export class InboxTab extends ListTab {
         const add = it => list.add_child(itemRow(it, {
             icon: ICON[it.reason] ?? 'mail-unread-symbolic',
             pills: [W.pill(it.label, it.unread ? (it.counts ? 'blue' : W.TONE[it.tone]) : 'grey')],
-            onClick: () => W.openUrl(it.url),
+            onClick: () => it.raw?.subject?.type === 'PullRequest'
+                ? this.ctx.openPage(it) : it.raw?.subject?.type === 'Issue'
+                    ? this.ctx.openPage({...it, kind: 'issue'}) : W.openUrl(it.url),
         }));
         fresh.forEach(add);
         if (fresh.length && older.length)
@@ -171,6 +174,7 @@ export class ActionsTab extends ListTab {
                 icon: runIcon(it), selected: isOpen,
                 pills: [W.pill(it.label, W.TONE[it.tone])],
                 onClick: () => {
+                    if (it.runId) return this.ctx.openPage(it);
                     this.open = isOpen ? '' : it.id;
                     this.confirm = '';
                     this.ctx.rerender();
@@ -247,7 +251,7 @@ export class PullsTab extends ListTab {
             icon: pullIcon(it),
             pills: [it.reviewRequested ? W.pill('review asked', 'purple') : it.yours ? W.pill('your PR', 'blue') : null,
                 it.draft ? W.pill('draft', 'grey') : null, it.duplicate ? W.pill('in inbox', 'grey') : null].filter(Boolean),
-            onClick: () => W.openUrl(it.url),
+            onClick: () => this.ctx.openPage(it),
         }));
         for (const [title, group] of [['Awaiting your review', review], ['Yours', mine], ['Other', other]]) {
             if (!group.length)
@@ -259,6 +263,10 @@ export class PullsTab extends ListTab {
 }
 
 export class IssuesTab extends ListTab {
+    tabBarExtra() {
+        return this.engine.configured ? W.button('New issue', 'cp-button-primary', () => this.ctx.openPage({})) : null;
+    }
+
     slot = 'search';
     emptyText = 'No open issues involving you';
     emptyIcon = 'emblem-ok-symbolic';
@@ -277,10 +285,13 @@ export class IssuesTab extends ListTab {
             const pills = [W.pill(it.label, W.TONE[it.tone])];
             if (it.detail)
                 pills.push(W.pill(it.detail, 'grey'));
-            list.add_child(itemRow(Object.assign({}, it, {additions: null, deletions: null, detail: ''}), {
+            const row = W.box('cp-item-meta');
+            list.add_child(row);
+            row.add_child(itemRow(Object.assign({}, it, {additions: null, deletions: null, detail: ''}), {
                 icon: it.assigned ? 'avatar-default-symbolic' : 'dialog-information-symbolic', pills,
-                onClick: () => W.openUrl(it.url),
+                onClick: () => this.ctx.openPage(it),
             }));
+            boardButton(row, this.ctx.view, {...it.raw, url: it.url, title: it.title});
         }
     }
 }

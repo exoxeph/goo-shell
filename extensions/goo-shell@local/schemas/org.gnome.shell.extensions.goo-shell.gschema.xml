@@ -14,5 +14,49 @@
       <default>''</default>
       <summary>The latest release GitHub named</summary>
     </key>
+    <key name="cheatsheet" type="as">
+      <default>['&lt;Super&gt;slash']</default>
+      <summary>Open the shortcut cheat sheet</summary>
+    </key>
+    <key name="cheatsheet-seen" type="b">
+      <default>false</default>
+      <summary>The cheat sheet has been shown once after installing</summary>
+    </key>
+    <key name="clipboard" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;v']</default>
+      <summary>Open the island's clipboard history, ready for the arrows and Enter</summary>
+    </key>
+    <key name="clip-paused-until" type="x">
+      <default>0</default>
+      <summary>Clipboard history keeps nothing until then, in seconds since 1970</summary>
+    </key>
+    <key name="open-page" type="s">
+      <default>''</default>
+      <summary>The settings page to show when the window next opens</summary>
+    </key>
+    <key name="mode" type="s">
+      <default>''</default>
+      <summary>everyday or developer; empty on installs from before there was a choice</summary>
+    </key>
+    <key name="first-run" type="b">
+      <default>false</default>
+      <summary>Set by a fresh install only: ask Everyday or Developer once</summary>
+    </key>
+    <key name="accent-gtk" type="b">
+      <default>false</default>
+      <summary>Match GNOME apps to the wallpaper colour</summary>
+    </key>
+    <key name="accent-terminal" type="b">
+      <default>false</default>
+      <summary>Match the terminal cursor and highlight to the wallpaper colour</summary>
+    </key>
+    <key name="accent-vscode" type="b">
+      <default>false</default>
+      <summary>Match VS Code accent to the wallpaper colour</summary>
+    </key>
+    <key name="accent-saved" type="s">
+      <default>''</default>
+      <summary>What was there before the colour switches changed it</summary>
+    </key>
   </schema>
 </schemalist>

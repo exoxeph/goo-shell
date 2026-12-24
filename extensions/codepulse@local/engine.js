@@ -103,6 +103,8 @@ export class Engine {
 
     // ── accounts ────────────────────────────────────────────────────────────
 
+    get generation() { return this._gen; }
+
     get accounts() {
         return Forge.active(this.token ? [Forge.normalise({id: 'github', provider: 'github', token: this.token})] : [], '');
     }

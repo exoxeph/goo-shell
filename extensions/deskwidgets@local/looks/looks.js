@@ -42,8 +42,11 @@ export class Looks {
         this.signals.on(this.background, 'changed::picture-uri-dark', () => this.guard(() => this._used()));
         // re-read on every change, so looks set from outside (dconf, a restore) are not overwritten by an old copy
         this.signals.on(settings, 'changed::wallpaper-looks', () => this.guard(() => {
+            const before = this.feel;
             this.saved = this._load();
             this.changed();
+            if (this.feel !== before)
+                this.accent().then(applyFeel).catch(e => console.warn('deskwidgets: ' + e.message));
         }));
         this.saved = this._load();
         // the bar style in use before any wallpaper had its own

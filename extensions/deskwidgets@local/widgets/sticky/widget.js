@@ -8,7 +8,7 @@ import {scroll} from '../../dashboard/ui.js';
 import {VERTICAL} from '../../box.js';
 import {dueOf, dueState, dueLabel, dueTokens} from '../../agents/model.js';
 import {inked, dots, penColor} from '../../notes/paint.js';
-import {listNotes, newNote, lines} from '../../notes/library.js';
+import {listNotes, newNote, lines, previewLines} from '../../notes/library.js';
 import {parse} from '../../notes/ink.js';
 import {fileAt} from '../../notes/store.js';
 
@@ -73,7 +73,7 @@ export function create(context) {
                 let all = [];
                 try {
                     const [, data] = fileAt(dashboard.root, path).load_contents(null);
-                    all = lines(new TextDecoder().decode(data.subarray(0, 4000))).filter(l => l.plain.trim());
+                    all = previewLines(data);
                 } catch { continue; }
                 const card = new St.Button({style_class: 'dw-note-card', can_focus: !preview, x_expand: true,
                     accessible_name: 'Open ' + path});
@@ -169,7 +169,7 @@ export function create(context) {
             lines(doc.text).forEach((line, i) => {
                 position += Array.from(parse(source[i]).text).length;
                 const at = position++;
-                const tick = source[i].match(item) ? /\[[xX]\]/.test(source[i]) : null;
+                const tick = !line.code && source[i].match(item) ? /\[[xX]\]/.test(source[i]) : null;
                 const due = dueOf(line.plain);
                 if (!line.plain.trim() && tick === null) {
                     read.add_child(new St.Widget({style_class: 'dw-gap'}));
@@ -192,7 +192,7 @@ export function create(context) {
                     holder.add_child(box);
                     if (tick)
                         markup = '<s>' + markup + '</s>';
-                } else if (/^\s*[-*] /.test(source[i])) {
+                } else if (!line.code && /^\s*[-*] /.test(source[i])) {
                     markup = '•  ' + markup;
                 }
                 const words = new St.Button({style_class: 'dw-words' + (tick ? ' dw-faded' : ''), x_expand: true,

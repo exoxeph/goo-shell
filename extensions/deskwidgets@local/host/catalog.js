@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import St from 'gi://St';
 
 const flags = Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS;
 const valid = /^[a-z][a-z0-9-]{0,47}$/;
@@ -58,4 +59,12 @@ export function discover(root, userRoot = null) {
         }
     }
     return entries;
+}
+
+// Built-ins carry their own line icons; other widgets name one from the icon theme.
+export function iconFor(entry, size) {
+    const own = entry.builtin && Gio.File.new_for_uri(import.meta.url).get_parent().get_parent()
+        .resolve_relative_path('icons/widgets/' + entry.id + '-symbolic.svg');
+    return new St.Icon({icon_size: size, ...(own && own.query_exists(null)
+        ? {gicon: new Gio.FileIcon({file: own})} : {icon_name: entry.icon ?? 'dialog-warning-symbolic'})});
 }

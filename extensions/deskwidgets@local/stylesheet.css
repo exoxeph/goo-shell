@@ -184,7 +184,8 @@
     border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 12px 48px rgba(0, 0, 0, 0.85); }
 .dw-gallery-columns { spacing: 40px; }
 .dw-gallery-title { font-size: 38px; font-weight: 650; letter-spacing: -1px; }
-.dw-catalog { spacing: 3px; }
+.dw-catalog { spacing: 5px; }
+.dw-gallery-columns .dw-choice { font-size: 16px; }
 .dw-catalog .dw-choice { padding: 13px 15px; background-color: transparent; }
 .dw-catalog .dw-choice:hover { background-color: #242426; }
 .dw-option { font-size: 18px; }
@@ -258,3 +259,26 @@
 
 .dw-bars { spacing: 3px; }
 .dw-bar-level { width: 4px; border-radius: 2px; }
+
+/* Markdown paper and floating controls */
+.md-sheet { spacing: 3px; padding: 8px 10px 32px; }
+.md-slot { spacing: 8px; }
+.md-lines { spacing: 4px; }
+.md-line { spacing: 8px; }
+.md-read { border-radius: 10px; padding: 3px 6px; }
+.md-read:hover, .md-read:focus { background-color: #1b1b20; }
+.md-heading { padding-top: 8px; }
+.md-blank .md-read { min-height: 7px; padding: 1px; }
+.md-check { width: 17px; height: 17px; border: 1px solid #9292a0; border-radius: 6px; }
+.md-check:hover { border-color: white; }
+.md-done { background-color: #a997ff; color: #171520; border-color: #a997ff; }
+.md-rule { height: 1px; background-color: #41414a; margin: 8px 0; }
+.md-quote, .md-callout { border-left: 3px solid #a995ff; padding: 6px 12px; }
+.md-callout { background-color: #272239; border-radius: 10px; }
+.md-code, .md-tools { background-color: #1b1b21; border-radius: 16px; padding: 12px; spacing: 8px; }
+.md-tools { border: 1px solid #41414d; box-shadow: 0 4px 10px rgba(0,0,0,0.25); }
+.md-tools .db-button { padding: 10px 14px; background-color: #303038; }
+.md-tools .db-button:hover { background-color: #484454; }
+.md-cell { padding: 7px; border-bottom: 1px solid #373740; }
+
+.md-full { background-color: rgba(0, 0, 0, 0.88); }

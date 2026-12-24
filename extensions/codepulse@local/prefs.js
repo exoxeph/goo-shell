@@ -26,7 +26,7 @@ export default class Preferences extends ExtensionPreferences {
         const account = new Adw.PreferencesGroup({
             title: 'GitHub',
             description: 'Create a classic token at github.com/settings/tokens with the scopes notifications, ' +
-                'repo, read:org and read:user. It is kept in GNOME Keyring, never in a settings file. ' +
+                'repo (includes writes), read:org and read:user. It is kept in GNOME Keyring, never in a settings file. ' +
                 'The Tree and Status tabs work without it.',
         });
         page.add(account);

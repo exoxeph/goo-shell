@@ -2,6 +2,13 @@ import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Soup from 'gi://Soup?version=3.0';
 import * as Updates from './updates.js';
+import {readable} from './colours.js';
+import {MODES, plan} from './modes.js';
+import {PARTS, pagesOf} from './pages/parts.js';
+import {setAddon} from './pages/addons.js';
+import {sharePage} from './pages/share.js';
+import {shortcutsPage} from './pages/shortcuts.js';
+import {settingsFor} from './tools/keys.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
@@ -78,13 +85,16 @@ function loadSettings(uuid, path) {
 }
 
 class Controller {
-    constructor(window, first) {
+    constructor(window, first, top = () => []) {
         this.window = window;
         window.title = 'Goo Shell';
-        const page = new Adw.PreferencesPage({title: 'Goo Shell'});
+        const page = this.page = new Adw.PreferencesPage({name: 'home', title: 'Goo Shell',
+            icon_name: 'preferences-system-symbolic'});
         window.add(page);
         page.add(first);
         this.entries = new Map();
+        for (const group of top(this))
+            page.add(group);
         this.cancel = new Gio.Cancellable();
         this.bus = Gio.DBus.session;
 
@@ -327,9 +337,143 @@ function updatesGroup(window, settings, version) {
     return group;
 }
 
+// Everyday or Developer: what changes is listed before anything does.
+function modeGroup(controller, settings) {
+    const group = new Adw.PreferencesGroup({title: 'How you use this computer'});
+    const ticks = {};
+    const show = () => {
+        for (const [mode, tick] of Object.entries(ticks))
+            tick.visible = settings.get_string('mode') === mode;
+    };
+    for (const [mode, {title, line}] of Object.entries(MODES)) {
+        const row = new Adw.ActionRow({title, subtitle: line, activatable: true});
+        ticks[mode] = new Gtk.Image({icon_name: 'object-select-symbolic'});
+        row.add_suffix(ticks[mode]);
+        row.connect('activated', () => {
+            const {on, off, hidden} = plan(mode);
+            const entries = [...controller.entries.values()].filter(e => e.row.sensitive &&
+                (on.includes(e.uuid) && !e.active || off.includes(e.uuid) && e.active));
+            const dialog = new Adw.MessageDialog({transient_for: controller.window, modal: true, heading: title,
+                body: [...entries.map(e => `• Switch ${e.active ? 'off' : 'on'} ${e.title}`),
+                    hidden.length ? '• Hide the GitHub and System widgets' : '• Show the GitHub and System widgets',
+                    '', 'Your notes, tokens and widget layout are kept.'].join('\n')});
+            dialog.add_response('cancel', 'Cancel');
+            dialog.add_response('apply', 'Apply');
+            dialog.close_response = 'cancel';
+            dialog.set_response_appearance('apply', Adw.ResponseAppearance.SUGGESTED);
+            dialog.connect('response', async (_, response) => {
+                if (response !== 'apply')
+                    return;
+                settingsFor('org.gnome.shell.extensions.deskwidgets')?.set_strv('hidden-widgets', hidden);
+                settings.set_string('mode', mode);
+                for (const entry of entries)
+                    await controller.toggle(entry, !entry.active);
+            });
+            dialog.present();
+        });
+        group.add(row);
+    }
+    const changed = settings.connect('changed::mode', show);
+    controller.window.connect('close-request', () => {
+        settings.disconnect(changed);
+        return false;
+    });
+    show();
+    return group;
+}
+
+// The wallpaper's colour in other apps: each off until switched on.
+function coloursGroup(window, settings) {
+    let accent = null;
+    try {
+        const [, bytes] = GLib.file_get_contents(`${GLib.get_user_config_dir()}/goo-accent`);
+        const text = new TextDecoder().decode(bytes).trim();
+        if (/^#[0-9a-f]{6}$/i.test(text))
+            accent = readable(text).colour;
+    } catch {
+        // no colour chosen yet
+    }
+    const group = new Adw.PreferencesGroup({title: 'Match apps to the wallpaper',
+        description: 'Only the accent colour. The shell stays black. Switching one off puts back what was there.'});
+    if (accent) {
+        const swatch = new Gtk.DrawingArea({content_width: 64, content_height: 20, valign: Gtk.Align.CENTER});
+        const [r, g, b] = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16) / 255);
+        swatch.set_draw_func((_, cr, width, height) => {
+            cr.setSourceRGB(r, g, b);
+            cr.arc(height / 2, height / 2, height / 2, Math.PI / 2, 3 * Math.PI / 2);
+            cr.arc(width - height / 2, height / 2, height / 2, -Math.PI / 2, Math.PI / 2);
+            cr.fill();
+            cr.$dispose();
+        });
+        const row = new Adw.ActionRow({title: 'The colour now', subtitle: accent});
+        row.add_suffix(swatch);
+        group.add(row);
+    }
+    for (const [key, title, subtitle] of [
+        ['accent-gtk', 'GNOME apps', 'The nearest of Zorin’s own theme colours'],
+        ['accent-terminal', 'Terminal', 'Cursor and selection in GNOME Terminal'],
+        ['accent-vscode', 'VS Code', 'Buttons, cursor and highlights; only its own lines in your settings file'],
+    ]) {
+        const row = new Adw.SwitchRow({title, subtitle});
+        settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(row);
+    }
+    return group;
+}
+
 export default class GooPreferences extends ExtensionPreferences {
-    fillPreferencesWindow(window) {
-        new Controller(window, updatesGroup(window, this.getSettings(Updates.SCHEMA),
-            Updates.installedVersion(this.dir, this.metadata['version-name'])));
+    async fillPreferencesWindow(window) {
+        const settings = this.getSettings(Updates.SCHEMA);
+        const controller = new Controller(window, updatesGroup(window, settings,
+            Updates.installedVersion(this.dir, this.metadata['version-name'])),
+        me => [modeGroup(me, settings), coloursGroup(window, settings)]);
+        // GNOME's add-on windows come with search switched off
+        window.search_enabled = true;
+        window.add(shortcutsPage(window));
+        for (const [uuid, name, title, icon] of PARTS) {
+            try {
+                const pages = await pagesOf(uuid, window);
+                // one page carries the name the rest of Goo Shell opens it by
+                const main = pages.find(page => page.title === title) ?? pages[0];
+                pages.forEach(page => {
+                    if (page === main)
+                        page.name = name;
+                    page.title = pages.length > 1 ? page.title || title : title;
+                    page.icon_name ||= icon;
+                    window.add(page);
+                });
+            } catch (error) {
+                console.warn(`goo-shell: ${uuid} settings could not be shown here: ${error.message}`);
+            }
+        }
+        window.add(sharePage({window, names: Object.fromEntries([...controller.entries.values()].map(e => [e.uuid, e.title])),
+            toast: message => controller.toast(message),
+            states: async () => {
+                const states = {};
+                for (const uuid of controller.entries.keys()) {
+                    const info = await controller.call('GetExtensionInfo', uuid);
+                    if (info.uuid && info.state !== UNINSTALLED)
+                        states[uuid] = info.state === ACTIVE;
+                }
+                return states;
+            },
+            setAddon}));
+        // after the parts, which each ask for their own size
+        window.set_default_size(900, 780);
+
+        const go = () => {
+            const page = settings.get_string('open-page');
+            if (page) {
+                // a page that is not there (GNOME's own shortcuts) lands on the list of them all
+                window.set_visible_page_name(page === 'system-shortcuts' ? 'shortcuts' : page);
+                settings.set_string('open-page', '');
+            }
+        };
+        const opened = settings.connect('changed::open-page', go);
+        window.connect('close-request', () => {
+            settings.disconnect(opened);
+            return false;
+        });
+        go();
     }
 }

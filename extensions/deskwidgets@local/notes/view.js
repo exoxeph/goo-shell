@@ -4,10 +4,11 @@ import St from 'gi://St';
 import Pango from 'gi://Pango';
 import {VERTICAL} from '../box.js';
 import {timeout, fileAt} from './store.js';
-import {inked, dots} from './paint.js';
-import {listNotes, newNote, summary, lines as inkLines} from './library.js';
+import {Sheet} from './editor.js';
+import {dots} from './paint.js';
+import {listNotes, newNote, summary} from './library.js';
 import {search} from './search.js';
-import {add, box, label, button, link, wrap, scroll, editor, paper, conflict, mask, spacer} from '../dashboard/ui.js';
+import {add, box, label, button, wrap, scroll, conflict, mask, spacer} from '../dashboard/ui.js';
 
 export class Notes {
     actor = box(true, 'db-panel', {reactive: true});
@@ -44,7 +45,6 @@ export class Notes {
     wall() {
         add(this.actor, add(box(), label('NOTES', 'db-heading'), spacer(), button('Find', () => this.find()),
             button('+ New note', () => {
-                this.preview = false;
                 this.select(newNote());
                 this.entry?.grab_key_focus();
             }, 'db-button db-active')));
@@ -78,11 +78,10 @@ export class Notes {
     render() {
         this.cancel();
         this.actor.destroy_all_children();
-        this.entry = null;
+        this.sheet = this.entry = null;
         const {doc, path} = this;
         if (!path)
             return this.wall();
-        let note = null;
         const bin = button('Delete', () => {
             if (!this.binning) {
                 this.binning = true;
@@ -98,14 +97,13 @@ export class Notes {
             this.select(null);
         });
         this.binning = false;
+        this.mode = button('Edit all', () => this.sheet.toggle());
+        this.mode.visible = !this.host.hidden;
         add(this.actor, add(box(), button('‹ Notes', () => this.select(null)), spacer(),
             button('Aa', () => {
                 this.mono = !this.mono;
                 this.render();
-            }), button(this.preview ? 'Edit' : 'Preview', () => {
-                this.preview = !this.preview;
-                this.render();
-            }), bin));
+            }), this.mode, bin));
         if (this.host.hidden) {
             add(this.actor, mask(), mask(), mask());
             return;
@@ -113,43 +111,15 @@ export class Notes {
         this.warning = doc.conflict || doc.error;
         if (this.warning)
             add(this.actor, conflict(doc));
-        if (!this.preview) {
-            add(this.actor, dots(() => note));
-            const entry = this.entry = editor('', 'Write a note…', this.mono);
-            note = inked(entry, doc, {origin: this.changed});
-            add(this.actor, paper(entry));
-            return;
-        }
-        const content = box(true);
-        add(this.actor, scroll(content));
-        const source = doc.text.split('\n');
-        inkLines(doc.text).forEach(({plain, markup}, i) => {
-            const line = source[i];
-            const title = /^#+\s+/.test(line);
-            const row = wrap('', title ? 'db-title' : 'db-prose');
-            row.clutter_text.set_markup(markup.replace(/`([^`]+)`/g, '<tt>$1</tt>'));
-            if (/^\s*[-*] \[[ xX]\]/.test(line)) {
-                const tick = new St.Button({style_class: 'db-button', can_focus: true, child: row,
-                    accessible_name: 'Tick ' + plain});
-                tick.connect('clicked', () => {
-                    source[i] = line.replace(/\[(.)\]/, (_, mark) => mark === ' ' ? '[x]' : '[ ]');
-                    doc.edit(source.join('\n'), 600, this.changed);
-                    this.render();
-                });
-                add(content, tick);
-                return;
-            }
-            add(content, row);
-            for (const url of plain.match(/https?:\/\/[^\s)]+/g) ?? [])
-                add(content, link('↗ ' + url, url));
-        });
+        add(this.actor, dots(() => this.sheet));
+        this.sheet = new Sheet(this);
     }
     find() {
         if (this.host.hidden)
             return;
         this.cancel();
         this.actor.destroy_all_children();
-        this.entry = null;
+        this.sheet = this.entry = null;
         const entry = new St.Entry({hint_text: 'Search notes…', x_expand: true, can_focus: true});
         const results = box(true);
         add(this.actor, add(box(), entry, button('Back', () => this.render())), scroll(results));

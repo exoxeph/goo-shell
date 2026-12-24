@@ -9,7 +9,7 @@ const names = ['white', 'violet', 'pink', 'orange', 'yellow', 'green', 'teal', '
 let pen = null; // shared by every note until the shell restarts
 
 const bytes = new TextEncoder();
-function attributes(text, ink) {
+export function attributes(text, ink) {
     const list = new Pango.AttrList();
     const chars = Array.from(text);
     for (const [start, end, color] of runs(ink)) {

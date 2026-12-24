@@ -152,11 +152,16 @@ function _envelope(over) {
  * opts: { url, method, token, scheme, body, accept, headers, conditional, cacheKey }
  * Returns a handle `{abort(), done}`; an aborted request never calls back.
  */
+let fake;
+export function testTransport(fn) {
+    if (GLib.getenv('SHOT_OUT') !== null) fake = fn;
+}
+
 export function request(opts, cb) {
     const method = opts.method || 'GET';
     const url = opts.url;
     const key = opts.cacheKey || url;
-    const conditional = opts.conditional !== false && method === 'GET';
+    const conditional = !opts.text && opts.conditional !== false && method === 'GET';
     const cached = conditional ? _cache[key] : null;
     const handle = {done: false, cancellable: new Gio.Cancellable(), abort() {
         if (this.done)
@@ -164,6 +169,7 @@ export function request(opts, cb) {
         this.done = true;
         _live.delete(this);
         this.cancellable.cancel();
+        this.redirect?.abort();
     }};
     const finish = res => {
         if (handle.done)
@@ -194,6 +200,8 @@ export function request(opts, cb) {
         return handle;
     }
     const h = msg.get_request_headers();
+    if (opts.text || method !== 'GET')
+        msg.add_flags(Soup.MessageFlags.NO_REDIRECT);
     h.replace('Accept', opts.accept || 'application/json');
     if (opts.token)
         h.replace('Authorization', `${opts.scheme || 'Bearer'} ${opts.token}`);
@@ -211,6 +219,61 @@ export function request(opts, cb) {
     }
 
     _live.add(handle);
+    const cap = 4 * 1024 * 1024;
+    function receive(status, data, location) {
+        if (handle.done) return;
+        if (opts.text && status >= 300 && status < 400 && /^https:\/\//i.test(location) && !opts.redirected) {
+            handle.redirect = request({url: location, text: true, conditional: false, redirected: true},
+                finish);
+            return;
+        }
+        const ok = status >= 200 && status < 300;
+        finish(_envelope({status, ok, data: ok ? data : null, message: data?.message || ''}));
+    }
+    if (fake) {
+        const reply = fake({method, url, body: opts.body, authorization: h.get_one('Authorization'),
+            conditional}) ?? {status: 404};
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            receive(reply.status ?? 200, reply.data, reply.location);
+            return GLib.SOURCE_REMOVE;
+        });
+        return handle;
+    }
+    if (opts.text) {
+        const fail = () => finish(_envelope({error: ERR.OFFLINE}));
+        _session.send_async(msg, GLib.PRIORITY_DEFAULT, handle.cancellable, (session, result) => {
+            let stream;
+            try {
+                stream = session.send_finish(result);
+            } catch { return fail(); }
+            const status = msg.get_status();
+            if (status !== 200 || handle.done) {
+                stream.close(null);
+                receive(status, null, _header(msg, 'Location'));
+                return;
+            }
+            const buffer = new Uint8Array(cap);
+            let used = 0;
+            function read() {
+                stream.read_bytes_async(Math.min(65536, cap - used), GLib.PRIORITY_DEFAULT,
+                    handle.cancellable, (_, result) => {
+                        try {
+                            const chunk = stream.read_bytes_finish(result).get_data();
+                            if (chunk?.length && !handle.done) {
+                                buffer.set(chunk, used);
+                                used += chunk.length;
+                                if (used < cap) return read();
+                            }
+                            stream.close(null);
+                            if (!handle.done)
+                                receive(status, new TextDecoder().decode(buffer.subarray(0, used)));
+                        } catch { fail(); }
+                    });
+            }
+            read();
+        });
+        return handle;
+    }
     _session.send_and_read_async(msg, GLib.PRIORITY_DEFAULT, handle.cancellable, (session, result) => {
         let text = '';
         try {

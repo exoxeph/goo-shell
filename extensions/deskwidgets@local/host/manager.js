@@ -68,6 +68,16 @@ export class Widgets {
             if (!this.catalog.get(item.id)?.legacy)
                 this.mount(item, false);
         }
+        // Switched off or back on by the Everyday / Developer choice.
+        this.signals.on(preferences, 'changed::hidden-widgets', () => {
+            const hidden = preferences.get_strv('hidden-widgets');
+            for (const item of this.items.values()) {
+                if (hidden.includes(item.type))
+                    this.unmount(item.id);
+                else if (!this.live.has(item.id) && !this.catalog.get(item.id)?.legacy)
+                    this.mount(item, true);
+            }
+        });
         this.monitor = global.backend?.get_core_idle_monitor?.() ?? Meta.IdleMonitor?.get_core?.();
         if (this.monitor) {
             this.watch = this.monitor.add_idle_watch(60000, () => {
@@ -218,6 +228,8 @@ export class Widgets {
     mount(item, animate) {
         const {id, type} = item;
         this.unmount(id);
+        if (this.preferences.get_strv('hidden-widgets').includes(type))
+            return;
         const slot = {item};
         this.live.set(id, slot);
         const current = () => this.live.get(id) === slot;

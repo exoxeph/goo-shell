@@ -125,6 +125,29 @@ It also has a speed test and a one-click Wi-Fi reset. The card sits on the deskt
 This card counts the system, Snap and Flatpak updates that are waiting and lists the biggest first. It only counts and
 shows them: installing is always left to Zorin's own updater.
 
+### Widgets · `deskwidgets`
+
+Black cards on the desktop that you pick yourself. Open the **widget gallery** from the Widgets tab in Isle Home, or
+right-click the board button. Each card comes in two or three sizes, and you can add the same one twice.
+
+| Widget | What it shows |
+|---|---|
+| Clock | Time, date and a second time zone |
+| Calendar | The month and today's events |
+| Weather | Now and the next hours |
+| Music | Cover, title, play and skip |
+| Today | Cards due today from your boards |
+| Sticky note | One of your notes |
+| GitHub | Reviews waiting for you and failed builds |
+| System | CPU, memory, battery and temperature |
+| Wi-Fi | The Wi-Fi doctor above |
+| Updates | The Updates card above |
+
+You can [write your own](examples/widgets.md): a folder with two files, or a script that prints text. Other people's
+widgets ask before they run.
+
+**Installed before widgets existed?** Run the [install command](#install) again, then log out and back in.
+
 ### Code: GitHub at a glance, plus your branch tree · `codepulse`
 <img src="assets/showcase/13-code.webp" alt="Code widget" width="100%">
 
@@ -156,6 +179,17 @@ While your screen is being shared (Meet, Discord, OBS…), the dashboard hides e
 capture still works, with the text you type masked.
 
 ---
+
+### Island tools · `goo-shell`
+
+- **Shortcut cheat sheet** (`Super`+`/`): every shortcut from your live settings, with keys used twice marked.
+- **Screenshots in notes and cards:** copy a screenshot and press `Ctrl`+`V` in a note or card. Agents can attach pictures too.
+- **Clipboard history** (`Super`+`Shift`+`V`): Isle's history, plus save to a note or a card, pause for an hour and colour swatches. Isle keeps it on disk; Vicinae keeps its own too, which the pause does not cover.
+- **Search and commands** in Vicinae: your notes, cards and GitHub projects, plus lock, dark mode, new note and the rest.
+
+### One place for settings · `goo-shell`
+
+The gear in Isle Home asks which you want: Isle's settings or Goo Shell's, where every add-on is, with search. Choose **Everyday** or **Developer**, save your setup to one file (no tokens, notes, folders or Wi-Fi names) and load it with a preview and undo, and match GNOME apps, the terminal and VS Code to the wallpaper's colour (each off until you switch it on).
 
 ## How it fits together
 
@@ -200,7 +234,7 @@ capture still works, with the text you type masked.
 | `extensions/barstats@local` | CPU, temperature, RAM, disk and network in the taskbar |
 | `extensions/notchlaunch@local` | The Super key opens the launcher out of the notch |
 | `extensions/islehome@local` | The control centre in Isle's Home |
-| `extensions/deskwidgets@local` | Desktop widgets (Wi-Fi doctor, Updates), the dashboard (notes and board), and the `notes` MCP server |
+| `extensions/deskwidgets@local` | The widgets and their gallery, the dashboard (notes and board), and the `notes` MCP server |
 | `extensions/codepulse@local` | The GitHub badge and the repo tree (a GNOME port of Gitpulse, MIT) |
 | `greeter/` | The login screen: the goo greeter add-on and the login-screen theme |
 | `config/` | Settings for every add-on (`dconf/`), the goo's own files (`home/`), the launcher theme (`launcher/`), the optional terminal setup (`dotfiles/`), and [`THIRD-PARTY.md`](config/THIRD-PARTY.md) |
