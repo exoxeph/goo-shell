@@ -97,7 +97,8 @@ export class Gallery {
         this.dim();
         // Escape and the arrow keys go to the gallery, not to whatever was focused before it
         root.grab_key_focus();
-        if (!this.grab.get_seat_state())
+        // GNOME 51 dropped get_seat_state
+        if (this.grab.get_seat_state?.() === 0)
             return this.close(true);
         root.connect('key-press-event', (_, event) => {
             if (event.get_key_symbol() !== Clutter.KEY_Escape)
