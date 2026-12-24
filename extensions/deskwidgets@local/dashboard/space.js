@@ -270,6 +270,10 @@ export class Dashboard {
                 : 'Widgets are on another display' : 'Widgets are on the wallpaper';
         }
     }
+    pointer(e) {
+        return [Clutter.EventType.BUTTON_PRESS, Clutter.EventType.MOTION, Clutter.EventType.BUTTON_RELEASE]
+            .includes(e.type()) && this.guard(() => this.event(e));
+    }
     event(e) {
         const type = e.type();
         if (type === Clutter.EventType.BUTTON_PRESS && this.pill &&

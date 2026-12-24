@@ -233,6 +233,109 @@ async function cardedit() {
     }
 }
 
+// A real mouse on a full board: a click opens the card on the notes side even if the hand moves a little.
+// CARD_BOARD=<file> uses that board instead of the made-up one.
+async function cardclick() {
+    const check = (ok, title) => note((ok ? 'PASS ' : 'FAIL ') + title);
+    const root = OUT + '/notes-' + GLib.uuid_string_random();
+    const file = root + '/boards/personal.md';
+    const steps = Array.from({length: 9}, (_, i) => '  - [ ] Step ' + (i + 1)).join('\n');
+    const made = '---\nkanban-plugin: board\n---\n\n' + ['Inbox', 'Todo', 'Doing (3)', 'Blocked', 'Done', 'Review'].map((name, c) =>
+        '## ' + name + '\n' + Array.from({length: c < 2 ? 12 : 0}, (_, i) => `- [ ] ${name} card ${i + 1} with a title that wraps #tag\n` +
+        '  WHY: a reason.\n  \n  STEPS\n' + steps + '\n').join('')).join('\n');
+    const given = GLib.getenv('CARD_BOARD');
+    GLib.mkdir_with_parents(root + '/boards', 0o700);
+    GLib.file_set_contents(file, given ? GLib.file_get_contents(given)[1] : made);
+    const read = () => new TextDecoder().decode(GLib.file_get_contents(file)[1]);
+    const d = globalThis.__deskwidgetsTest.dashboard;
+    d.setNotesDir(root);
+    try {
+        d.open();
+        await wait(2500);
+        d.page(0);
+        await wait(300);
+        const b = d.board();
+        const s = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const pointer = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const at = () => GLib.get_monotonic_time();
+        const list = name => b.column(name).items.filter(c => c.id);
+        const press = async (card, moves, hold = 80) => {
+            const [x, y] = b.tiles.get(card.id).get_transformed_position();
+            pointer.notify_absolute_motion(at(), x + 38, y + 30);
+            await wait(60);
+            pointer.notify_absolute_motion(at(), x + 40, y + 30);
+            await wait(120);
+            pointer.notify_button(at(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+            await wait(hold);
+            for (const [dx, dy] of moves) {
+                pointer.notify_absolute_motion(at(), x + 40 + dx, y + 30 + dy);
+                await wait(30);
+            }
+            pointer.notify_button(at(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+            await wait(350);
+        };
+        const shown = title => {
+            if (!b.drawer || !b.drawer.card.text.includes(title)) return false;
+            const [x, y] = b.drawer.actor.get_transformed_position();
+            const [w, h] = b.drawer.actor.get_transformed_size();
+            const [bx] = b.actor.get_transformed_position();
+            return b.drawer.actor.mapped && x >= bx + b.actor.width && x + w <= global.stage.width && y >= 0 && h > 400 &&
+                !d.notes().actor.visible;
+        };
+        const before = read();
+        await shot('click-0-board');
+        for (const [name, moves] of [['still', []], ['2 px', [[2 * s, 0]]], ['4 px', [[2 * s, 0], [4 * s, 0]]],
+            ['6 px down', [[0, 3 * s], [0, 6 * s]]], ['7 px and back', [[7 * s, 0], [0, 0]]]]) {
+            for (const [column, i] of [['Todo', 0], ['Inbox', 1]]) {
+                const card = list(column)[i];
+                const title = card.text;
+                await press(card, moves);
+                check(shown(title), `click (${name}) opens ${column} card ${i + 1}`);
+                if (name === 'still') await shot('click-1-' + column);
+                b.closeCard();
+                await wait(100);
+            }
+        }
+        check(read() === before, 'clicking changes nothing on the board');
+        const twice = list('Todo')[1];
+        const [dx, dy] = b.tiles.get(twice.id).get_transformed_position();
+        pointer.notify_absolute_motion(at(), dx + 40, dy + 30);
+        await wait(120);
+        for (const state of ['PRESSED', 'RELEASED', 'PRESSED', 'RELEASED']) {
+            pointer.notify_button(at(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState[state]);
+            await wait(50);
+        }
+        await wait(300);
+        check(!!b.editing && shown(twice.text), 'a double click opens the card for editing');
+        b.closeCard();
+        await wait(100);
+        const [one, two] = list('Todo');
+        await press(one, []);
+        await press(two, []);
+        check(shown(two.text), 'clicking another card switches to it');
+        b.closeCard();
+        await wait(500);
+        const moved = list('Todo')[0];
+        const title = moved.text;
+        const [tx, ty] = b.tiles.get(moved.id).get_transformed_position();
+        const [lx] = b.lanes[2].get_transformed_position();
+        await press(moved, [[20 * s, 0], [60 * s, 10], [lx - tx, 20], [lx - tx, 40]]);
+        check(b.column('Doing').items.some(c => c.text === title) && !b.drawer, 'a real drag still moves the card');
+        await shot('click-2-dragged');
+        const [bx] = b.lanes[4].get_transformed_position();
+        pointer.notify_absolute_motion(at(), bx + 40, 100 * s);
+        await wait(150);
+        d.close();
+        await wait(1500);
+        const [px, py] = global.get_pointer();
+        const under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+        const space = Main.uiGroup.get_children().find(a => a.name === 'dashboard-space');
+        check(!space?.contains(under), 'closing leaves the desktop clickable');
+    } catch (e) {
+        note('FAIL cardclick ' + e.message + '\n' + e.stack);
+    }
+}
+
 async function dashboard() {
     const check = (ok, title) => note((ok ? 'PASS ' : 'FAIL ') + title);
     const root = OUT + '/notes-' + GLib.uuid_string_random();
@@ -597,6 +700,8 @@ async function run() {
     await shot('1-desktop');
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
+    if (GLib.getenv('SHOT_SCENARIO') === 'cardclick')
+        return cardclick();
     if (GLib.getenv('SHOT_SCENARIO') === 'cardedit')
         return cardedit();
     if (GLib.getenv('SHOT_SCENARIO') === 'dashboard')

@@ -453,7 +453,8 @@ export class Board {
     }
     motion(x, y) {
         const d = this.drag;
-        if (!d || Math.hypot(x - d.x, y - d.y) < 5 && !d.blob)
+        // a hand wobbles a little during a click: that is not a drag
+        if (!d || Math.hypot(x - d.x, y - d.y) < 8 * this.host.scale && !d.blob)
             return;
         if (!d.blob) {
             d.blob = new Clutter.Clone({source: d.tile, opacity: 210});

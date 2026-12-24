@@ -31,6 +31,9 @@ export class Screen {
                 host.close();
             return true;
         });
+        // Clutter only sends mouse events through reactive actors, so the host's listener on uiGroup hears keys but
+        // never a card being dragged or let go. This actor is reactive, and hidden while the dashboard is closed.
+        actor.connect('captured-event', (_, event) => host.pointer(event));
         actor.connect('enter-event', () => {
             host.active = this;
             return false;
