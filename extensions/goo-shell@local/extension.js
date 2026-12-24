@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Updates from './updates.js';
 import {UpdateButton} from './button.js';
 
@@ -16,7 +17,7 @@ export default class GooShell extends Extension {
             });
         this._attach();
 
-        this._settings = this.getSettings();
+        this._settings = this.getSettings(Updates.SCHEMA);
         this._session = new Soup.Session({timeout: 15});
         this._cancel = new Gio.Cancellable();
         this._switched = [
@@ -83,6 +84,19 @@ export default class GooShell extends Extension {
         this._item.connect('destroy', () => {
             this._item = null;
         });
+
+        const line = this._version = new PopupMenu.PopupMenuItem('', {reactive: false, can_focus: false});
+        line.label.add_style_class_name('goo-version');
+        const name = () => (line.label.text = 'Version ' +
+            Updates.installedVersion(this.dir, this.metadata['version-name']));
+        name();
+        // Read again at every opening, so an update shows without logging out.
+        const opened = menu.connect('open-state-changed', (_, open) => open && name());
+        line.connect('destroy', () => {
+            menu.disconnect(opened);
+            this._version = null;
+        });
+        menu.addMenuItem(line);
     }
 
     disable() {
@@ -99,6 +113,7 @@ export default class GooShell extends Extension {
         Main.extensionManager.disconnect(this._changed);
         this._changed = 0;
         this._item?.destroy();
+        this._version?.destroy();
         this._item = null;
     }
 }

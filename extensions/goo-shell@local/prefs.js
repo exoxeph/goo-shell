@@ -329,6 +329,7 @@ function updatesGroup(window, settings, version) {
 
 export default class GooPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        new Controller(window, updatesGroup(window, this.getSettings(), this.metadata['version-name']));
+        new Controller(window, updatesGroup(window, this.getSettings(Updates.SCHEMA),
+            Updates.installedVersion(this.dir, this.metadata['version-name'])));
     }
 }

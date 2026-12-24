@@ -8,6 +8,8 @@ import Soup from 'gi://Soup?version=3.0';
 const RELEASES = 'https://github.com/exoxeph/goo-shell/releases';
 export const COMMAND = `curl -fsSL ${RELEASES}/latest/download/get.sh | sh`;
 export const EVERY_S = 24 * 3600;
+// Named in the code: between an update and the next login, GNOME still holds the old metadata.json.
+export const SCHEMA = 'org.gnome.shell.extensions.goo-shell';
 export const notesUrl = version => `${RELEASES}/tag/${version}`;
 export const now = () => Math.floor(Date.now() / 1000);
 
