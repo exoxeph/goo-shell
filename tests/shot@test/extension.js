@@ -52,6 +52,142 @@ function states(when) {
     }
 }
 
+async function widgetSystem() {
+    const check = (ok, name) => note((ok ? 'PASS ' : 'FAIL ') + name);
+    const hook = globalThis.__deskwidgetsTest;
+    const host = hook.widgets;
+    const before = JSON.stringify(hook.positions());
+    check(!!host.watch, 'idle monitor installed');
+    const folder = OUT + '/fixtures/sample';
+    GLib.mkdir_with_parents(folder, 0o700);
+    GLib.file_set_contents(folder + '/widget.json', JSON.stringify({
+        api: 1, id: 'sample', name: 'Sample', icon: 'starred-symbolic', kind: 'text', sizes: ['small'],
+    }));
+    GLib.file_set_contents(folder + '/run', '#!/bin/sh\nprintf hello\n');
+    Gio.File.new_for_path(folder + '/run').set_attribute_uint32('unix::mode', 0o700, 0, null);
+    host.userRoot = Gio.File.new_for_path(OUT + '/fixtures');
+    host.gallery.open();
+    host.gallery.select('sample');
+    const sample = host.catalog.get('sample');
+    check(sample && !host.trusted(sample) && !host.gallery.preview, 'user widget blocked before approval');
+    host.approvals.set('sample', sample.version);
+    host.gallery.paint();
+    await wait(600);
+    check(host.gallery.preview?.actor.get_first_child().text === 'hello', 'approved text preview');
+    host.gallery.close();
+    GLib.file_set_contents(folder + '/run', '#!/bin/sh\nprintf changed\n');
+    host.gallery.open();
+    check(!host.trusted(host.catalog.get('sample')), 'edited file needs approval again');
+    host.gallery.close();
+    const moduleDir = OUT + '/fixtures/demo';
+    GLib.mkdir_with_parents(moduleDir, 0o700);
+    GLib.file_set_contents(moduleDir + '/widget.json', JSON.stringify({
+        api: 1, id: 'demo', name: 'Demo', icon: 'starred-symbolic', kind: 'module',
+        sizes: ['small', 'medium'], settings: [{key: 'title', type: 'string', default: 'Hello'}],
+    }));
+    GLib.file_set_contents(moduleDir + '/widget.js', `
+        import St from 'gi://St';
+        export function create({width, settings}) {
+            const actor = new St.BoxLayout({reactive: true, style_class: 'dw-card'});
+            actor.add_child(new St.Label({text: settings.title}));
+            return {actor, width, setActive() {}, destroy() { actor.destroy(); }};
+        }`);
+    host.gallery.open();
+    host.gallery.select('demo');
+    const demo = host.catalog.get('demo');
+    check(!host.gallery.preview, 'module waits for approval');
+    host.approvals.set('demo', demo.version);
+    host.gallery.close();
+    const a = host.add(demo, 'small', {title: 'First'});
+    const b = host.add(demo, 'medium', {title: 'Second'});
+    await wait(1000);
+    const read = key => host.live.get(key).card.actor.get_last_child().text;
+    check(read(a) === 'First' && read(b) === 'Second', 'two independent user modules');
+    const second = JSON.stringify(hook.positions()[b]);
+    host.remove(a);
+    await wait(300);
+    check(second === JSON.stringify(hook.positions()[b]), 'removing first copy leaves second in place');
+    host.remove(b);
+    host.userRoot = null;
+    host.gallery.open('wifi');
+    await wait(800);
+    check(!!host.gallery.preview, 'live gallery');
+    await shot('widgets-gallery');
+    host.gallery.close();
+    const id = host.add(host.catalog.get('wifi'), 'small');
+    await wait(1100);
+    check(!!host.live.get(id)?.card && !host.live.get(id)?.failed, 'second Wi-Fi');
+    const pos = hook.positions()[id];
+    check(pos && !(pos.x % 16 || pos.y % 16), 'on grid');
+    await shot('widgets-added');
+    const rgb = actor => {
+        const {red, green, blue} = actor.get_theme_node().get_foreground_color();
+        return [red, green, blue].join(',');
+    };
+    const fitted = (icon, pill) => icon.mapped && pill.mapped &&
+        Math.abs(pill.width - pill.get_preferred_width(-1)[1]) <= 1;
+    const small = host.live.get(id).card;
+    small.injectSamples([3], [40], 95, 270);
+    const updateId = host.add(host.catalog.get('updates'), 'small');
+    await wait(1000);
+    const updates = host.live.get(updateId).card;
+    const {FIXTURES} = await import(Main.extensionManager.lookup('deskwidgets@local').dir
+        .resolve_relative_path('updates/fixtures.js').get_uri());
+    updates._result = FIXTURES.forty(Date.now());
+    updates._render();
+    await wait(300);
+    check(fitted(small.view.icon, small.view.pill), 'small Wi-Fi keeps icon and fits pill');
+    check(fitted(updates._icon, updates._pill), 'small Updates keeps icon and fits pill');
+    check([updates._pill, updates._icon, updates._subtitle].every(a => rgb(a) === '255,99,99'),
+        'security updates are red');
+    await shot('widgets-small');
+    host.change(updateId, 'large', {});
+    await wait(800);
+    const full = host.live.get(updateId).card;
+    full._result = FIXTURES.forty(Date.now());
+    full._render();
+    await wait(250);
+    const badge = full._list.get_first_child().get_last_child();
+    check(full._message.mapped && rgb(full._message) === '255,99,99' && rgb(badge) === '255,99,99',
+        'security message and package badge are red');
+    host.remove(updateId);
+    host.change(id, 'medium', {});
+    await wait(1000);
+    check(JSON.stringify(hook.positions()[id]) === JSON.stringify(pos), 'resize keeps origin');
+    host.change(id, 'large', {});
+    await wait(1000);
+    const wifi = host.live.get(id).card;
+    const view = wifi.view;
+    // Test resolved theme colours with a competing wallpaper accent, including a live change.
+    for (const [name, router, internet, expected, dot] of [
+        ['healthy', 3, 40, '76,217,100', view.dot],
+        ['slow router', 140, 150, '255,159,10', view.dot],
+        ['slow provider', 3, 460, '255,159,10', view.internetDot],
+        ['down', 3, null, '255,99,99', view.internetDot],
+    ]) {
+        wifi.injectSamples([router, router], [internet, internet], 95, 270);
+        view.setAccent('#3366ff');
+        await wait(200);
+        const colours = [view.pill, view.icon, view.message].map(rgb);
+        check(colours.every(c => c === expected), name + ' pill, icon and message ' + colours.join(' / '));
+        check(name === 'healthy' ? rgb(dot) === '51,102,255' :
+            rgb(dot) === expected && rgb(view.delay) === expected, name + ' graph colour');
+    }
+    host.pause(true);
+    await wait(200);
+    check(!host.live.get(id).card._active, 'idle');
+    host.pause(false);
+    host.remove(id);
+    const broken = {type: 'missing', id: 'missing', size: 'small', settings: {}};
+    host.mount(broken, false);
+    await wait(400);
+    check(host.live.get('missing').failed && !!host.live.get('missing').card, 'error card');
+    await shot('widgets-error');
+    host.remove('missing');
+    await wait(200);
+    check(JSON.stringify(hook.positions()) === before, 'other positions unchanged');
+}
+
 async function deskwidgets() {
     const check = (condition, label) => note((condition ? 'PASS ' : 'FAIL ') + label);
     const hook = globalThis.__deskwidgetsTest;
@@ -361,7 +497,9 @@ async function stacking() {
         const layer = children.findIndex(c => c.name === 'deskwidgets');
         const under = children.slice(0, layer).some(c => {
             const win = c.get_meta_window?.();
-            return win && c.visible && win.get_window_type() === Meta.WindowType.NORMAL;
+            // Zorin's desktop icons are a window too, and belong under the widgets
+            return win && c.visible && win.get_window_type() === Meta.WindowType.NORMAL &&
+                !/^(Desktop Icons [0-9]+|@!)/.test(win.get_title() ?? '');
         });
         frames++;
         if (under && children[layer].visible)
@@ -747,6 +885,16 @@ async function run() {
     await shot('1-desktop');
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
+    if (['starters', 'widget-views', 'widget-cost', 'widget-tab', 'widget-film'].includes(GLib.getenv('SHOT_SCENARIO'))) {
+        const {starters} = await import('./starters.js');
+        return starters(GLib.getenv('SHOT_SCENARIO'), {note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'gallery') {
+        const {gallery} = await import('./gallery.js');
+        return gallery({note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'widgets')
+        return widgetSystem();
     if (GLib.getenv('SHOT_SCENARIO') === 'stacking')
         return stacking();
     if (GLib.getenv('SHOT_SCENARIO') === 'cardclick')

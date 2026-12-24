@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "github",
+  "name": "GitHub",
+  "icon": "vcs-branch-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": [
+    {
+      "key": "repository",
+      "type": "string",
+      "default": ""
+    }
+  ]
+}

@@ -3,21 +3,19 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {position, readPositions} from './positions.js';
+import {bud} from './host/bud.js';
+import {freeSpot, position, readPositions} from './positions.js';
 import {Signals} from './signals.js';
 
 // How tall a card's content wants to be at this width. Not get_preferred_height(): once we have set the card's
 // height that just returns the value we set, so a card whose content grows (the Updates list filling in after its
 // first check) would keep its old size with its rows hanging out of it. Ask its layout and theme node instead.
-function naturalHeight(actor, width) {
+export function naturalHeight(actor, width) {
     const node = actor.get_theme_node();
     const inner = node.adjust_for_width(width);
     const [min, nat] = actor.layout_manager.get_preferred_height(actor, inner);
     return node.adjust_preferred_height(min, nat)[1];
 }
-
-// where each card starts (logical px from the work area's corner) until the user moves it
-const DEFAULTS = {wifi: {x: 40, y: 60}, updates: {x: 494, y: 60}};
 
 const closeMenu = menu => menu.close(menu._getPopupAnimationFromParams ? {animate: false} : false);
 
@@ -35,7 +33,7 @@ export class Grid {
         this._signals.on(settings, 'changed::positions', () => layer.queue());
     }
 
-    add(id, card) {
+    add(id, card, initial, animate) {
         const {actor} = card;
         this._layer.actor.add_child(actor);
         const done = new St.Button({label: 'Done', style_class: 'dw-button dw-primary dw-done',
@@ -54,17 +52,23 @@ export class Grid {
                 dashboard.label.text = this._extension.dashboard.menuLabel;
         });
         const move = menu.addAction('Move widgets', () => this.edit(!this.editing));
-        menu.addAction('Hide this widget', () => this._settings.set_boolean(id + '-enabled', false));
+        menu.addAction('Hide this widget', () => this._extension.widgets.remove(id));
+        menu.addAction('Widget gallery…', () => this._extension.widgets.gallery.open(id));
         menu.addAction('Widget settings…', () => this._extension.openPreferences());
-        const item = {id, card, actor, done, menu, move, manager};
+        const item = {id, initial, animate, card, actor, done, menu, move, manager};
         this._items.set(id, item);
         actor.connect('captured-event', (_, event) => this._event(item, event));
         // The desktop layer is not relaid out by its parent when a card's text changes (a longer verdict),
         // so the card would keep its old height and its buttons would hang out of it: re-measure on any
         // relayout request from inside the card and size it ourselves.
         actor.connect('queue-relayout', () => this._layer.queue());
-        this.edit(this.editing);
-        this.dock(this._dock);
+        if (this._dock)
+            this.dock(this._dock);
+        else {
+            actor.visible = !actor._dwDormant && !this._sharing && this._settings.get_string('widgets-place') !== 'dashboard';
+            done.visible = this.editing;
+            this._layer.queue();
+        }
     }
 
     edit(value) {
@@ -116,6 +120,43 @@ export class Grid {
         this._drag = null;
     }
 
+    forget(id) {
+        const saved = this._saved();
+        delete saved[id];
+        this._settings.set_string('positions', JSON.stringify(saved));
+    }
+
+    share(value) {
+        this._sharing = value;
+        this._visibility();
+    }
+
+    /** Live copies of the widgets on the desktop, to draw above the gallery's dimmed screen. */
+    clones() {
+        if (this._dock)
+            return [];
+        return [...this._items.values()].filter(({actor}) => actor.mapped).map(({actor}) =>
+            new Clutter.Clone({source: actor, x: actor.x, y: actor.y, width: actor.width, height: actor.height}));
+    }
+
+    _visibility() {
+        const value = this._sharing;
+        for (const item of this._items.values()) {
+            item.actor.visible = !item.actor._dwDormant && !value && (!!this._dock || this._settings.get_string('widgets-place') !== 'dashboard');
+            if (value) {
+                item.stop?.();
+                closeMenu(item.menu);
+                item.card.setActive(false);
+            }
+        }
+        this._layer.queue();
+    }
+
+    pause(value) {
+        this._paused = value;
+        this._layer.queue();
+    }
+
     _saved() {
         return readPositions(this._settings.get_string('positions'));
     }
@@ -123,12 +164,21 @@ export class Grid {
     _place(item, coords, snap = false) {
         const area = this._area;
         const scale = this._theme.scale_factor;
-        // each card has its own designed width (the Wi-Fi doctor 430, Updates 520)
         const width = (item.card.width ?? 430) * scale;
         item.actor.width = width;
-        const height = Math.max(naturalHeight(item.actor, width), this._tallest ?? 0);
+        const height = naturalHeight(item.actor, width);
         if (Math.round(item.actor.height) !== Math.round(height))
             item.actor.height = height;
+        if (!coords) {
+            const occupied = [];
+            for (const other of this._items.values()) {
+                if (other !== item && other.pos)
+                    occupied.push({...other.pos, width: other.actor.width / scale, height: other.actor.height / scale});
+            }
+            coords = freeSpot(width / scale, height / scale,
+                {width: area.width / scale, height: area.height / scale}, occupied, item.card.type);
+            this._settings.set_string('positions', JSON.stringify({...this._saved(), [item.id]: coords}));
+        }
         const pos = position(coords, (area.width - width) / scale, (area.height - height) / scale, snap);
         item.pos = pos;
         item.actor.set_position(area.x + scale * pos.x, area.y + scale * pos.y);
@@ -139,6 +189,10 @@ export class Grid {
     }
 
     dock(container) {
+        for (const item of this._items.values()) {
+            item.stop?.();
+            item.stop = null;
+        }
         this._dock = container;
         this.edit(false);
         const target = container ?? this._layer.actor;
@@ -151,7 +205,7 @@ export class Grid {
                 actor.set_height(-1);
                 target.add_child(actor);
             }
-            actor.visible = !!container || this._settings.get_string('widgets-place') !== 'dashboard';
+            actor.visible = !actor._dwDormant && !this._sharing && (!!container || this._settings.get_string('widgets-place') !== 'dashboard');
             if (container)
                 actor.width = (card.width ?? 430) * this._theme.scale_factor;
         }
@@ -161,7 +215,7 @@ export class Grid {
     refresh(visible, covers) {
         if (this._dock) {
             for (const {card} of this._items.values())
-                card.setActive(this._dock.mapped);
+                card.setActive(!this._sharing && !this._paused && this._dock.mapped);
             return;
         }
         visible &&= this._settings.get_string('widgets-place') !== 'dashboard';
@@ -170,18 +224,22 @@ export class Grid {
         if (Main.layoutManager.primaryMonitor)
             this._area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
         const saved = this._saved();
-        // every card gets the height of the tallest one, so they line up as a set
-        const scale = this._theme.scale_factor;
-        this._tallest = Math.max(0, ...[...this._items.values()].map(item =>
-            naturalHeight(item.actor, (item.card.width ?? 430) * scale)));
-        for (const item of this._items.values()) {
+        const ordered = [...this._items.values()].sort((a, b) =>
+            Number(!!(saved[b.id] ?? b.initial)) - Number(!!(saved[a.id] ?? a.initial)));
+        for (const item of ordered) {
             if (this._area && this._drag?.item !== item)
-                this._place(item, saved[item.id] ?? DEFAULTS[item.id]);
+                this._place(item, saved[item.id] ?? item.initial);
             const a = item.actor;
-            const active = visible && !covers.some(r => r.x <= a.x && r.y <= a.y &&
+            const active = !this._sharing && !this._paused && visible && !covers.some(r => r.x <= a.x && r.y <= a.y &&
                 r.x + r.width >= a.x + a.width && r.y + r.height >= a.y + a.height);
-            if (!active)
+            if (!active) {
+                item.stop?.();
+                item.stop = null;
                 closeMenu(item.menu);
+            } else if (item.animate) {
+                item.stop = bud(a, this._theme.scale_factor);
+            }
+            item.animate = false;
             item.card.setActive(active);
         }
     }
@@ -195,6 +253,7 @@ export class Grid {
         if (!item)
             return;
         this._release();
+        item.stop?.();
         this._items.delete(id);
         closeMenu(item.menu);
         item.menu.destroy();

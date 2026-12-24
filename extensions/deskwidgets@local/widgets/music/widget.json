@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "music",
+  "name": "Music",
+  "icon": "audio-x-generic-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": []
+}

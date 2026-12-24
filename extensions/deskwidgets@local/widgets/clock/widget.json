@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "clock",
+  "name": "Clock",
+  "icon": "alarm-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": [
+    {
+      "key": "zone",
+      "type": "string",
+      "default": "UTC"
+    }
+  ]
+}

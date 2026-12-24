@@ -122,6 +122,7 @@ export class Dashboard {
     }
     setSharing(value) {
         this.sharing = value;
+        this.onWidgetSharing?.(value);
         this.revealed = false;
         this.updatePrivacy();
     }

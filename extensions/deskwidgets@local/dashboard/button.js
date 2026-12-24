@@ -10,15 +10,18 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 const ID = 'deskwidgets-dashboard';
 
 export class DashboardButton {
-    constructor(dir, dashboard) {
+    constructor(dir, dashboard, gallery) {
         this._button = new PanelMenu.Button(0.5, 'Dashboard', true);
         this._button.add_child(new St.Icon({
             gicon: Gio.FileIcon.new(dir.get_child('icons').get_child('dashboard-symbolic.svg')),
             style_class: 'system-status-icon',
         }));
         this._button.accessible_name = 'Dashboard: notes and board';
-        const toggle = () => {
-            dashboard.toggle();
+        const toggle = (_actor, event) => {
+            if (event?.get_button() === 3)
+                gallery();
+            else
+                dashboard.toggle();
             return Clutter.EVENT_STOP;
         };
         this._button.connect('button-press-event', toggle);

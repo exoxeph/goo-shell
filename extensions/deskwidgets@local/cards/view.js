@@ -35,6 +35,8 @@ export class View {
         const names = box('dw-names', true);
         names.x_expand = true;
         names.y_align = center;
+        this.caption = label('dw-heading', 'WI-FI');
+        names.add_child(this.caption);
         this.name = label('dw-name');
         this.subtitle = label('dw-subtitle');
         names.add_child(this.name);
@@ -58,12 +60,13 @@ export class View {
         graph.add_child(this.area);
         const legend = box('dw-legend');
         this.dot = label('', '●');
+        this.internetDot = label('', '●');
         this.router = label('');
         this.internet = label('');
         this.traffic = label('');
         this.traffic.x_expand = true;
         this.traffic.x_align = Clutter.ActorAlign.END;
-        for (const child of [this.dot, this.router, label('dw-blue', '●'), this.internet, this.traffic])
+        for (const child of [this.dot, this.router, this.internetDot, this.internet, this.traffic])
             legend.add_child(child);
         graph.add_child(legend);
         this.actor.add_child(graph);
@@ -83,31 +86,65 @@ export class View {
         this.actor.add_child(buttons);
     }
 
+    setAccent(accent) {
+        this._accent = accent;
+        this.caption.style = 'color: ' + accent + ';';
+        this._graphColors();
+    }
+
+    _graphColors() {
+        // Use the legend itself as the palette for the plot, including after a wallpaper change.
+        this.dot.style = !this._warning && this._accent ? 'color: ' + this._accent + ';' : '';
+        this.dot.style_class = this._warnInternet ? 'dw-line' : this._warning || 'dw-line';
+        this.internetDot.style_class = this._warnInternet ? this._warning : 'dw-line';
+        this.delay.style_class = this._warning ? 'dw-title ' + this._warning : 'dw-title';
+        this.area.queue_repaint();
+    }
+
+    setSize(size) {
+        const [header, stats, graph, message, buttons] = this.actor.get_children();
+        this.actor.add_style_class_name('dw-wifi');
+        this.actor.add_style_class_name('dw-' + size);
+        graph.visible = buttons.visible = size === 'large';
+        stats.visible = message.visible = size !== 'small';
+        if (size === 'small') {
+            this.subtitle.hide();
+            this.figure = label('dw-figure');
+            this.figure.text = this.signal.text && this.signal.text !== '—' ? this.signal.text + '%' : '—';
+            this.actor.add_child(this.figure);
+            this.pill.x_align = Clutter.ActorAlign.START;
+            header.remove_child(this.pill);
+            this.actor.add_child(this.pill);
+        }
+    }
+
     update(info, status, router, internet, message) {
-        this.name.text = info?.name ?? 'Wi-Fi';
+        this.name.text = info?.name ?? 'Disconnected';
+        if (this.figure)
+            this.figure.text = info ? number(info.signal) + '%' : '—';
         this.subtitle.text = info?.subtitle ?? 'Disconnected';
         const style = 'dw-' + status.state.toLowerCase();
         this.pill.style_class = 'dw-pill ' + style;
         this.pill.text = '● ' + status.state;
-        this.icon.style_class = 'dw-icon' + (status.state === 'Healthy' ? '' : ' ' + style);
+        this.icon.style_class = 'dw-icon ' + style;
         this.signal.text = number(info?.signal);
         this.link.text = number(info?.bitrate);
         const loss = stats(internet).loss;
         this.loss.text = number(loss);
         this.signal.style_class = info?.signal < 35 ? 'dw-value dw-amber' : 'dw-value';
         this.link.style_class = status.blameCard ? 'dw-value dw-amber' : 'dw-value';
-        this.loss.style_class = loss > 10 ? 'dw-value dw-amber' : 'dw-value';
+        this.loss.style_class = loss > 10 ? 'dw-value ' + (status.state === 'Down' ? 'dw-down' : 'dw-amber') : 'dw-value';
         this.message.style_class = 'dw-message ' + style;
         this.message.text = message || status.message;
         this.reset.style_class = 'dw-button' + (status.blameCard ? ' dw-primary' : '');
-        this.dot.style_class = status.blameCard ? 'dw-amber' : 'dw-green';
+        this._warning = status.state === 'Healthy' ? null : style;
+        this._warnInternet = this._warning && info && !status.blameCard && !(info.signal < 35);
         this.router.text = 'Router ' + number(router.at(-1)) + ' ms';
         this.internet.text = 'Internet ' + number(internet.at(-1)) + ' ms';
         this._series = [router, internet];
         const count = Math.max(router.length, internet.length);
         this.delay.text = count ? 'DELAY · LAST ' + count + (count === 1 ? ' CHECK' : ' CHECKS') : 'DELAY';
-        this._amber = status.blameCard;
-        this.area.queue_repaint();
+        this._graphColors();
     }
 
     rates([down, up]) {
@@ -122,13 +159,14 @@ export class View {
             const slots = Math.max(0, ...series.map(samples => samples.length));
             const peak = Math.max(0, ...series.flat().filter(Number.isFinite));
             const max = Math.max(10, peak * 1.1);
-            const colors = [this._amber ? [255, 159, 10] : [76, 217, 100], [10, 132, 255]];
+            const dots = [this.dot, this.internetDot];
             const pad = h / 14;
             cr.setLineWidth(pad / 2);
             cr.setLineCap(Cairo.LineCap.ROUND); // Also draw isolated checks as dots.
             cr.setLineJoin(Cairo.LineJoin.ROUND);
             series.forEach((samples, index) => {
-                cr.setSourceRGB(...colors[index].map(c => c / 255));
+                const {red, green, blue} = dots[index].get_theme_node().get_foreground_color();
+                cr.setSourceRGB(red / 255, green / 255, blue / 255);
                 let gap = true;
                 samples.forEach((v, i) => {
                     if (!Number.isFinite(v)) {

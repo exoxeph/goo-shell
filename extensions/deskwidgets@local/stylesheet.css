@@ -15,10 +15,14 @@
 .dw-name { font-size: 17px; font-weight: 600; }
 .dw-subtitle { color: #8e8e93; font-size: 13px; }
 .dw-pill { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; }
-.dw-pill.dw-healthy { background-color: #16351f; color: #4cd964; }
-.dw-pill.dw-slow { background-color: #3a1e12; color: #ff9f0a; }
-.dw-pill.dw-down { background-color: #401619; color: #ff6363; }
-.dw-icon.dw-down { color: #ff6363; }
+.dw-card.dw-small { padding: 16px; spacing: 8px; }
+.dw-small .dw-header { spacing: 8px; margin-bottom: 0; }
+.dw-small .dw-icon { padding: 7px; }
+.dw-small .dw-name { font-size: 15px; }
+.dw-small .dw-subtitle { font-size: 12px; }
+.dw-card .dw-healthy { color: #4cd964; background-color: #16351f; }
+.dw-card .dw-slow { color: #ff9f0a; background-color: #3a1e12; }
+.dw-card .dw-down, .dw-card .dw-security { color: #ff6363; background-color: #401619; }
 .dw-row { spacing: 10px; }
 .dw-tile { background-color: #141416; padding: 12px 14px; border-radius: 18px; spacing: 4px; }
 .dw-stat { width: 91px; }
@@ -29,15 +33,14 @@
 .dw-tile.dw-graph { spacing: 7px; }
 .dw-plot { height: 70px; }
 .dw-legend { color: #8e8e93; font-size: 12px; spacing: 5px; }
-.dw-green { color: #4cd964; }
-.dw-amber, .dw-icon.dw-slow { color: #ff9f0a; }
-.dw-blue { color: #0a84ff; }
+.dw-line { color: white; }
+.dw-card .dw-amber { color: #ff9f0a; }
+.dw-graph .dw-legend .dw-slow, .dw-graph .dw-legend .dw-down,
+.dw-graph .dw-title.dw-slow, .dw-graph .dw-title.dw-down,
+.dw-card .dw-value.dw-down, .dw-small .dw-subtitle.dw-security { background-color: transparent; }
 .dw-message { padding: 12px 14px; font-size: 14px; border-radius: 16px; }
-.dw-message.dw-healthy { background-color: #0f1f14; color: #c7f5d1; }
-.dw-message.dw-slow { background-color: #2a170c; color: #ffd7b0; }
-.dw-message.dw-down { background-color: #2b1014; color: #ffc6c7; }
 .dw-buttons { margin-top: 2px; }
-.dw-button { background-color: #1d1d1f; border-radius: 22px; font-size: 14px; font-weight: 600; padding: 10px 0; width: 184px; }
+.dw-button { background-color: #1d1d1f; border-radius: 22px; font-size: 14px; font-weight: 600; padding: 10px 0; min-width: 80px; }
 .dw-button:hover { background-color: #303033; }
 .dw-button:active { background-color: #444; }
 .dw-button.dw-primary { background-color: white; color: black; }
@@ -47,12 +50,9 @@
 /* Updates card */
 /* Updates card. Reuses the host's dw-card / dw-header / dw-icon / dw-names / dw-name / dw-subtitle / dw-pill /
    dw-row / dw-tile / dw-title / dw-value / dw-buttons / dw-button / dw-primary; adds only dw-up-* below. */
-.dw-up-card { width: 468px; spacing: 10px; }
+.dw-up-card { spacing: 10px; }
 .dw-up-card .dw-header { margin-bottom: 4px; }
-.dw-pill.dw-up-waiting { background-color: #3a2a0c; color: #ffcc66; }
-.dw-pill.dw-up-clear { background-color: #16351f; color: #4cd964; }
 .dw-pill.dw-up-neutral { background-color: #1d1d1f; color: #8e8e93; }
-.dw-icon.dw-up-busy { color: #ffcc66; }
 .dw-tile.dw-up-tile { padding: 12px 14px 10px 14px; spacing: 2px; }
 .dw-up-tile .dw-title { letter-spacing: 1px; }
 .dw-value.dw-up-value { font-size: 26px; font-weight: 600; }
@@ -62,9 +62,8 @@
 .dw-up-row { background-color: #141416; border-radius: 14px; padding: 9px 12px; spacing: 8px; min-height: 19px; }
 .dw-up-name { font-size: 14px; font-weight: 500; }
 .dw-up-count { font-family: monospace; font-size: 12px; color: #8e8e93; }
-.dw-up-sec { background-color: #3a1414; color: #ff6b6b; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 10px; }
+.dw-up-sec { background-color: #401619; color: #ff6363; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 10px; }
 .dw-up-message { background-color: #141416; border-radius: 14px; padding: 11px 12px; font-size: 14px; color: #c7c7cc; }
-.dw-up-message.dw-up-error { background-color: #2b1014; color: #ffc6c7; }
 .dw-buttons.dw-up-buttons { margin-top: 4px; }
 .dw-button.dw-up-button { width: 0px; padding: 10px 0; }
 .dw-button.dw-up-button.dw-up-secondary { background-color: #1c1c1e; color: white; }
@@ -155,3 +154,55 @@
 .lk-swatch { width: 20px; height: 20px; border-radius: 99px; border: 2px solid black; }
 .lk-swatch:hover, .lk-swatch:focus { border-color: rgba(255,255,255,0.6); }
 .lk-hint { color: #5f6b77; font-size: 11px; }
+
+/* Floating widget gallery */
+.dw-gallery { spacing: 16px; }
+.dw-gallery-row { spacing: 10px; }
+.dw-choice { background-color: #1d1d1f; color: white; border-radius: 22px; padding: 10px 16px; font-size: 14px; }
+.dw-choice:hover, .dw-choice:focus { background-color: #353538; }
+.dw-preview { background-color: #17171a; border-radius: 26px; padding: 14px; height: 316px; }
+
+/* Floating islands */
+.dw-card { border-radius: 32px; padding: 20px; spacing: 10px; }
+.dw-starter { min-height: 132px; }
+.dw-starter.dw-small { min-height: 140px; padding: 16px 20px; }
+.dw-starter.dw-large { min-height: 324px; }
+.dw-caption { color: #eee; spacing: 9px; }
+.dw-heading { font-weight: 600; font-size: 14px; letter-spacing: 1px; }
+.dw-body, .dw-strip { spacing: 9px; }
+.dw-figure { color: white; font-size: 46px; font-weight: 500; letter-spacing: -2px; }
+.dw-detail { color: #bbb; font-size: 16px; }
+.dw-strong { color: white; font-weight: 600; font-size: 18px; }
+.dw-action { padding: 4px 6px; color: white; font-size: 15px; border-radius: 12px; }
+.dw-action:hover, .dw-action:focus { background-color: #272729; }
+.dw-note { color: white; font-size: 16px; background-color: transparent; border: none; padding: 0; }
+.dw-month { font-family: monospace; font-size: 14px; }
+.dw-starter.dw-large .dw-body { spacing: 15px; }
+.dw-header .dw-name { font-size: 16px; font-weight: 600; }
+.dw-up-card .dw-name { letter-spacing: 1px; }
+.dw-card.dw-gallery { padding: 28px 40px; spacing: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 12px 48px rgba(0, 0, 0, 0.85); }
+.dw-gallery-columns { spacing: 40px; }
+.dw-gallery-title { font-size: 38px; font-weight: 650; letter-spacing: -1px; }
+.dw-catalog { spacing: 3px; }
+.dw-catalog .dw-choice { padding: 13px 15px; background-color: transparent; }
+.dw-catalog .dw-choice:hover { background-color: #242426; }
+.dw-option { font-size: 18px; }
+.dw-cover { background-color: #19191c; border-radius: 18px; }
+.dw-location { font-size: 14px; color: #bbb; }
+.dw-card.dw-wifi.dw-small, .dw-card.dw-up-card.dw-small {
+    min-height: 140px; padding: 16px 20px; spacing: 5px;
+}
+.dw-wifi .dw-header, .dw-up-card .dw-header { margin-bottom: 0; spacing: 9px; }
+.dw-wifi .dw-icon, .dw-up-card .dw-icon { padding: 5px; icon-size: 20px; }
+.dw-wifi .dw-heading, .dw-up-card .dw-heading { letter-spacing: 0; }
+.dw-wifi.dw-small .dw-name { font-size: 13px; }
+.dw-wifi.dw-small .dw-subtitle, .dw-up-card.dw-small .dw-subtitle { font-size: 12px; }
+.dw-wifi.dw-small .dw-pill, .dw-up-card.dw-small .dw-pill { padding: 5px 10px; }
+.dw-wifi.dw-medium, .dw-up-card.dw-medium { min-height: 132px; spacing: 6px; padding: 14px 20px; }
+.dw-medium .dw-tile { padding: 5px 12px; }
+.dw-medium .dw-message, .dw-medium .dw-up-message { padding: 5px 9px; font-size: 13px; }
+
+/* Hover words under icon-only buttons */
+.dw-tip { background-color: #000; color: #fff; font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14); }

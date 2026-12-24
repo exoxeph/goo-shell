@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "today",
+  "name": "Today",
+  "icon": "checkbox-checked-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": []
+}

@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "widget-template",
+  "name": "Greeting",
+  "icon": "starred-symbolic",
+  "kind": "module",
+  "sizes": ["small", "medium", "large"],
+  "settings": [
+    {"key": "message", "type": "string", "default": "Hello"},
+    {"key": "show-icon", "type": "boolean", "default": true}
+  ]
+}

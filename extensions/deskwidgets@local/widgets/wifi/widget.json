@@ -1,0 +1,5 @@
+{
+  "api": 1, "id": "wifi", "name": "Wi-Fi", "icon": "network-wireless-symbolic",
+  "kind": "module", "sizes": ["small", "medium", "large"], "settings": [],
+  "legacy": {"key": "wifi-enabled", "x": 48, "y": 64}
+}

@@ -5,7 +5,7 @@ set -euo pipefail
 OUT=$(realpath -m "$1"); mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/log.txt "$OUT"/shell.log
 HERE=$(dirname "$(realpath "$0")")
 T=$(mktemp -d "${TMPDIR:-/tmp}/shellshot.XXXXXX"); trap 'rm -rf "$T"' EXIT
-H="$T/home"; mkdir -p "$H/.local/share/gnome-shell/extensions" "$H/.config/glib-2.0/settings" "$T/run" "$H/Pictures"
+H="$T/home"; mkdir -p "$H/.local/share/gnome-shell/extensions" "$H/.config/glib-2.0/settings" "$T/run" "$H/Pictures" "$H/Desktop"
 chmod 700 "$T/run"
 cp -a ~/.local/share/gnome-shell/extensions/. "$H/.local/share/gnome-shell/extensions/"
 cp -a "$HERE/shot@test" "$H/.local/share/gnome-shell/extensions/"
@@ -20,10 +20,14 @@ cp -a ~/Pictures/lockscreen-cat.png "$H/Pictures/" 2>/dev/null || true
 cp -a ~/.config/background "$H/.config/" 2>/dev/null || true
 cp -a ~/.config/barstyle "$H/.config/" 2>/dev/null || true
 # the laptop runs at 200%: the same for the virtual monitor (its id comes from Mutter's GetCurrentState)
-cat > "$H/.config/monitors.xml" <<'XML'
+width=3840 height=2400
+case "${SHOT_SCENARIO:-}" in
+    widget-views|widget-film) width=2400 height=1500 ;;
+esac
+cat > "$H/.config/monitors.xml" <<XML
 <monitors version="2"><configuration><logicalmonitor><x>0</x><y>0</y><scale>2</scale><primary>yes</primary>
 <monitor><monitorspec><connector>Meta-0</connector><vendor>MetaVendor</vendor><product>MetaVirtualMonitor</product><serial>0x00</serial></monitorspec>
-<mode><width>3840</width><height>2400</height><rate>60.000</rate></mode></monitor></logicalmonitor></configuration></monitors>
+<mode><width>$width</width><height>$height</height><rate>60.000</rate></mode></monitor></logicalmonitor></configuration></monitors>
 XML
 # the real settings, as a keyfile, plus the driver switched on
 dconf dump / > "$H/.config/glib-2.0/settings/keyfile"
@@ -60,7 +64,7 @@ env -i HOME="$H" USER="$USER" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$T/run" \
     XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_DATA_DIRS=/usr/local/share:/usr/share \
     GSETTINGS_BACKEND=keyfile SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" CARD_BOARD="${CARD_BOARD:-}" \
     dbus-run-session -- timeout -k 5 ${SHOT_TIMEOUT:-180} gnome-shell --headless --wayland --no-x11 --mode=zorin \
-    --virtual-monitor 3840x2400 > "$OUT/shell.log" 2>&1 || true
+    --virtual-monitor "${width}x${height}" > "$OUT/shell.log" 2>&1 || true
 # timeout can kill dbus-run-session and leave the shell running on the iGPU: make sure it is gone
 sleep 1; ! pgrep -af "gnome-shell --headless" || echo "WARNING: a headless shell is still running"
 ls "$OUT"/*.png >/dev/null 2>&1 || { echo "no screenshots; see $OUT/shell.log"; exit 1; }

@@ -28,6 +28,14 @@ const rate = bytes => bytes >= 1048576
     : `${Math.round(bytes / 1024)} KB/s`;
 
 export default class BarStats extends Extension {
+    _listeners = new Set();
+
+    watchStats(callback) {
+        this._listeners.add(callback);
+        callback(this._stats);
+        return () => this._listeners.delete(callback);
+    }
+
     enable() {
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
@@ -38,6 +46,8 @@ export default class BarStats extends Extension {
     }
 
     disable() {
+        this._listeners.clear();
+        this._stats = null;
         Main.extensionManager.disconnect(this._changed);
         this._stop();
     }
@@ -154,7 +164,20 @@ export default class BarStats extends Extension {
             this._labels.temp.text = `${Math.round(Number(read(this._temp)) / 1000)}°C`;
         const mem = read('/proc/meminfo');
         const kb = key => Number(mem.match(new RegExp(`${key}:\\s+(\\d+)`))?.[1] ?? 0);
-        this._labels.ram.text = `${((kb('MemTotal') - kb('MemAvailable')) / 1048576).toFixed(1)} GB`;
+        const total = kb('MemTotal');
+        const used = total - kb('MemAvailable');
+        this._labels.ram.text = (used / 1048576).toFixed(1) + ' GB';
+        // Share one sample and Shell's existing UPower proxy with desktop cards.
+        const power = Main.panel.statusArea.quickSettings?._system?._systemItem?.powerToggle?._proxy;
+        this._stats = {
+            cpu: prev ? this._labels.cpu.text : '—',
+            ram: this._labels.ram.text,
+            percent: total ? Math.round(100 * used / total) + '%' : '—',
+            temperature: this._temp ? this._labels.temp.text : '—',
+            battery: power?.IsPresent ? Math.round(power.Percentage) + '%' : 'No battery',
+        };
+        for (const callback of this._listeners)
+            callback(this._stats);
         const fs = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
         const size = fs.get_attribute_uint64('filesystem::size');
         this._labels.disk.text = `${Math.round(100 * (1 - fs.get_attribute_uint64('filesystem::free') / size))}%`;

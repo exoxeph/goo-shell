@@ -93,6 +93,7 @@ export default class Codepulse extends Extension {
     }
 
     disable() {
+        this._widgetListeners.clear();
         this._gen++;
         this._unwatchKeyring();
         this._cancellable?.cancel();
@@ -379,7 +380,29 @@ export default class Codepulse extends Extension {
         }
     }
 
+    _widgetListeners = new Set();
+
+    watchReviews(callback) {
+        this._widgetListeners.add(callback);
+        this._publishWidget();
+        return () => this._widgetListeners.delete(callback);
+    }
+
+    _publishWidget() {
+        if (!this._widgetListeners.size)
+            return;
+        const engine = this._engine;
+        const snapshot = engine?.configured ? {
+            reviews: engine.sections.pulls.filter(item => item.reviewRequested),
+            failures: engine.sections.actions.filter(item => item.tone === 'negative'),
+            error: !!engine.primaryError,
+        } : null;
+        for (const callback of this._widgetListeners)
+            callback(snapshot);
+    }
+
     _onChanged(what) {
+        this._publishWidget();
         if (what === 'badge' || what === 'all')
             this._updateBadge();
         if (this._button?.menu.isOpen)

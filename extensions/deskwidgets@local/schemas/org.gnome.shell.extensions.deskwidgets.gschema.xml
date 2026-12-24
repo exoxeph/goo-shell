@@ -3,6 +3,7 @@
     <key name="wifi-enabled" type="b"><default>true</default></key>
     <key name="updates-enabled" type="b"><default>true</default></key>
     <key name="positions" type="s"><default>'{}'</default></key>
+    <key name="widget-state" type="s"><default>'{}'</default></key>
     <key name="ping-target" type="s"><default>'1.1.1.1'</default></key>
     <key name="notify" type="b"><default>true</default></key>
     <key name="dashboard-toggle" type="as"><default>[]</default></key>

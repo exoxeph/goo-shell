@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "weather",
+  "name": "Weather",
+  "icon": "weather-few-clouds-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": [
+    {
+      "key": "show-place",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

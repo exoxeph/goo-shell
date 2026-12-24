@@ -6,6 +6,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {attach, inspect, rulesFor} from './home.js';
+import {widgetTab} from './widgetTab.js';
 import {state} from './models.js';
 import {Signals, current} from './signals.js';
 
@@ -48,6 +49,7 @@ export default class IsleHome extends Extension {
         this._syncPanel();
         if (GLib.getenv('SHOT_OUT') !== null) {
             this._test = {
+                widgetTab: () => this._target?.widgets?.tab,
                 openHome: () => this._open(),
                 cards: () => (this._target?.home._shown ?? []).map(name => name === 'idleMusic' ? 'music' : name),
                 layout: () => this._target?.measure?.() ?? null,
@@ -125,6 +127,7 @@ export default class IsleHome extends Extension {
                 // The view is being destroyed. Its cards go with it.
                 if (this._target === target) {
                     this._target = null;
+                    target.widgets?.destroy();
                     target.signals.clear();
                     this._queue();
                 }
@@ -133,6 +136,7 @@ export default class IsleHome extends Extension {
                 this._press(event, true));
             target.signals.watch(target.home);
             attach(target, this._settings, rules, error => this._fail(controller, error));
+            target.widgets = widgetTab(target);
             this._refresh();
         } catch (error) {
             if (this._token === token && this._generation === generation)
@@ -209,6 +213,7 @@ export default class IsleHome extends Extension {
             return;
         try {
             target.signals.clear();
+            target.widgets?.destroy();
             target.restore?.();
         } catch (error) {
             this._warn(error.message);

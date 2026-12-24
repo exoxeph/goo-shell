@@ -1,0 +1,19 @@
+{
+  "api": 1,
+  "id": "sticky",
+  "name": "Sticky note",
+  "icon": "accessories-text-editor-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": [
+    {
+      "key": "note",
+      "type": "string",
+      "default": ""
+    }
+  ]
+}

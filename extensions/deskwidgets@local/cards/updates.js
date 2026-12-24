@@ -27,10 +27,28 @@ export class UpdatesCard {
     _sources = [];            // GLib source ids
     _sleepId = 0;
 
-    constructor({openSettings} = {}) {
+    constructor({openSettings, size = 'large', test = true} = {}) {
         this._openSettings = openSettings ?? null;
         this._checker = new Checker(msg => console.debug(`updatescard: ${msg}`));
         this._build();
+        this.actor.add_style_class_name('dw-' + size);
+        const [header, tiles, section, list, message, buttons, foot] = this.actor.get_children();
+        if (size !== 'large') {
+            this._compact = true;
+            section.hide();
+            list.hide();
+            buttons.hide();
+            foot.hide();
+        }
+        if (size === 'small') {
+            this._small = true;
+            tiles.hide();
+            this._figure = label('dw-figure');
+            this.actor.add_child(this._figure);
+            this._pill.x_align = Clutter.ActorAlign.START;
+            header.remove_child(this._pill);
+            this.actor.add_child(this._pill);
+        }
         this._render();
         loadCache().then(cached => {
             if (this._destroyed || this._result || !cached)
@@ -38,8 +56,12 @@ export class UpdatesCard {
             this._result = cached;
             this._render();
         });
-        if (GLib.getenv('SHOT_OUT'))
+        if (test && GLib.getenv('SHOT_OUT'))
             this._installTestHook();
+    }
+
+    setAccent(accent) {
+        this._caption.style = 'color: ' + accent + ';';
     }
 
     _build() {
@@ -52,7 +74,8 @@ export class UpdatesCard {
         const names = box('dw-names', true);
         names.x_expand = true;
         names.y_align = center;
-        names.add_child(label('dw-name', 'Updates'));
+        this._caption = label('dw-heading', 'UPDATES');
+        names.add_child(this._caption);
         this._subtitle = label('dw-subtitle');
         names.add_child(this._subtitle);
         header.add_child(names);
@@ -221,10 +244,12 @@ export class UpdatesCard {
         if (this._destroyed)
             return;
         const s = summarize(this._result, Date.now(), {checking: this._checking});
+        if (this._figure)
+            this._figure.text = !this._result || s.allFailed ? '—' : String(s.total).padStart(2, '0');
         this._pill.text = s.pill.text;
-        this._pill.style_class = `dw-pill ${s.pill.style}`;
-        this._subtitle.text = s.subtitle;
-        this._icon.style_class = this._checking ? 'dw-icon dw-up-busy' : 'dw-icon';
+        this._pill.style_class = 'dw-pill ' + s.pill.style;
+        this._renderSubtitle(s);
+        this._icon.style_class = 'dw-icon ' + s.pill.style;
         for (const kind of KINDS) {
             const n = s.counts[kind];
             this._values[kind].text = n === null ? '—' : String(n);
@@ -234,17 +259,26 @@ export class UpdatesCard {
         this._list.destroy_all_children();
         for (const row of s.rows)
             this._list.add_child(this._row(row));
-        this._section.visible = this._list.visible = s.rows.length > 0;
-        this._message.visible = !!s.message;
+        this._section.visible = this._list.visible = !this._compact && s.rows.length > 0;
+        this._message.visible = !!s.message && !this._small;
         this._message.text = s.message ?? '';
-        this._message.style_class = s.allFailed ? 'dw-up-message dw-up-error' : 'dw-up-message';
+        this._message.style_class = 'dw-up-message ' + s.pill.style;
         this._checkButton.label = this._checking ? 'Checking…' : 'Check now';
         this._checkButton.reactive = !this._checking;
     }
 
+    _renderSubtitle(summary) {
+        const security = this._small && summary.security;
+        this._subtitle.style_class = security ? 'dw-subtitle dw-security' : 'dw-subtitle';
+        if (security)
+            this._subtitle.text = security === 1 ? '1 security update' : security + ' security updates';
+        else
+            this._subtitle.text = this._small ? summary.subtitle.replace(/^Checked /, '') : summary.subtitle;
+    }
+
     _renderTime() {
         if (!this._checking && !this._destroyed)
-            this._subtitle.text = summarize(this._result, Date.now()).subtitle;
+            this._renderSubtitle(summarize(this._result, Date.now()));
     }
 
     _row(row) {

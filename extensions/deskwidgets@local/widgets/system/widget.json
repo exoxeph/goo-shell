@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "system",
+  "name": "System",
+  "icon": "utilities-system-monitor-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": []
+}

@@ -10,7 +10,7 @@ export function pour(host, page, opening, done) {
     const scale = host.scale;
     const mid = m.x + m.width / 2;
     const seed = [mid - 90 * scale, m.y, mid + 90 * scale, m.y + 24 * scale];
-    let anchor = m.index === host.primary ? islandRect(scale) : seed;
+    let anchor = page.anchor?.() ?? (m.index === host.primary ? islandRect(scale) : seed);
     if (!validRect(anchor) || anchor[3] >= m.y + m.height)
         anchor = seed;
     // the whole screen below the island, or the page's own panel (the wallpaper picker)

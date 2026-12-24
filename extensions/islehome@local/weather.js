@@ -189,6 +189,11 @@ export function weather(centre = false) {
     const button = new St.Button({child: body, can_focus: true, x_expand: true, y_expand: true,
         accessible_name: 'Open GNOME Weather'});
     button.connect('clicked', openWeatherApp);
+    return card('weather', button, [weatherFeed({centre, paint, status, city})]);
+}
+
+// Same location, forecast mapping, backoff and cancellation for the desktop.
+export function weatherFeed({centre = false, paint, status, city}) {
     let fetched = 0;
     let due = 0;
     let timer = 0;
@@ -259,7 +264,7 @@ export function weather(centre = false) {
             failed(error);
         }
     }
-    return card('weather', button, [{
+    return {
         start: schedule,
         stop() {
             if (timer)
@@ -269,5 +274,5 @@ export function weather(centre = false) {
             pending = null;
             cancel?.cancel();
         },
-    }]);
+    };
 }

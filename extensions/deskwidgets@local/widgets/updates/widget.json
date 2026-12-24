@@ -1,0 +1,5 @@
+{
+  "api": 1, "id": "updates", "name": "Updates", "icon": "view-refresh-symbolic",
+  "kind": "module", "sizes": ["small", "medium", "large"], "settings": [],
+  "legacy": {"key": "updates-enabled", "x": 496, "y": 64}
+}

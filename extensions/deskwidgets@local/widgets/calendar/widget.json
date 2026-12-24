@@ -1,0 +1,13 @@
+{
+  "api": 1,
+  "id": "calendar",
+  "name": "Calendar",
+  "icon": "x-office-calendar-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": []
+}

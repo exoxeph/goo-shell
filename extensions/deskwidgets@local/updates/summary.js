@@ -122,13 +122,13 @@ export function summarize(result, now, {checking = false, limit = 4} = {}) {
     if (!result)
         pill = {text: checking ? 'Checking…' : 'Not checked', style: 'dw-up-neutral'};
     else if (allFailed)
-        pill = {text: "Can't check", style: 'dw-up-neutral'};
+        pill = {text: "Can't check", style: 'dw-down'};
     else if (total > 0)
-        pill = {text: `${total} waiting`, style: 'dw-up-waiting'};
+        pill = {text: `${total} waiting`, style: security ? 'dw-security' : 'dw-slow'};
     else if (failed.includes('system'))
         pill = {text: 'Partly checked', style: 'dw-up-neutral'};
     else
-        pill = {text: 'All up to date', style: 'dw-up-clear'};
+        pill = {text: 'All up to date', style: 'dw-healthy'};
 
     let subtitle = checking ? 'Checking…' : relativeTime(result?.checkedAt, now, allFailed ? 'Tried' : 'Checked');
     if (!checking && result && failed.length && !allFailed)
@@ -139,6 +139,8 @@ export function summarize(result, now, {checking = false, limit = 4} = {}) {
         message = checking ? 'Looking for updates…' : 'No check has run yet.';
     else if (allFailed)
         message = "Couldn't read any update source. It will try again soon.";
+    else if (security)
+        message = security === 1 ? '1 security update waiting.' : security + ' security updates waiting.';
     else if (total === 0 && failed.includes('system'))
         message = "Couldn't check system updates.";
     else if (total === 0)
