@@ -140,17 +140,15 @@
 
   <section id="install" class="install container">
     <div class="install-head">
-      <h2>Four commands, then log&nbsp;out.</h2>
-      <p>For Zorin OS 18. It lists anything missing.</p>
+      <h2>One command, then log&nbsp;out.</h2>
+      <p>For Zorin OS 18. It asks before each step, and the same command updates.</p>
       <a class="btn" href="https://github.com/exoxeph/goo-shell">Install from GitHub</a>
     </div>
     <div class="install-body">
       <div class="code">
         <button type="button" class="copy">Copy</button>
-<pre><code>git clone https://github.com/exoxeph/goo-shell.git
-cd goo-shell
-tools/install.sh --enable-all
-tools/apply-config.sh</code></pre>
+<pre><code>curl -fsSL https://github.com/exoxeph/goo-shell/releases/latest/download/get.sh | sh</code></pre>
+        <p class="code-note">To remove it and get your old settings back, add <code>-s -- uninstall</code> after <code>sh</code>.</p>
       </div>
       <table class="needs">
         <caption>It sits on top of</caption>
@@ -158,6 +156,7 @@ tools/apply-config.sh</code></pre>
           <tr><th scope="row"><a href="https://github.com/zickrian/isle">Isle</a></th><td>draws the island itself</td></tr>
           <tr><th scope="row"><a href="https://github.com/neuromorph/openbar">Open Bar</a></th><td>styles the top bar</td></tr>
           <tr><th scope="row"><a href="https://github.com/Tony-Rain/modern-clock-gnome">Modern Clock</a></th><td>the clock on the desktop</td></tr>
+          <tr><th scope="row"><a href="https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground">Lock screen background</a></th><td>the picture on the lock screen</td></tr>
         </tbody>
       </table>
     </div>

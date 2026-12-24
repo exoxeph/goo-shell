@@ -143,7 +143,9 @@ section p { color: var(--color-muted); }
 .install-head .btn { grid-column: 2; grid-row: 1 / span 2; }
 .install-body { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--gap-columns); align-items: start; }
 .code { position: relative; background: var(--color-goo); border-radius: var(--space-lg); padding: var(--space-xl) var(--space-xl) var(--space-lg); overflow-x: auto; }
-.code pre { margin: 0; }
+.code { padding-top: 4.5rem; }
+.code pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-note { margin-top: var(--space-md); font-size: var(--text-sm); }
 .code code { font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.9; color: var(--color-ink); }
 .copy { position: absolute; top: var(--space-sm); right: var(--space-sm); min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule);
   border-radius: var(--radius-pill); background: var(--color-goo-2); color: var(--color-ink); font-size: var(--text-sm); cursor: pointer;
@@ -214,3 +216,4 @@ section[tabindex="-1"]:focus { outline: none; }
 
 /* the film always fits one screen with its heading, so sectional scrolling shows it whole */
 @media (min-width: 60rem) and (min-height: 35rem) { .film-body { max-width: max(30rem, calc((100svh - 19rem) * 16 / 9)); } }
+.needs th { padding-right: var(--space-lg); }
