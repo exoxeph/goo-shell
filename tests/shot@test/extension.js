@@ -336,6 +336,53 @@ async function cardclick() {
     }
 }
 
+// Widgets must never be drawn above an app window, not even for one frame while windows restack.
+async function stacking() {
+    const check = (ok, title) => note((ok ? 'PASS ' : 'FAIL ') + title);
+    const app = Shell.AppSystem.get_default().lookup_app('org.gnome.TextEditor.desktop');
+    const windows = () => app.get_windows();
+    app.activate();
+    for (let i = 0; i < 40 && !windows().length; i++)
+        await wait(200);
+    windows()[0].maximize(Meta.MaximizeFlags.BOTH);
+    await wait(1500);
+    app.open_new_window(-1);
+    for (let i = 0; i < 40 && windows().length < 2; i++)
+        await wait(200);
+    const [a, b] = windows();
+    check(!!a && !!b, 'two windows');
+    a.maximize(Meta.MaximizeFlags.BOTH);
+    b.maximize(Meta.MaximizeFlags.BOTH);
+    await wait(1500);
+    let frames = 0, above = 0;
+    // what is about to be painted: is the widget layer over a window that is showing?
+    const id = global.stage.connect('before-paint', () => {
+        const children = global.window_group.get_children();
+        const layer = children.findIndex(c => c.name === 'deskwidgets');
+        const under = children.slice(0, layer).some(c => {
+            const win = c.get_meta_window?.();
+            return win && c.visible && win.get_window_type() === Meta.WindowType.NORMAL;
+        });
+        frames++;
+        if (under && children[layer].visible)
+            above++;
+    });
+    for (let i = 0; i < 40; i++) {
+        (i % 2 ? a : b).activate(global.get_current_time());
+        global.stage.queue_redraw();
+        await wait(60);
+    }
+    global.stage.disconnect(id);
+    check(frames > 20 && above === 0, `widgets above a window in ${above} of ${frames} frames`);
+    await shot('stacking-end');
+    a.minimize();
+    b.minimize();
+    await wait(1200);
+    const layer = global.window_group.get_children().find(c => c.name === 'deskwidgets');
+    check(layer?.visible && layer.get_children().some(c => c.mapped && c.opacity === 255), 'widgets come back on the empty desktop');
+    await shot('stacking-desktop');
+}
+
 async function dashboard() {
     const check = (ok, title) => note((ok ? 'PASS ' : 'FAIL ') + title);
     const root = OUT + '/notes-' + GLib.uuid_string_random();
@@ -700,6 +747,8 @@ async function run() {
     await shot('1-desktop');
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
+    if (GLib.getenv('SHOT_SCENARIO') === 'stacking')
+        return stacking();
     if (GLib.getenv('SHOT_SCENARIO') === 'cardclick')
         return cardclick();
     if (GLib.getenv('SHOT_SCENARIO') === 'cardedit')

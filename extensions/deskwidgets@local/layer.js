@@ -22,7 +22,7 @@ export class Layer {
         this.actor.hide();
         global.window_group.add_child(this.actor);
         for (const [source, events] of [
-            [global.display, ['restacked', 'in-fullscreen-changed', 'workareas-changed']],
+            [global.display, ['in-fullscreen-changed', 'workareas-changed']],
             [global.workspace_manager, ['active-workspace-changed']],
             [global.window_group, ['child-added', 'child-removed']],
             [Main.layoutManager, ['monitors-changed']],
@@ -32,6 +32,9 @@ export class Layer {
                 this._signals.on(source, event, () => this.queue());
         }
         this._signals.on(this.actor, 'notify::mapped', () => this.queue());
+        // A restack leaves Mutter's window group with our layer above every window. Waiting for the queued pass
+        // paints one frame of widgets over a maximised app (they flicker), so put it back before this returns.
+        this._signals.on(global.display, 'restacked', () => this._sync());
         this.queue();
     }
 
