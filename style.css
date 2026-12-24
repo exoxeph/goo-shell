@@ -40,6 +40,9 @@
 .btn:disabled, .btn[aria-disabled="true"], .copy:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 .btn--quiet { background: transparent; color: var(--color-ink); border-color: var(--color-rule); }
 .btn--quiet:hover { background: var(--color-paper-2); }
+.star { margin-right: 0.5em; display: inline-block; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.btn:hover .star { transform: rotate(72deg) scale(1.2); }
+.star-ask { margin: var(--space-lg) 0 0; max-width: 34ch; font-size: var(--text-sm, 0.875rem); color: var(--color-ink); opacity: 0.75; }
 
 /* ── a recording as a goo body hanging on a strand ── */
 .hanging { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
