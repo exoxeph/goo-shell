@@ -3,6 +3,6 @@
     "name": "Goo Shell",
     "description": "Manage Goo features, motion effects, desktop widgets and companion extensions in one place.",
     "shell-version": ["46", "51"],
-    "version-name": "0.0.2",
+    "version-name": "0.0.3",
     "settings-schema": "org.gnome.shell.extensions.goo-shell"
 }

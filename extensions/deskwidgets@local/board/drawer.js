@@ -2,7 +2,8 @@ import St from 'gi://St';
 import Gio from 'gi://Gio';
 import {Signals} from '../signals.js';
 import {activityFile} from '../notes/store.js';
-import {describe, addComment} from '../agents/model.js';
+import {describe, addComment, dueLabel, dueState} from '../agents/model.js';
+import {dueControls} from './due.js';
 import {add, box, button, label, wrap, scroll, paper, spacer} from '../dashboard/ui.js';
 import {badge} from './actions.js';
 import {recent} from './activity.js';
@@ -25,7 +26,7 @@ export class Editor {
             button('Cancel', cancel), button('Save', () => {
                 const known = draft.column.items.includes(draft.card);
                 if (accept() && known && !view.doc.dirty) view.details(draft.card);
-            }, 'db-button db-active'), close), address.list, paper(input));
+            }, 'db-button db-active'), close), address.list, paper(input), dueControls(input));
         screen.notes.actor.hide();
         add(screen.body, actor);
         input.grab_key_focus();
@@ -67,7 +68,13 @@ export class Drawer {
         add(actor, add(header, spacer(), button('Edit', () => view.edit(col, card)), close));
         const content = box(true, 'db-drawer-content');
         add(actor, scroll(content));
-        add(content, wrap(data.title, 'db-drawer-title'), label('DETAILS', 'db-heading'),
+        add(content, wrap(data.title, 'db-drawer-title'));
+        if (data.due) {
+            const due = {date: data.due, time: data.time};
+            const late = data.status.toLowerCase() !== 'x' && col.name !== 'Done' && dueState(due) === 'overdue';
+            add(content, add(box(), label('◷ Due ' + dueLabel(due), 'db-chip' + (late ? ' db-over' : ''))));
+        }
+        add(content, label('DETAILS', 'db-heading'),
             wrap(data.details || 'No details yet', 'db-prose'), label('COMMENTS', 'db-heading'));
         this.thread = box(true);
         for (const c of data.comments) {

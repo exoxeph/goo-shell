@@ -85,12 +85,8 @@ export function create(context) {
             }
             list.sort((a, b) => (b.played ?? 0) - (a.played ?? 0));
             const current = list.find(p => p.playing) ?? list.find(p => state(p) === 'Paused');
-            actor._dwDormant = !current && !preview;
-            if (!current) {
-                actor.visible = preview;
+            if (!current)
                 return empty('No music playing');
-            }
-            actor.show();
             clear();
             const {proxy} = current;
             const metadata = proxy.get_cached_property('Metadata')?.recursiveUnpack() ?? {};

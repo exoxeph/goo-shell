@@ -1,27 +1,33 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
-import {today, timeout} from './store.js';
+import Pango from 'gi://Pango';
+import {VERTICAL} from '../box.js';
+import {timeout, fileAt} from './store.js';
+import {inked, dots} from './paint.js';
+import {listNotes, newNote, summary, lines as inkLines} from './library.js';
 import {search} from './search.js';
 import {add, box, label, button, link, wrap, scroll, editor, paper, conflict, mask, spacer} from '../dashboard/ui.js';
 
-const colors = ['#a693ff', '#ff8fa4', '#ffb76c', '#f5dc75', '#77dfae', '#62d4e3', '#80abff'];
-
 export class Notes {
     actor = box(true, 'db-panel', {reactive: true});
+    path = null;
     constructor(host) {
         this.host = host;
-        this.select('dots/1.md');
+        this.select(null);
     }
+    /** A note's path, or null for the wall of all notes. */
     select(path) {
         this.stop();
         this.path = path;
-        this.doc = this.host.document(path);
-        this.changed = reload => {
-            if (reload || this.doc.conflict || this.doc.error || this.warning)
-                this.render();
-        };
-        this.unwatch = this.doc.watch(this.changed);
+        this.doc = path ? this.host.document(path) : null;
+        if (this.doc) {
+            this.changed = reload => {
+                if (reload || this.doc.conflict || this.doc.error || this.warning)
+                    this.render();
+            };
+            this.unwatch = this.doc.watch(this.changed);
+        }
         this.render();
     }
     stop() {
@@ -35,29 +41,71 @@ export class Notes {
             GLib.Source.remove(this.timer);
         this.timer = 0;
     }
+    wall() {
+        add(this.actor, add(box(), label('NOTES', 'db-heading'), spacer(), button('Find', () => this.find()),
+            button('+ New note', () => {
+                this.preview = false;
+                this.select(newNote());
+                this.entry?.grab_key_focus();
+            }, 'db-button db-active')));
+        if (this.host.hidden) {
+            add(this.actor, mask(), mask(), mask());
+            return;
+        }
+        const columns = box(false, 'db-row');
+        const stacks = [box(true, 'db-row', {x_expand: true}), box(true, 'db-row', {x_expand: true})];
+        add(columns, ...stacks);
+        const found = listNotes(this.host.root);
+        found.forEach(({path}, i) => {
+            const {title, body} = summary(this.host.root, path, 4);
+            const card = new St.Button({style_class: 'db-tile db-note', can_focus: true, x_expand: true,
+                accessible_name: 'Open ' + path});
+            const content = new St.BoxLayout({...VERTICAL, x_expand: true});
+            for (const [markup, style] of [[title, 'db-title'], [body, 'db-prose']]) {
+                if (!markup)
+                    continue;
+                const text = wrap('', style);
+                text.clutter_text.set_markup(markup);
+                text.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                content.add_child(text);
+            }
+            card.set_child(content);
+            card.connect('clicked', () => this.select(path));
+            stacks[i % 2].add_child(card);
+        });
+        add(this.actor, found.length ? scroll(columns) : label('No notes yet'));
+    }
     render() {
         this.cancel();
         this.actor.destroy_all_children();
         this.entry = null;
         const {doc, path} = this;
-        const tabs = box(false, 'db-tabs');
-        colors.forEach((color, i) => {
-            const file = 'dots/' + (i + 1) + '.md';
-            const dot = button('●', () => this.select(file), 'db-dot');
-            dot.accessible_name = 'Scratchpad ' + (i + 1);
-            dot.style = 'color: ' + color + (path === file ? '; background-color: #38383f;' : ';');
-            add(tabs, dot);
+        if (!path)
+            return this.wall();
+        let note = null;
+        const bin = button('Delete', () => {
+            if (!this.binning) {
+                this.binning = true;
+                bin.label = 'Delete?';
+                return;
+            }
+            this.binning = false;
+            this.stop();
+            const file = fileAt(this.host.root, path);
+            if (file.query_exists(null))
+                file.trash(null);
+            doc.load();
+            this.select(null);
         });
-        for (const [name, file] of [['Today', 'daily/' + today() + '.md'], ['Inbox', 'inbox.md']])
-            add(tabs, button(name, () => this.select(file), path === file ? 'db-button db-active' : 'db-button'));
-        add(this.actor, add(box(), label('NOTES', 'db-heading'), spacer(),
-            button('Find', () => this.find()), button('Aa', () => {
+        this.binning = false;
+        add(this.actor, add(box(), button('‹ Notes', () => this.select(null)), spacer(),
+            button('Aa', () => {
                 this.mono = !this.mono;
                 this.render();
             }), button(this.preview ? 'Edit' : 'Preview', () => {
                 this.preview = !this.preview;
                 this.render();
-            })), tabs);
+            }), bin));
         if (this.host.hidden) {
             add(this.actor, mask(), mask(), mask());
             return;
@@ -66,29 +114,33 @@ export class Notes {
         if (this.warning)
             add(this.actor, conflict(doc));
         if (!this.preview) {
-            const entry = this.entry = editor(doc.text, 'Write a note…', this.mono);
-            entry.clutter_text.connect('text-changed', () => doc.edit(entry.get_text(), 600, this.changed));
+            add(this.actor, dots(() => note));
+            const entry = this.entry = editor('', 'Write a note…', this.mono);
+            note = inked(entry, doc, {origin: this.changed});
             add(this.actor, paper(entry));
             return;
         }
         const content = box(true);
         add(this.actor, scroll(content));
-        const lines = doc.text.split('\n');
-        lines.forEach((line, i) => {
-            if (/^- \[[ xX]\]/.test(line)) {
-                add(content, button((line[3] === ' ' ? '☐ ' : '☑ ') + line.slice(6), () => {
-                    lines[i] = line.replace(/\[.\]/, line[3] === ' ' ? '[x]' : '[ ]');
-                    doc.edit(lines.join('\n'), 600, this.changed);
-                    this.render();
-                }));
-                return;
-            }
+        const source = doc.text.split('\n');
+        inkLines(doc.text).forEach(({plain, markup}, i) => {
+            const line = source[i];
             const title = /^#+\s+/.test(line);
             const row = wrap('', title ? 'db-title' : 'db-prose');
-            row.clutter_text.set_markup(GLib.markup_escape_text(line.replace(/^#+\s+/, ''), -1)
-                .replace(/`([^`]+)`/g, '<tt>$1</tt>'));
+            row.clutter_text.set_markup(markup.replace(/`([^`]+)`/g, '<tt>$1</tt>'));
+            if (/^\s*[-*] \[[ xX]\]/.test(line)) {
+                const tick = new St.Button({style_class: 'db-button', can_focus: true, child: row,
+                    accessible_name: 'Tick ' + plain});
+                tick.connect('clicked', () => {
+                    source[i] = line.replace(/\[(.)\]/, (_, mark) => mark === ' ' ? '[x]' : '[ ]');
+                    doc.edit(source.join('\n'), 600, this.changed);
+                    this.render();
+                });
+                add(content, tick);
+                return;
+            }
             add(content, row);
-            for (const url of line.match(/https?:\/\/[^\s)]+/g) ?? [])
+            for (const url of plain.match(/https?:\/\/[^\s)]+/g) ?? [])
                 add(content, link('↗ ' + url, url));
         });
     }

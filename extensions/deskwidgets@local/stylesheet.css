@@ -206,3 +206,52 @@
 /* Hover words under icon-only buttons */
 .dw-tip { background-color: #000; color: #fff; font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.14); }
+
+/* the black body behind it is the notch itself (host/notch.js) */
+.dw-card.dw-gallery { background-color: transparent; border: none; box-shadow: none; }
+
+.db-due { spacing: 7px; }
+.db-due .db-heading { min-width: 44px; }
+.db-editor.db-time { width: 74px; padding: 7px 10px; min-height: 0; }
+
+.dw-list { spacing: 7px; }
+.dw-task { spacing: 9px; }
+.dw-task-info { spacing: 1px; }
+.dw-task-title { color: white; font-size: 14px; }
+.dw-task-meta { color: #9a9aa3; font-size: 12px; }
+.dw-group { color: #9a9aa3; font-size: 11px; font-weight: 700; letter-spacing: 1px; padding-top: 3px; }
+.dw-task-meta.dw-late, .dw-group.dw-late { color: #ff8b8e; }
+.dw-check { min-width: 24px; min-height: 24px; border-radius: 12px; color: white; font-size: 15px; }
+.dw-check:hover, .dw-check:focus { background-color: #303033; }
+.dw-dates { spacing: 3px; }
+
+.db-note { text-align: left; }
+.db-note .db-title { padding-bottom: 4px; }
+.dw-note-card { padding: 7px 10px; border-radius: 14px; background-color: #17171a; }
+.dw-note-card:hover, .dw-note-card:focus { background-color: #272729; }
+.dw-starter .db-dot { padding: 0 3px; font-size: 15px; border-radius: 9px; }
+.dw-starter .db-tabs { spacing: 1px; }
+
+/* sticky note: one slim bar, then the note */
+.dw-bar { spacing: 2px; }
+.dw-bar .dw-group { padding: 0 6px; }
+.dw-action.dw-tool { min-width: 26px; min-height: 26px; padding: 0; border-radius: 13px; color: #b9b9c2; font-size: 16px; }
+.dw-action.dw-tool:hover, .dw-action.dw-tool:focus { background-color: #272729; color: white; }
+.dw-action.dw-tool.dw-new { background-color: #ececf3; color: #101014; }
+.dw-scroll { -st-vfade-offset: 16px; }
+.dw-scroll StScrollBar { min-width: 3px; width: 3px; padding: 0; }
+.dw-scroll StScrollBar StBin#trough, .dw-scroll StScrollBar StBin#vtrough { background-color: transparent; border: none; }
+.dw-scroll StScrollBar StButton#vhandle { background-color: rgba(255,255,255,0.22); border: none; margin: 0; border-radius: 2px; }
+.dw-scroll StScrollBar StButton#vhandle:hover { background-color: rgba(255,255,255,0.45); }
+.dw-page { padding: 0 9px 10px 0; }
+.dw-read { spacing: 5px; }
+.dw-line { spacing: 8px; }
+.dw-gap { height: 7px; }
+.dw-first { color: white; font-size: 16px; font-weight: 600; }
+.dw-note-line { color: #e4e4ea; font-size: 14px; }
+.dw-words { border-radius: 8px; padding: 1px 4px; text-align: left; }
+.dw-words:hover, .dw-words:focus { background-color: #17171a; }
+.dw-words.dw-faded .dw-note-line, .dw-words.dw-faded .dw-first { color: #72727c; }
+.dw-box { min-width: 16px; min-height: 16px; border-radius: 6px; border: 2px solid #5c5c66; color: #101014; font-size: 11px; font-weight: 800; margin-top: 2px; }
+.dw-box:hover, .dw-box:focus { border-color: white; }
+.dw-box.dw-ticked { background-color: #ececf3; border-color: #ececf3; }

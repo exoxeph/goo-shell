@@ -162,6 +162,13 @@ export class Widgets {
             context.preferences = this.preferences;
             context.dashboard = this.extension.dashboard;
             context.entry = entry;
+            // a card changing its own setting remounts it, so let the click finish first
+            context.save = patch => GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                const current = this.items.get(item.id);
+                if (this.ready && current)
+                    this.change(item.id, current.size, {...current.settings, ...patch});
+                return GLib.SOURCE_REMOVE;
+            });
         }
         if (entry.kind === 'text')
             return textCard(entry.file, context, () =>

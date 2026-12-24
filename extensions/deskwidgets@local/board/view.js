@@ -1,7 +1,7 @@
 import {Drawer, Editor} from './drawer.js';
 import {autocomplete} from './address.js';
 import {controls, settings} from './actions.js';
-import {cleanTitle, visibleText, identity, identify, metadata, working, setWorking} from '../agents/model.js';
+import {cleanTitle, visibleText, identity, identify, metadata, working, setWorking, dueOf, dueLabel, dueState, dueTokens, setDue} from '../agents/model.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
@@ -229,11 +229,12 @@ export class Board {
     compose(draft) {
         const preserved = draft.card.details.filter(metadata);
         const active = working(draft.card);
-        const input = editor(draft.value, 'Title, #tag, @{date}…');
+        const input = editor(draft.value, 'Title, #tag, due date below…');
         const address = autocomplete(this.host, input);
         const apply = (column, card) => {
             const [title, ...details] = draft.value.split('\n');
-            if (!title.trim())
+            // a date on its own is not a card
+            if (!setDue(title, null).trim())
                 return false;
             card.text = title.trim() + (card.text.match(stamp)?.[0] ?? '');
             card.details = details.map(line => line.startsWith('  ') ? line : '  ' + line);
@@ -375,7 +376,9 @@ export class Board {
         const tile = box(true, 'db-tile', {reactive: true, can_focus: true, track_hover: true});
         this.tiles.set(card.id, tile);
         const tokens = [];
-        const title = cleanTitle(card).replace(/https:\/\/github\.com\/\S+|(?:^|\s)(?:#[-\w]+|@\{\d{4}-\d\d-\d\d\}|branch:\S+)/g, t => {
+        const raw = cleanTitle(card);
+        const due = dueOf(raw);
+        const title = raw.replace(dueTokens, '').replace(/https:\/\/github\.com\/\S+|(?:^|\s)(?:#[-\w]+|branch:\S+)/g, t => {
             tokens.push(t.trim());
             return '';
         });
@@ -383,7 +386,7 @@ export class Board {
         if (title.trim() || status)
             add(tile, wrap(status + title.trim(), 'db-title'));
         const repo = this.host.repos.find(r => r.name === this.name);
-        if (tokens.length) {
+        if (tokens.length || due) {
             const gap = 5 * this.host.scale;
             const flow = new Clutter.FlowLayout({orientation: Clutter.Orientation.HORIZONTAL,
                 snap_to_grid: false, homogeneous: false, column_spacing: gap, row_spacing: gap});
@@ -391,8 +394,15 @@ export class Board {
             // space for every chip on one line in every homogeneous lane.
             const pills = new St.Widget({layout_manager: flow, request_mode: Clutter.RequestMode.HEIGHT_FOR_WIDTH,
                 min_width: 0, natural_width: 120 * this.host.scale});
-            for (const token of tokens) {
-                const pill = chip(token, repo);
+            const pillList = tokens.map(token => chip(token, repo));
+            if (due) {
+                const late = card.status.toLowerCase() !== 'x' && col.name !== 'Done' &&
+                    dueState(due, new Date(this.host.testTime ?? Date.now())) === 'overdue';
+                const pill = label('◷ ' + dueLabel(due), 'db-chip' + (late ? ' db-over' : ''));
+                pill.name = 'dashboard-due';
+                pillList.unshift(pill);
+            }
+            for (const pill of pillList) {
                 pill.x_expand = false;
                 pill.x_align = Clutter.ActorAlign.START;
                 if (pill instanceof St.Button)

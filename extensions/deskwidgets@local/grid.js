@@ -3,7 +3,7 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {bud} from './host/bud.js';
+import {appear} from './host/anchor.js';
 import {freeSpot, position, readPositions} from './positions.js';
 import {Signals} from './signals.js';
 
@@ -65,7 +65,7 @@ export class Grid {
         if (this._dock)
             this.dock(this._dock);
         else {
-            actor.visible = !actor._dwDormant && !this._sharing && this._settings.get_string('widgets-place') !== 'dashboard';
+            actor.visible = !this._sharing && this._settings.get_string('widgets-place') !== 'dashboard';
             done.visible = this.editing;
             this._layer.queue();
         }
@@ -142,7 +142,7 @@ export class Grid {
     _visibility() {
         const value = this._sharing;
         for (const item of this._items.values()) {
-            item.actor.visible = !item.actor._dwDormant && !value && (!!this._dock || this._settings.get_string('widgets-place') !== 'dashboard');
+            item.actor.visible = !value && (!!this._dock || this._settings.get_string('widgets-place') !== 'dashboard');
             if (value) {
                 item.stop?.();
                 closeMenu(item.menu);
@@ -205,7 +205,7 @@ export class Grid {
                 actor.set_height(-1);
                 target.add_child(actor);
             }
-            actor.visible = !actor._dwDormant && !this._sharing && (!!container || this._settings.get_string('widgets-place') !== 'dashboard');
+            actor.visible = !this._sharing && (!!container || this._settings.get_string('widgets-place') !== 'dashboard');
             if (container)
                 actor.width = (card.width ?? 430) * this._theme.scale_factor;
         }
@@ -237,7 +237,7 @@ export class Grid {
                 item.stop = null;
                 closeMenu(item.menu);
             } else if (item.animate) {
-                item.stop = bud(a, this._theme.scale_factor);
+                item.stop = appear(a);
             }
             item.animate = false;
             item.card.setActive(active);

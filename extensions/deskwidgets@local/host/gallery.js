@@ -4,13 +4,14 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
-import {pour} from '../dashboard/motion.js';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
 import {VERTICAL} from '../box.js';
 import {discover} from './catalog.js';
-import {widgetAnchor} from './bud.js';
+import {widgetAnchor} from './anchor.js';
+import {islandRect} from '../dashboard/growth.js';
+import {Notch} from './notch.js';
 import {naturalHeight} from '../grid.js';
 import {smallWallpaper} from './wallpaper.js';
 
@@ -88,7 +89,7 @@ export class Gallery {
             return edge;
         };
         const anchor = edgeRect();
-        const top = anchor[3] + (origin ? 0 : 18 * scale);
+        const top = anchor[3];
         const root = this.root = new St.Widget({reactive: true, can_focus: true,
             layout_manager: new Clutter.FixedLayout(), width: global.stage.width, height: global.stage.height});
         Main.uiGroup.add_child(root);
@@ -119,22 +120,6 @@ export class Gallery {
             }
             return Clutter.EVENT_STOP;
         });
-        // A single static join. Only paint again when the theme or allocation changes.
-        const join = new St.DrawingArea({width: 144 * scale, height: 24 * scale});
-        join.connect('repaint', () => {
-            const cr = join.get_context();
-            const [w, h] = join.get_surface_size();
-            cr.scale(w / 144, h / 24);
-            cr.moveTo(12, 0);
-            cr.curveTo(60, 2, 56, 22, 0, 24);
-            cr.lineTo(144, 24);
-            cr.curveTo(88, 22, 84, 2, 132, 0);
-            cr.closePath();
-            cr.setSourceRGB(0, 0, 0);
-            cr.fill();
-            cr.$dispose();
-        });
-        root.add_child(join);
         const panel = box(root, true, 'dw-card dw-gallery');
         panel.reactive = true;
         const width = Math.min(960 * scale, monitor.width - 24 * scale);
@@ -143,26 +128,37 @@ export class Gallery {
         panel.height = height;
         const align = () => {
             const edge = edgeRect();
-            join.set_position(Math.round((edge[0] + edge[2] - join.width) / 2), Math.round(edge[3]) - scale);
             panel.set_position(Math.round(monitor.x + (monitor.width - panel.width) / 2),
-                Math.round(edge[3] + (origin ? 0 : 18 * scale)));
+                Math.round(edge[3]));
         };
         align();
         this.sink([panel.x, panel.y, width, height], 16 * scale);
         if (origin) {
-            join.hide();
             this.signals.on(origin.tab, 'notify::mapped', () => {
                 if (!origin.tab.mapped)
                     this.close(true);
             });
         }
-        this.page = {actor: root, monitor, wall: join, anchor: edgeRect, radius: 32 * scale,
-            targetRect: () => [panel.x, panel.y, panel.x + width, panel.y + height],
-            fade(opacity) { panel.opacity = join.opacity = opacity; }};
-        this.choices = null;
-        this.motion = {scale, primary: Main.layoutManager.primaryIndex,
-            guard: fn => { try { fn(); } catch { this.close(true); } }};
         const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+        this.notch = new Notch(scale, actor => {
+            const group = Main.layoutManager.uiGroup;
+            group.insert_child_below(actor, island ?? root);
+        });
+        // From the island as it is now (its tab row, when opened from there) to the whole panel.
+        const from = () => {
+            const [x1, , x2] = islandRect(scale);
+            return [x1, monitor.y, x2, edgeRect()[3]];
+        };
+        const to = () => [panel.x, monitor.y, panel.x + width, panel.y + height];
+        // the island's own spring, at the speed chosen in Isle
+        const config = island?._width?.config;
+        this.pour = (opening, done) => this.notch.move(from(), to(), panel, opening,
+            config?.stiffness && config?.damping ? config : null, done);
+        this.page = {actor: root};
+        // Nothing heavy is built while the body is moving.
+        this.moving = true;
+        panel.opacity = 0;
+        this.choices = null;
         if (island)
             this.signals.on(island, 'notify::allocation', align);
         this.signals.on(Main.layoutManager, 'monitors-changed', () => this.close());
@@ -182,8 +178,20 @@ export class Gallery {
         this.accent = host.accent ?? '#eeeeee';
         this.select(host.live.get(id)?.item.type ?? (host.catalog.has('clock') ? 'clock' :
             host.catalog.keys().next().value), id);
-        if (St.Settings.get().enable_animations)
-            pour(this.motion, this.page, true);
+        const landed = () => {
+            this.moving = false;
+            this.page.stop = null;
+            const build = this.pending;
+            this.pending = null;
+            build?.();
+        };
+        this.page.stop = () => this.notch.halt();
+        // one frame for the first layout, so it is not counted into the motion
+        this.starting = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this.starting = 0;
+            this.pour(true, landed);
+            return GLib.SOURCE_REMOVE;
+        });
         host.extension.looks.accent().then(color => {
             if (this.root === root) {
                 this.accent = color;
@@ -329,7 +337,7 @@ export class Gallery {
             label(preview, 'Preview failed. Check the folder or log out to reload.');
         };
         this.target = token;
-        host.create({type, id: 'preview', size: this.size, settings: this.settings}, true, fail).then(card => {
+        const build = () => host.create({type, id: 'preview', size: this.size, settings: this.settings}, true, fail).then(card => {
             if (this.target !== token)
                 return card.destroy();
             this.preview = card;
@@ -339,7 +347,13 @@ export class Gallery {
             card.actor.connect('queue-relayout', () => this.queueFit(preview));
             this.queueFit(preview);
             this.activate(!host.idle && !this.closing);
+            card.actor.opacity = 0;
+            card.actor.ease({opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         }).catch(fail);
+        if (this.moving)
+            this.pending = build;
+        else
+            build();
     }
 
     makeFrame(detail) {
@@ -432,19 +446,30 @@ export class Gallery {
     close(immediate = false) {
         if (!this.root)
             return;
-        if (!immediate && this.page && St.Settings.get().enable_animations && !this.host.idle) {
+        if (!immediate && this.notch && St.Settings.get().enable_animations && !this.host.idle) {
             if (!this.closing) {
                 this.closing = true;
                 this.activate(false);
+                this.pending = null;
+                this.moving = true;
+                if (this.starting)
+                    global.compositor.get_laters().remove(this.starting);
+                this.starting = 0;
                 this.shade?.first_child.ease({opacity: 0, duration: 220, mode: Clutter.AnimationMode.EASE_IN_QUAD});
                 for (const clone of this.shade?.get_children().slice(1) ?? [])
                     clone.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_IN_QUAD});
-                pour(this.motion, this.page, false, () => this.close(true));
+                this.page.stop = () => this.notch.halt();
+                this.pour(false, () => this.close(true));
             }
             return;
         }
-        this.page?.stop?.();
-        this.page = null;
+        if (this.starting)
+            global.compositor.get_laters().remove(this.starting);
+        this.starting = 0;
+        this.pending = null;
+        this.moving = false;
+        this.notch?.destroy();
+        this.notch = this.pour = this.page = null;
         if (this.origin) {
             this.origin.restore();
             this.origin.tab.remove_style_pseudo_class('active');

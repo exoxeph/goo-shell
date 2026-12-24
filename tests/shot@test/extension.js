@@ -72,7 +72,8 @@ async function widgetSystem() {
     check(sample && !host.trusted(sample) && !host.gallery.preview, 'user widget blocked before approval');
     host.approvals.set('sample', sample.version);
     host.gallery.paint();
-    await wait(600);
+    // the preview is built once the gallery has landed
+    await wait(1600);
     check(host.gallery.preview?.actor.get_first_child().text === 'hello', 'approved text preview');
     host.gallery.close();
     GLib.file_set_contents(folder + '/run', '#!/bin/sh\nprintf changed\n');
@@ -295,6 +296,50 @@ async function cardedit() {
         type(long + '\nTyped then x');
         b.closeCard();
         check(read().includes('Typed then x') && !b.drawer && !b.editing && d.notes().actor.visible, 'x saves, closes and shows the notes');
+        // the due buttons write on the card's first line; the tile then shows one chip
+        const find = (actor, test) => !actor ? null : test(actor) ? actor
+            : actor.get_children().map(a => find(a, test)).find(Boolean);
+        const press = label => find(b.drawer.actor, a => a.label === label && a.has_style_class_name?.('db-button')).emit('clicked', 1);
+        open(byText('Second card'));
+        press('Tomorrow');
+        find(b.drawer.actor, a => a.has_style_class_name?.('db-time')).set_text('14:30');
+        press('+30 m');
+        check(/^Second card #ui @\{\d{4}-\d\d-\d\d\} @@\{15:00\}$/.test(b.drawer.form.input.get_text()), 'due buttons write date and time');
+        await shot('card-5-due');
+        b.closeCard();
+        await wait(400);
+        const dated = byText('Second card');
+        const chip = find(b.tiles.get(dated.id), a => a.name === 'dashboard-due');
+        check(read().includes('@@{15:00}') && chip?.text === '◷ Tomorrow 15:00', 'saved card shows its due chip');
+        b.details(dated);
+        await wait(400);
+        check(!!find(b.drawer.actor, a => a.text === '◷ Due Tomorrow 15:00'), 'details show the due time');
+        await shot('card-6-dated');
+        b.closeCard();
+        open(byText('Second card'));
+        press('No date');
+        b.closeCard();
+        check(!read().includes('@{') && !read().includes('@@{'), 'No date removes both');
+        // dates first, title second: the usual order for someone who starts with the buttons
+        b.edit(b.columns.find(c => c.name === 'Todo'));
+        press('Tomorrow');
+        const before_title = read();
+        b.drawer.form.accept(true);
+        check(read() === before_title, 'a date alone is not saved as a card');
+        const field = b.drawer.form.input.clutter_text;
+        field.insert_text('Dated first', field.cursor_position);
+        press('+30 m');
+        find(b.drawer.actor, a => a.label === 'Save').emit('clicked', 1);
+        await wait(400);
+        check(/- \[ \] Dated first @\{\d{4}-\d\d-\d\d\} @@\{09:30\}/.test(read()), 'new card: date picked before the title saves');
+        b.closeCard();
+        b.menu = byText('Second card');
+        b.render();
+        find(b.tiles.get(b.menu.id), a => a.label === 'Today').emit('clicked', 1);
+        await wait(300);
+        check(/Second card #ui @\{\d{4}-\d\d-\d\d\}/.test(read()), 'card menu sets the date');
+        b.menu = null;
+        b.render();
         open(byText('Fix the startup'));
         type(long + '\nTyped then Esc');
         d.keyPress(Clutter.KEY_Escape);
@@ -604,6 +649,47 @@ async function dashboard() {
         await shot('dashboard-03-widgets');
         d.page(0);
         const n = d.notes();
+        const find = (actor, test) => !actor ? null : test(actor) ? actor
+            : actor.get_children().map(a => find(a, test)).find(Boolean);
+        const press = name => find(n.actor, a => (a.label === name || a.accessible_name === name) && a instanceof St.Button)?.emit('clicked', 1);
+        check(!n.path && !find(n.actor, a => a.label === 'Today' || a.label === 'Inbox'), 'notes open as a wall, no Today or Inbox');
+        press('+ New note');
+        await wait(300);
+        n.entry.set_text('plain ');
+        press('Write in pink');
+        n.entry.clutter_text.insert_text('pink', -1);
+        await wait(900);
+        check(read(n.path) === 'plain <span style="color:#ff8fa4">pink</span>', 'typing takes the chosen colour');
+        check(n.entry.get_text() === 'plain pink' && n.entry.clutter_text.get_attributes()?.get_attributes().length === 1, 'tags stay hidden, colour shows');
+        n.entry.clutter_text.set_selection(0, 5);
+        press('Write in green');
+        await wait(900);
+        check(read(n.path).startsWith('<span style="color:#77dfae">plain</span>'), 'a dot recolours the selection');
+        n.entry.clutter_text.set_selection(-1, -1);
+        press('Write in white');
+        await shot('dashboard-note-ink');
+        const first = n.path;
+        press('‹ Notes');
+        await wait(400);
+        check(!!find(n.actor, a => a.accessible_name === 'Open ' + first), 'the wall shows the new note');
+        await shot('dashboard-note-wall');
+        press('Open ' + first);
+        await wait(300);
+        press('Preview');
+        await wait(300);
+        press('Edit');
+        press('Delete');
+        check(!!find(n.actor, a => a.label === 'Delete?'), 'delete asks first');
+        // the trash only works where the notes share a disk with home
+        if (OUT.startsWith(GLib.getenv('REAL_HOME') ?? '\0')) {
+            press('Delete?');
+            await wait(400);
+            check(!n.path && !GLib.file_test(root + '/' + first, GLib.FileTest.EXISTS), 'delete moves the note to the trash');
+        } else {
+            press('‹ Notes');
+        }
+        press('+ New note');
+        await wait(300);
         n.entry.set_text('# Launch\n- [ ] Review the checklist\nMeet at `14:30`');
         await wait(1000);
         check(read(n.path).includes('Launch'), 'notes autosave');
@@ -697,7 +783,9 @@ async function dashboard() {
         d.setNotesDir(root);
         d.open();
         check(await settled(true), 'reopen settled');
-        check(d.isOpen() && d.notes().entry.get_text() === 'Changed elsewhere', 'reopen after unlock');
+        const again = d.notes().path === null;
+        d.notes().select(n.path);
+        check(d.isOpen() && again && d.notes().entry.get_text() === 'Changed elsewhere', 'reopen after unlock');
         await shot('dashboard-10-unlocked');
         note('Two-monitor mapping and unplug covered by gjs -m tests/unit.js');
         const log = new TextDecoder().decode(GLib.file_get_contents(OUT + '/shell.log')[1]);
@@ -888,6 +976,10 @@ async function run() {
     if (['starters', 'widget-views', 'widget-cost', 'widget-tab', 'widget-film'].includes(GLib.getenv('SHOT_SCENARIO'))) {
         const {starters} = await import('./starters.js');
         return starters(GLib.getenv('SHOT_SCENARIO'), {note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'sticky') {
+        const {sticky} = await import('./sticky.js');
+        return sticky({note, wait, shot});
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'gallery') {
         const {gallery} = await import('./gallery.js');

@@ -13,6 +13,48 @@ const work = /(?:^|\s)@working\(([^()]+?) (\d{4}-\d\d-\d\dT\d\d:\d\d)\)/;
 const since = /^  <!-- since: (\d{4}-\d\d-\d\dT\d\d:\d\d) -->$/;
 const assignment = /(?:^|\s)(?:@@(claude|codex)\b|@assigned\(([^()]+)\))/i;
 const done = /\s*<!-- done: \d{4}-\d\d-\d\d -->$/;
+// Due dates follow Obsidian Kanban: @{2026-12-24}, with an optional @@{14:30}.
+const dateToken = /(^|\s)@\{(\d{4}-\d\d-\d\d)\}/;
+const timeToken = /(^|\s)@@\{((?:[01]\d|2[0-3]):[0-5]\d)\}/;
+export const dueTokens = /(?:^|\s)(?:@\{\d{4}-\d\d-\d\d\}|@@\{(?:[01]\d|2[0-3]):[0-5]\d\})/g;
+export const dayOf = (d = new Date()) => timestamp(d).slice(0, 10);
+export function shiftDay(date, days) {
+    const [y, m, d] = date.split('-').map(Number);
+    return dayOf(new Date(y, m - 1, d + days, 12));
+}
+export const validDay = date => /^\d{4}-\d\d-\d\d$/.test(date) && shiftDay(date, 0) === date;
+export const validTime = time => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+export function dueOf(text) {
+    const date = text.match(dateToken)?.[2];
+    return date && validDay(date) ? {date, time: text.match(timeToken)?.[2] ?? null} : null;
+}
+// Rewrites only the two tokens; assignee, working marker and done stamp stay where they are.
+export function setDue(text, date, time = null) {
+    const rest = text.replace(dueTokens, '').trim();
+    if (!date) return rest;
+    const tokens = '@{' + date + '}' + (time ? ' @@{' + time + '}' : '');
+    const at = rest.search(/\s*<!-- done: /);
+    return (at < 0 ? rest + ' ' + tokens : rest.slice(0, at) + ' ' + tokens + rest.slice(at)).trim();
+}
+/** When it falls due: the given time, or the end of that day. */
+export function dueAt({date, time}) {
+    const [y, m, d] = date.split('-').map(Number);
+    const [hour, minute] = time ? time.split(':').map(Number) : [24, 0];
+    return new Date(y, m - 1, d, hour, minute);
+}
+export function dueState(due, now = new Date()) {
+    if (dueAt(due) <= now) return 'overdue';
+    return due.date === dayOf(now) ? 'today' : 'upcoming';
+}
+export function dueLabel(due, now = new Date()) {
+    const today = dayOf(now);
+    const [y, m, d] = due.date.split('-').map(Number);
+    const day = due.date === today ? 'Today' : due.date === shiftDay(today, 1) ? 'Tomorrow'
+        : due.date === shiftDay(today, -1) ? 'Yesterday'
+        : new Date(y, m - 1, d).toLocaleDateString('en-GB', {day: 'numeric', month: 'short',
+            ...(y !== now.getFullYear() && {year: 'numeric'})});
+    return day + (due.time ? ' ' + due.time : '');
+}
 export const metadata = line => marker.test(line) || since.test(line) || comment.test(line);
 export const visibleText = card => card.text.replace(work, '').replace(done, '').trim();
 export const cleanTitle = card => visibleText(card).replace(assignment, '').trim();
@@ -58,9 +100,9 @@ export function addComment(card, author, text, time = timestamp()) {
 export function describe(card, column, now = Date.now()) {
     const raw = cleanTitle(card);
     const tags = [...raw.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map(m => m[1]);
-    const due = raw.match(/@\{(\d{4}-\d\d-\d\d)\}/)?.[1] || null;
-    const title = raw.replace(/(?:^|\s)#[\p{L}\p{N}_-]+|@\{\d{4}-\d\d-\d\d\}/gu, '').trim();
+    const {date: due = null, time = null} = dueOf(raw) ?? {};
+    const title = raw.replace(dueTokens, '').replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, '').trim();
     return {id: identity(card), column, title: title || raw, status: card.status,
         details: card.details.filter(s => !metadata(s)).map(s => s.slice(2)).join('\n'),
-        tags, due, assignee: assignee(card), working: working(card, now), comments: comments(card)};
+        tags, due, time, assignee: assignee(card), working: working(card, now), comments: comments(card)};
 }

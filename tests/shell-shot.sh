@@ -62,7 +62,7 @@ PY
 # --mode=zorin: Zorin's own add-ons (taskbar, menu, desktop icons) only load in Zorin's session mode
 env -i HOME="$H" USER="$USER" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$T/run" \
     XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_DATA_DIRS=/usr/local/share:/usr/share \
-    GSETTINGS_BACKEND=keyfile SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" CARD_BOARD="${CARD_BOARD:-}" \
+    GSETTINGS_BACKEND=keyfile REAL_HOME="$HOME" SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" CARD_BOARD="${CARD_BOARD:-}" \
     dbus-run-session -- timeout -k 5 ${SHOT_TIMEOUT:-180} gnome-shell --headless --wayland --no-x11 --mode=zorin \
     --virtual-monitor "${width}x${height}" > "$OUT/shell.log" 2>&1 || true
 # timeout can kill dbus-run-session and leave the shell running on the iGPU: make sure it is gone
