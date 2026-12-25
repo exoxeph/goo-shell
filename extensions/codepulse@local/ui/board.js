@@ -10,6 +10,15 @@ export function widgets() {
     return ext?.state === (ExtensionState.ACTIVE ?? ExtensionState.ENABLED) && ext?.stateObj?.dashboard ? ext : null;
 }
 
+const overviewGone = () => new Promise(done => {
+    if (!Main.overview.visible) return done();
+    const id = Main.overview.connect('hidden', () => {
+        Main.overview.disconnect(id);
+        done();
+    });
+    Main.overview.hide();
+});
+
 export function boardButton(parent, view, item) {
     if (!widgets()) return;
     button(parent, 'Add to board', async b => {
@@ -22,6 +31,8 @@ export function boardButton(parent, view, item) {
             const {addGithub} = await import(ext.dir.get_uri() + '/board/import.js');
             if (widgets() !== ext || !view.actor.mapped) return;
             view.ctx.close();
+            await overviewGone(); // the dashboard does not open over it
+            if (widgets() !== ext) return;
             addGithub(ext.stateObj.dashboard, item);
         } catch (e) {
             Main.notifyError('Add to board', e.message);

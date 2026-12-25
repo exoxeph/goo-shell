@@ -38,6 +38,7 @@ const GROUPS = [
             ['island', 'Island drips', 'Drip goo as the island changes size', 'weather-showers'],
             ['reactions', 'Reactions', 'Reach, swallow and recoil as things happen', 'face-surprise'],
             ['taskbar', 'Living taskbar', 'Apps bud out of the taskbar and sink back in', 'view-app-grid'],
+            ['speed', 'Goo speed', 'Everywhere. Light is fast, without strands, for slower computers', 'preferences-other', ['calm', 'normal', 'fast', 'light']],
             ['strength', 'Strength', 'For Reactions and Living taskbar', 'preferences-other', ['off', 'subtle', 'full']],
         ]],
     ]],

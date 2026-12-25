@@ -401,7 +401,7 @@ async function cardedit() {
         check(read() === count && !b.editing, 'closing an empty new card adds nothing');
         open(byText('A new long'));
         type('A new long card #ui\nedited');
-        const pointer = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const pointer = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const at = () => GLib.get_monotonic_time();
         await wait(200);
         const [tx, ty] = b.tiles.get(byText('Second, then add').id).get_transformed_position();
@@ -454,7 +454,7 @@ async function cardclick() {
         await wait(300);
         const b = d.board();
         const s = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const pointer = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const pointer = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const at = () => GLib.get_monotonic_time();
         const list = name => b.column(name).items.filter(c => c.id);
         const press = async (card, moves, hold = 80) => {
@@ -967,11 +967,15 @@ async function dashagents() {
 
 async function run() {
     // headless mutter has no input devices, and crashes without them (handoff note); keep them alive
-    const seat = Clutter.get_default_backend().get_default_seat();
+    const seat = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat();
     globalThis._shotTestDevices = [Clutter.InputDeviceType.KEYBOARD_DEVICE, Clutter.InputDeviceType.POINTER_DEVICE]
         .map(type => seat.create_virtual_device(type));
     // headless timings are unreliable: be generous
     await wait(12000);
+    if (Main.overview.visible) { // plain GNOME logs in to it, and nothing on the desktop is mapped behind it
+        Main.overview.hide();
+        await wait(1500);
+    }
     note(`scale ${global.display.get_monitor_scale(global.display.get_primary_monitor())} size ${global.screen_width}x${global.screen_height}`);
     try {
         const reply = await new Promise((done, fail) => Gio.DBus.session.call('org.gnome.Mutter.DisplayConfig',
@@ -994,6 +998,15 @@ async function run() {
     if (GLib.getenv('SHOT_SCENARIO') === 'desktop-switch') {
         const {desktop} = await import('./desktop.js');
         return desktop({wait, note, shot});
+    }
+    if (['cost', 'speeds', 'frames', 'timers', 'unlockbar'].includes(GLib.getenv('SHOT_SCENARIO'))) {
+        const module = await import('./cost.js');
+        await module[GLib.getenv('SHOT_SCENARIO')]({wait, note, shot});
+        return shot('end');
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'clicks') {
+        const {clicks} = await import('./clicks.js');
+        return clicks({wait, note, shot});
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'tools') {
         const {tools} = await import('./tools.js');
@@ -1031,6 +1044,10 @@ async function run() {
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
+    if (GLib.getenv('SHOT_SCENARIO') === 'freeze') {
+        const {freeze} = await import('./freeze.js');
+        return freeze({note, wait});
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'widget-sets') {
         const {sets} = await import('./sets.js');
         return sets({note, wait, shot});
@@ -1110,6 +1127,12 @@ async function run() {
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'captureclose') {
         await captureClose();
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'realkeys') {
+        const {realkeys} = await import('./realkeys.js');
+        await realkeys({note, wait, shot, out: OUT}).catch(e => note(`FAIL realkeys ${e} ${e.stack}`));
         states('end');
         return;
     }
@@ -2616,7 +2639,7 @@ async function captureEsc() {
     const d = globalThis.__deskwidgetsTest?.dashboard;
     const [kbd, pointer] = globalThis._shotTestDevices;
     // raw evdev key codes: the headless virtual keyboard has no keymap for keyvals
-    const CODES = {[Clutter.KEY_Escape]: 1, [Clutter.KEY_a]: 30};
+    const CODES = {[Clutter.KEY_Escape]: 1, [Clutter.KEY_a]: 30, [Clutter.KEY_Tab]: 15, [Clutter.KEY_Return]: 28, [Clutter.KEY_Down]: 108, [Clutter.KEY_n]: 49};
     const key = async sym => {
         kbd.notify_key(GLib.get_monotonic_time(), CODES[sym], Clutter.KeyState.PRESSED);
         await wait(40);
@@ -2626,9 +2649,28 @@ async function captureEsc() {
     // the full dashboard too: a real Esc key press must close it
     d.open();
     await wait(1500);
+    global.stage.set_key_focus(null);
+    await key(Clutter.KEY_n);
+    const typing = () => global.stage.get_key_focus() instanceof Clutter.Text;
+    check(d.isOpen() && typing(), 'dashboard: N starts a new card, even with nothing focused');
+    await key(Clutter.KEY_Escape);
+    check(d.isOpen() && !typing(), 'dashboard: Esc first closes the new card only');
+    const before = global.stage.get_key_focus();
+    await key(Clutter.KEY_Tab);
+    check(global.stage.get_key_focus() !== before && d.isOpen(), 'dashboard: Tab moves on');
     await key(Clutter.KEY_Escape);
     await wait(800);
+    note('after one Esc: open ' + d.isOpen() + ' focus ' + global.stage.get_key_focus());
     check(!d.isOpen() && !d.state().grabbed, 'dashboard: real Esc closes it and releases the keyboard');
+    let under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, global.screen_width / 2, global.screen_height / 2);
+    while (under && under.name !== 'dashboard-space')
+        under = under.get_parent();
+    check(!under, 'dashboard: closed, it no longer takes clicks meant for the desktop');
+    if (d.isOpen()) {
+        await key(Clutter.KEY_Escape);
+        await wait(800);
+        note('after two: open ' + d.isOpen());
+    }
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'copied error message from the terminal');
     await wait(500);
     for (const [name, clip] of [['plain', false], ['clipboard', true], ['clipboard, after typing', true]]) {
@@ -2650,6 +2692,20 @@ async function captureEsc() {
             await wait(800);
             note(`${name} after click outside: ${st()}`);
         }
+    }
+    // a suggested board: Enter on the highlighted one, or Tab, picks it and nothing is saved yet
+    for (const [name, press] of [['Down and Enter', [Clutter.KEY_Down, Clutter.KEY_Return]], ['Tab', [Clutter.KEY_Tab]]]) {
+        d.quick(false);
+        await wait(1200);
+        const field = global.stage.get_key_focus();
+        field.text = '@pers';
+        field.set_cursor_position(-1);
+        await wait(300);
+        for (const sym of press)
+            await key(sym);
+        check(!!d.state().capture && field.text === '@personal ', `${name} picks the suggested board and keeps the box open: "${field.text}"`);
+        await key(Clutter.KEY_Escape);
+        check(!d.state().capture, `${name}: Esc still closes it`);
     }
 }
 

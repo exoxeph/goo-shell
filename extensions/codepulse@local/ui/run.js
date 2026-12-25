@@ -45,6 +45,8 @@ export class RunPage extends Page {
                 b.hide();
                 this.status.text = 'Re-run requested';
             }), 'cp-button-warn');
+        if (!jobs.length)
+            line(this.body, 'GitHub ran no jobs for this. The workflow file may have a mistake: open it in the browser to see.', 'cp-note');
         for (const job of jobs) {
             const card = W.card(job.name, job.conclusion || job.status);
             this.body.add_child(card);

@@ -87,6 +87,16 @@ export default class Codepulse extends Extension {
             this._view.back();
             return true;
         });
+        // GNOME 51's menus hear Escape before that signal and close: its own kind of key handler, added first, wins
+        if (Clutter.KeyController) {
+            const keys = new Clutter.KeyController();
+            keys.connect('key-press', () => {
+                if (!this._view?.page || keys.get_key()[1] !== Clutter.KEY_Escape) return Clutter.EVENT_PROPAGATE;
+                this._view.back();
+                return Clutter.EVENT_STOP;
+            });
+            this._button.menu.actor.add_action_full('codepulse-escape', Clutter.EventPhase.CAPTURE, keys);
+        }
         // right click: this part's page in Goo Shell's settings (its own window without Goo Shell)
         this._signals.connect(this._button, 'captured-event', (_, event) => {
             if (event.type() !== Clutter.EventType.BUTTON_PRESS || event.get_button() !== Clutter.BUTTON_SECONDARY)
@@ -491,11 +501,11 @@ export default class Codepulse extends Extension {
 
     _testHook() {
         return {
-            github: transport => {
+            github: (transport, account = {token: 'synthetic', login: 'test-bot'}) => {
                 Http.testTransport(transport);
                 this._engine.installFixtures(e => {
-                    e.token = 'synthetic';
-                    e.identities.github = {login: 'test-bot', id: 'fixture'};
+                    e.token = account.token;
+                    e.identities.github = {login: account.login, id: 'fixture'};
                 });
                 return this._view;
             },

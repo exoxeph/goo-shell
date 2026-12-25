@@ -6,6 +6,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {Spring} from '../dashboard/spring.js';
+import {tempo} from '../tempo.js';
 
 const ISLE = {stiffness: 155, damping: 25};
 
@@ -82,7 +83,7 @@ export class Notch {
             const now = GLib.get_monotonic_time();
             const dt = last ? Math.min((now - last) / 1e6, 1 / 30) : 1 / 60;
             last = now;
-            const settled = spring.step(dt);
+            const settled = spring.step(dt * tempo.pace);
             this.progress = spring.value;
             if (settled)
                 return finish();

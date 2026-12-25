@@ -1,0 +1,4 @@
+#panel.isle-panel.barstats-dark-text .panel-button { color: inherit; }
+#panel.isle-panel.barstats-dark-text .panel-button.screen-recording-indicator,
+#panel.isle-panel.barstats-dark-text .panel-button.screen-sharing-indicator { color: #ffffff; }
+#panel.isle-panel.barstats-dark-text .panel-button#panelActivities .workspace-dot { background-color: #1d1d1f; }

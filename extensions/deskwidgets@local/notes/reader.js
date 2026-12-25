@@ -124,11 +124,29 @@ export function reader(note, block, edit, toggle) {
         }
         return -1;
     }
-    let anchor;
+    let anchor, held = 0;
+    const release = () => {
+        if (held) GLib.source_remove(held);
+        held = 0;
+    };
+    target.connect('destroy', release);
     target.connect('notify::pressed', () => {
-        if (target.pressed) anchor = hit(...global.get_pointer());
+        const [x, y, mods] = global.get_pointer();
+        release();
+        if (target.pressed) anchor = hit(x, y);
+        // GNOME 51 lets go of a button once the mouse moves on, and gives the rest of the drag to the scrolling page:
+        // look for the mouse coming up, and select what it went over
+        else if (mods & Clutter.ModifierType.BUTTON1_MASK) held = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+            const [x2, y2, now] = global.get_pointer();
+            if (now & Clutter.ModifierType.BUTTON1_MASK) return GLib.SOURCE_CONTINUE;
+            held = 0;
+            const end = target.mapped ? hit(x2, y2) : -1;
+            if (end !== -1 && end !== anchor) edit(anchor, end);
+            return GLib.SOURCE_REMOVE;
+        });
     });
     target.connect('clicked', () => {
+        release();
         const end = anchor === undefined ? -1 : hit(...global.get_pointer());
         edit(anchor ?? end, end);
     });

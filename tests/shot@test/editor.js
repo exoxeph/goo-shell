@@ -75,10 +75,11 @@ export async function editor({note, wait, shot, OUT}) {
                 if (actor instanceof Clutter.Text) {
                     const [dx, dy] = actor.get_layout_offsets();
                     const [ink] = actor.get_layout().get_pixel_extents();
-                    x += dx + ink.x;
-                    y += dy + ink.y;
-                    w = ink.width;
-                    h = ink.height;
+                    const unit = actor.get_resource_scale();
+                    x += dx + ink.x / unit;
+                    y += dy + ink.y / unit;
+                    w = ink.width / unit;
+                    h = ink.height / unit;
                 }
                 if (x < left - 1 || y < top - 1 || x + w > left + width + 1 || y + h > top + height + 1)
                     spills.push(sheet.blocks[i].type + ' child ' + actor.constructor.name);

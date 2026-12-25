@@ -13,7 +13,8 @@ cp -R ../extensions/deskpods@local pods@test "$ext/"
 cp ../extensions/deskpods@local/folds.js "$ext/pods@test/"
 printf "[org/gnome/shell]\nenabled-extensions=['deskpods@local','pods@test']\ndisable-user-extensions=false\n" \
     > "$home/config/glib-2.0/settings/keyfile"
-printf '\n[org/gnome/desktop/interface]\nscaling-factor=uint32 %s\n' "${PODS_SCALE:-1}" >> "$home/config/glib-2.0/settings/keyfile"
+# the test pointer starts at 0,0, in the hot corner
+printf '\n[org/gnome/desktop/interface]\nenable-hot-corners=false\nscaling-factor=uint32 %s\n' "${PODS_SCALE:-1}" >> "$home/config/glib-2.0/settings/keyfile"
 printf 'XDG_DESKTOP_DIR="$HOME/Desktop"\nXDG_DOWNLOAD_DIR="$HOME/Downloads"\n' > "$home/config/user-dirs.dirs"
 printf 'first reference\n' > "$home/Downloads/notes.txt"
 printf 'second reference\n' > "$home/Downloads/other file.txt"
@@ -100,7 +101,7 @@ else
     echo 'FAIL files changed' >> "$log"
 fi
 [ -n "${PODS_FIRST:-}" ] && { cat "$log"; ! grep -q '^FAIL' "$log"; exit; }
-for check in desktop-type at-rest open drag-out outside-click collection-drop folded scrolled create-escape; do
+for check in desktop-type at-rest open drag-out outside-click click-after-drag collection-drop folded scrolled create-escape; do
     grep -Eq "^(PASS|FAIL) $check$" "$log" || echo "FAIL $check (no result)" >> "$log"
 done
 for shot in closed hover mid-opening open folded scrolled create-menu; do

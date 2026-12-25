@@ -142,8 +142,8 @@ dependencies() {
 install() {
     major=$(shell_major)
     case "$major" in
-        46 | 51) ;;
-        *) echo "goo-shell works on GNOME Shell 46 and 51. This computer has ${major:-no GNOME Shell}. Nothing was changed." >&2; exit 1 ;;
+        46 | 47 | 48 | 49 | 50 | 51) ;;
+        *) echo "goo-shell works on GNOME Shell 46 to 51. This computer has ${major:-no GNOME Shell}. Nothing was changed." >&2; exit 1 ;;
     esac
     update=false; [ ! -f "$backup/enabled" ] || update=true
     echo

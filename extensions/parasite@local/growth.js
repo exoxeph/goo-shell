@@ -9,6 +9,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Goo, Spring, ISLAND, LIFE} from './goo.js';
+import {mood} from './mood.js';
 
 const PILL = {width: 200, height: 32};   // where to hang from when Isle's island is not there
 
@@ -71,8 +72,10 @@ export class Growth {
             this.rect.forEach((spring, i) => spring.reset(seed[i]));
             this.start = seed;
         }
-        this.life.reset(1);
+        this.life.reset(mood.light ? 0 : 1);
         this.life.target = 0;
+        if (!this.shown)
+            this._canvasBox = null;
         this.shown = true;
         this.canvas.show();
     }
@@ -83,7 +86,7 @@ export class Growth {
             return;
         this.open = false;
         this.start = this.rect.map(s => s.value);
-        this.life.reset(0.7);
+        this.life.reset(mood.light ? 0 : 0.7);
         this.life.target = 0;
     }
 
@@ -102,8 +105,13 @@ export class Growth {
         this.rect.forEach((spring, i) => (spring.target = goal[i]));
         let moving = false;
         if (!frozen) {
-            for (const spring of [...this.rect, this.life])
-                moving = !spring.step(dt) || moving;
+            const still = !St.Settings.get().enable_animations;
+            for (const spring of [...this.rect, this.life]) {
+                if (still)
+                    spring.reset(spring.target);
+                // the strands let go a little sooner than the body comes to rest, or they are what you wait for
+                moving = !spring.step(spring === this.life ? dt * Math.min(1.5, mood.hurry) : dt) || moving;
+            }
         }
         const body = this.rect.map(spring => spring.value);
         const grown = this.target ? Math.min(1, area(body) / Math.max(1, area(this.target))) : 0;
@@ -116,11 +124,17 @@ export class Growth {
 
     _draw(anchor, body, radius, s, time, left, grown) {
         const pad = 40 * s;
-        const all = [Math.min(anchor[0], body[0]) - pad, Math.min(anchor[1], body[1]) - pad,
-            Math.max(anchor[2], body[2]) + pad, Math.max(anchor[3], body[3]) + pad].map(Math.round);
-        const [px, py] = this.canvas.get_parent()?.get_transformed_position() ?? [0, 0];
-        this.canvas.set_position(all[0] - px, all[1] - py);
-        this.canvas.set_size(all[2] - all[0], all[3] - all[1]);
+        let all = this._canvasBox;
+        const need = [Math.min(anchor[0], body[0]) - pad, Math.min(anchor[1], body[1]) - pad,
+            Math.max(anchor[2], body[2]) + pad, Math.max(anchor[3], body[3]) + pad];
+        // room for all of it from the start: every change of size makes GNOME lay the whole desktop out again
+        if (!all || need.some((v, i) => i < 2 ? v < all[i] : v > all[i])) {
+            const room = grow(this.open && this.target ? this.target : body, pad + 12 * s), old = all ?? need;
+            all = this._canvasBox = need.map((v, i) => Math.round(Math[i < 2 ? 'min' : 'max'](v, room[i], old[i])));
+            const [px, py] = this.canvas.get_parent()?.get_transformed_position() ?? [0, 0];
+            this.canvas.set_position(all[0] - px, all[1] - py);
+            this.canvas.set_size(all[2] - all[0], all[3] - all[1]);
+        }
         const local = r => [r[0] - all[0], r[1] - all[1], r[2] - all[0], r[3] - all[1]];
         // a round blob while small, its own corners once it is there
         const roundest = Math.min(body[2] - body[0], body[3] - body[1]) / 2;
@@ -136,7 +150,7 @@ export class Growth {
             root: this.inside ? NONE : local(this._root(anchor, s, left)),
             edge: this.inside ? [0, 0] : [(down ? anchor[3] : anchor[1]) - all[1], down ? 1 : -1],
             quiet: this.inside ? local(grow(anchor, 14 * s)) : NONE,
-            look: [corner, down ? 1 : -1, 22 * s, Math.min(1, speed / (900 * s) + life * 0.6)],
+            look: [corner, down ? 1 : -1, 22 * s, mood.light ? 0 : Math.min(1, speed / (900 * s) + life * 0.6)],
             goo: [Math.min(40, 14 + speed * 0.012) * s, life, time, s],
         });
         this.canvas.queue_redraw();

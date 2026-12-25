@@ -67,13 +67,18 @@ export async function editKeys({d, root, keys, click, wait, find, check, note}) 
         const [dx, dy] = field.get_layout_offsets();
         async function move(i) {
             const r = field.get_layout().index_to_pos(i);
-            pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + dx + r.x / Pango.SCALE + 1,
-                y + dy + (r.y + r.height / 2) / Pango.SCALE);
+            // a text is laid out in the screen's own pixels, also where GNOME counts in larger ones
+            const unit = Pango.SCALE * field.get_resource_scale();
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + dx + r.x / unit + 1,
+                y + dy + (r.y + r.height / 2) / unit);
             await wait(100);
         }
         await move(from);
         pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.PRESSED);
         await wait(100);
+        // a hand passes through what is between
+        for (let i = from; i !== to; i += Math.sign(to - from))
+            await move(i);
         await move(to);
         pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.RELEASED);
         await wait(250);
@@ -82,7 +87,7 @@ export async function editKeys({d, root, keys, click, wait, find, check, note}) 
     check(n.sheet.field?.cursor_position === 7, 'click sets mid-paragraph caret');
     await keys(1, -1);
     await drag(7, 18);
-    check(n.sheet.field?.get_selection() === 'these words', 'drag selects rendered text');
+    check(n.sheet.field?.get_selection() === 'these words', 'drag selects rendered text: ' + n.sheet.field?.get_selection() + ' ' + n.sheet.field?.cursor_position + ' ' + n.sheet.field?.selection_bound);
 
     const raw = '# Sample  \r\n\r\n- 🌱\n- <span style="color:#aa44ff">test</span>  \n';
     const all = await open(raw);
@@ -121,8 +126,9 @@ export async function editKeys({d, root, keys, click, wait, find, check, note}) 
     const large = await open(Array.from({length: 300}, (_, i) => '- Line ' + i).join('\n'), 150);
     const first = large.content.get_first_child();
     let start, elapsed;
-    large.field.connect('key-press-event', () => {
-        start = GLib.get_monotonic_time();
+    const heard = large.field.connect('captured-event', (_, event) => {
+        if (event.type() === Clutter.EventType.KEY_PRESS)
+            start = GLib.get_monotonic_time();
         return false;
     });
     // The editor queued its styling idle before this text-changed listener.
@@ -133,6 +139,7 @@ export async function editKeys({d, root, keys, click, wait, find, check, note}) 
         });
     });
     await keys(30, -30);
+    large.field.disconnect(heard);
     note('300-line note, key press through deferred styling ' + elapsed?.toFixed(2) + ' ms');
     check(elapsed <= 16 && first === large.content.get_first_child() && n.doc.text.includes('Line 150a'),
         'one key stays within 16 ms and keeps sibling blocks');

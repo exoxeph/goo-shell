@@ -4,6 +4,11 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 export async function github({wait, note, shot}) {
+    const real = GLib.build_filenamev([GLib.get_home_dir(), 'github.json']);
+    if (GLib.file_test(real, GLib.FileTest.EXISTS)) {
+        const {live} = await import('./github-live.js');
+        return live({wait, note, shot}, JSON.parse(new TextDecoder().decode(GLib.file_get_contents(real)[1])));
+    }
     const calls = [], unexpected = [];
     const name = 'sandbox/widget';
     const base = 'https://api.github.com/repos/' + name;
@@ -246,10 +251,21 @@ export async function github({wait, note, shot}) {
     await open();
     check(!globalThis.__deskwidgetsTest && view.page.field && !find('Add to board'), 'standalone fallback');
     // Escape peels one layer at a time, from inside the reply box
+    let warm = false;
     const escape = async () => {
         const kb = globalThis._shotTestDevices[0];
-        for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+        if (!warm) { // GNOME 51 ignores a device's first moments
+            warm = true;
+            for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED]) {
+                kb.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Shift_L, state);
+                await wait(50);
+            }
+            await wait(2500);
+        }
+        for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED]) {
             kb.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, state);
+            await wait(50);
+        }
         await wait(700);
     };
     const isOpen = () => globalThis.__codepulseTest.state().open;

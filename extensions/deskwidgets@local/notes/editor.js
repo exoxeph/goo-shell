@@ -1,3 +1,4 @@
+import {onKey} from '../keys.js';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import {VERTICAL} from '../box.js';
@@ -130,7 +131,7 @@ export class Sheet {
         });
         t.connect('notify::cursor-position', () => this.defer());
         t.connect('notify::selection-bound', () => this.defer());
-        t.connect('key-press-event', (_, e) => this.key(e.get_key_symbol(), e.get_state()));
+        onKey(t, (key, mods) => this.key(key, mods));
         t.connect('cursor-changed', () => {
             if (this.field !== t || !t.has_allocation()) return;
             const r = t.get_cursor_rect();

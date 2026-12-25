@@ -71,11 +71,12 @@ function clashes(when) {
     const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland' && a.mapped);
     if (island) {
         const r = rect(island), w = island._width?.value, h = island._height?.value;
-        if (Number.isFinite(w) && Number.isFinite(h))
+        // opened (a greeting, its home) it covers the bar on purpose for a moment
+        if (Number.isFinite(w) && Number.isFinite(h) && h < 2 * Main.panel.height)
             pieces.push({actor: island, name: 'ISLAND', x: r.x + (r.w - w) / 2, y: monitor.y, w, h});
     }
     pieces.forEach((a, i) => {
-        if (a.actor !== island && (a.x < monitor.x - 2 || a.x + a.w > monitor.x + monitor.width + 2))
+        if (a.actor !== island && !dock?.contains(a.actor) && (a.x < monitor.x - 2 || a.x + a.w > monitor.x + monitor.width + 2))
             found.add(`OFFSCREEN ${a.name}`);
         for (const b of pieces.slice(i + 1)) {
             const [w, h] = cross(a, b);
@@ -86,6 +87,25 @@ function clashes(when) {
     const layer = global.window_group.get_children().find(a => a.name === 'deskwidgets' && a.mapped);
     const cards = (layer?.get_children() ?? []).filter(a => a.visible).map((actor, i) => ({name: 'widget ' + i, ...rect(actor)}));
     const bars = [...roots].filter(r => r.mapped && r.get_stage()).map(r => ({name: 'bar ' + (r.name ?? ''), ...rect(r)}));
+    // the desktop pods stick out this far from the left edge
+    if (global.get_window_actors().some(a => a.meta_window.get_title() === 'Desk Pods'))
+        cards.filter(a => a.x < monitor.x + 62 * scale).forEach(a => found.add(`OVERLAP ${a.name} / desktop pods`));
+    // text and icons on a light bar must be dark
+    for (const {actor, name} of pieces.filter(p => p.actor !== island)) {
+        let up = actor, bar = null;
+        for (; up && !bar; up = up.get_parent()) {
+            const c = up.get_theme_node?.().get_background_color();
+            if (c?.alpha > 150)
+                bar = c;
+        }
+        if (!bar || actor.gicon && !/symbolic/.test(actor.gicon.to_string?.() ?? ''))
+            continue;
+        const lum = c => [c.red, c.green, c.blue].map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const [hi, lo] = [lum(actor.get_theme_node().get_foreground_color()), lum(bar)].sort((x, y) => y - x);
+        if ((hi + 0.05) / (lo + 0.05) < 3)
+            found.add(`OVERLAP faint ${name} ${((hi + 0.05) / (lo + 0.05)).toFixed(1)}:1`);
+    }
     cards.forEach((a, i) => {
         for (const b of [...cards.slice(i + 1), ...bars.filter(b => b.name !== 'bar dashtodockContainer')]) {
             const [w, h] = cross(a, b);

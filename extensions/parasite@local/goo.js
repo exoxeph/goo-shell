@@ -5,7 +5,7 @@ import {shaderEffect, effectPoint} from './shader.js';
 export const ISLAND = {stiffness: 155, damping: 18};   // Isle's size spring: a little overshoot
 export const GENTLE = {stiffness: 155, damping: 25};   // Isle's radius spring: none
 export const SLOW = {stiffness: 60, damping: 11};      // the strands: lazier, so they lag and stretch
-export const LIFE = {...SLOW, eps: 0.002};             // the strands' life, 0 to 1: settles only when they are gone
+export const LIFE = {...SLOW, eps: 0.01};              // the strands' life, 0 to 1: settles when they are thinner than a hair
 
 export class Spring {
     constructor(value = 0, config = ISLAND) {

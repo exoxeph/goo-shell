@@ -650,9 +650,10 @@ export class Drains {
         const now = GLib.get_monotonic_time();
         const dt = Math.min(0.05, Math.max(0, (now - drain.last) / 1e6));
         drain.last = now;
-        drain.t += dt;
+        const quick = dt * this.strength.hurry;
+        drain.t += quick;
         const {body, mid, s} = drain;
-        body.forEach(spring => spring.step(dt));
+        body.forEach(spring => spring.step(quick));
         const b = body.map(spring => spring.value);
         const size = Math.max(b[2] - b[0], b[3] - b[1]);
         if (drain.t > 1.2 || size < 16 * s || drain.gone)

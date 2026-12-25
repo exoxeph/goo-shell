@@ -9,7 +9,7 @@ import {Dialogs} from './dialogs.js';
 import {Windows} from './windows.js';
 import {Island} from './island.js';
 import {Reactions} from './reactions.js';
-import {setStrength} from './mood.js';
+import {setSpeed, setStrength} from './mood.js';
 
 export default class Parasite extends Extension {
     enable() {
@@ -19,6 +19,9 @@ export default class Parasite extends Extension {
         const strength = () => setStrength(this._settings.get_string('strength'));
         strength();
         this._signals.push(this._settings.connect('changed::strength', strength));
+        const speed = () => setSpeed(this._settings.get_string('speed'));
+        speed();
+        this._signals.push(this._settings.connect('changed::speed', speed));
         for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);

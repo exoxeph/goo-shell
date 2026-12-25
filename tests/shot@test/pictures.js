@@ -1,11 +1,12 @@
 // Screenshots pasted with real keys into a note, a note in a folder and a card, and the one gear.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 export async function pictures({wait, note, shot, check, until, lookup, walk, notes, read, list, png, isle}) {
-    const seat = Clutter.get_default_backend().get_default_seat();
+    const seat = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat();
     const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
     const chord = async (...keys) => {
         for (const key of keys)
@@ -14,6 +15,10 @@ export async function pictures({wait, note, shot, check, until, lookup, walk, no
             keyboard.notify_keyval(GLib.get_monotonic_time(), key, Clutter.KeyState.RELEASED);
         await wait(900);
     };
+    keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Shift_L, Clutter.KeyState.PRESSED);
+    await wait(50);
+    keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Shift_L, Clutter.KeyState.RELEASED);
+    await wait(2500); // GNOME 51 ignores a new device at first
     const paste = () => chord(Clutter.KEY_Control_L, Clutter.KEY_v);
     const clipboard = St.Clipboard.get_default();
     const copyPicture = () => clipboard.set_content(St.ClipboardType.CLIPBOARD, 'image/png', GLib.Bytes.new(png));
@@ -45,24 +50,29 @@ export async function pictures({wait, note, shot, check, until, lookup, walk, no
         check(picture?.width > 400 && Math.abs(ratio - 1.6) < 0.05, `${path}: large and in shape (${picture?.width}x${picture?.height})`);
         if (path === 'notes/shots.md') {
             await shot('note-picture');
+            // The test pointer starts at 0,0, in the hot corner
+            new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-hot-corners', false);
             const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), global.stage.width - 4, 1200);
+            await wait(2500); // GNOME 51 ignores a new device at first
             const click = async (actor) => {
                 const [x, y] = actor.get_transformed_position();
                 const [w, h] = actor.get_transformed_size();
                 pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + w / 2, y + h / 2);
                 await wait(300);
                 pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
-                pointer.notify_button(GLib.get_monotonic_time() + 1000, Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+                await wait(50);
+                pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
                 await wait(900);
             };
             const full = () => walk(Main.layoutManager.uiGroup, a => a.has_style_class_name?.('md-full') && a.mapped);
-            const [opener] = walk(sheet.content, a => a instanceof St.Button && a.label === '⤢ Open full picture');
+            const [opener] = walk(screen.notes.sheet.content, a => a instanceof St.Button && a.label === '⤢ Open full picture');
             await click(opener);
             check(full().length === 1, 'the button opens the picture full size');
             await shot('full-picture');
             await chord(Clutter.KEY_Escape);
             check(!full().length && host.active, 'Escape closes only the picture');
-            await click(shown(sheet.content)[0]);
+            await click(shown(screen.notes.sheet.content)[0]);
             check(full().length === 1, 'clicking the picture opens it too');
             await click(full()[0]);
             check(!full().length && !!host.active, 'clicking closes it');

@@ -1,3 +1,4 @@
+import {onKey} from '../keys.js';
 import Clutter from 'gi://Clutter';
 import {autocomplete} from '../board/address.js';
 import St from 'gi://St';
@@ -36,8 +37,8 @@ export class Pill {
         cancel.accessible_name = 'Close capture';
         add(actor, add(box(), label('CAPTURE', 'db-heading'), field, button('Save', save, 'db-button db-active'), cancel), this.address.list);
         input.clutter_text.connect('activate', () => host.guard(save));
-        input.clutter_text.connect('key-press-event', (_, e) => {
-            if (e.get_key_symbol() !== Clutter.KEY_Escape)
+        onKey(input.clutter_text, key => {
+            if (key !== Clutter.KEY_Escape)
                 return Clutter.EVENT_PROPAGATE;
             host.guard(() => host.dismiss());
             return Clutter.EVENT_STOP;

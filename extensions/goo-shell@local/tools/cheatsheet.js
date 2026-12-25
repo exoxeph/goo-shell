@@ -57,8 +57,9 @@ export class CheatSheet {
         shade.connect('button-release-event', (_, event) => {
             const [x, y] = event.get_coords();
             const [px, py] = panel.get_transformed_position();
-            if (x < px || y < py || x > px + panel.width || y > py + panel.height)
-                this.close();
+            if (x >= px && y >= py && x <= px + panel.width && y <= py + panel.height)
+                return Clutter.EVENT_PROPAGATE;
+            this.close();
             return Clutter.EVENT_STOP;
         });
         shade.connect('captured-event', (_, event) => {

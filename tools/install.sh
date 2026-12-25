@@ -8,7 +8,7 @@ if [ "${1-}" = --enable-all ]; then
     enable_all=true
     shift
     if [ "$#" -ne 0 ]; then
-        echo "Use --enable-all alone to install all add-ons and enable every local one." >&2
+        echo "Use --enable-all alone to install all add-ons and enable them." >&2
         exit 2
     fi
 fi
@@ -29,11 +29,12 @@ for uuid in "$@"; do
 done
 if "$enable_all"; then
     current=$(gsettings get org.gnome.shell enabled-extensions)
+    # not the desk pods: they take the place of the desktop icons, so that is a choice in Goo Shell settings
     # Parse GVariant syntax, including typed empty arrays and escaped strings.
     updated=$(gjs -c '
         const {GLib} = imports.gi;
         const ids = GLib.Variant.parse(new GLib.VariantType("as"), ARGV.shift(), null, null).deepUnpack();
-        const missing = ARGV.filter(id => id.endsWith("@local") && !ids.includes(id));
+        const missing = ARGV.filter(id => id.endsWith("@local") && id !== "deskpods@local" && !ids.includes(id));
         if (missing.length)
             print(new GLib.Variant("as", ids.concat(missing)).print(true));
     ' "$current" "$@")
@@ -51,8 +52,8 @@ echo "Checking what the goo needs..."
 . /etc/os-release 2>/dev/null || true
 [ "${ID-}" = zorin ] || echo "  note: this is ${PRETTY_NAME:-not Zorin OS}. The bottom taskbar goo and its stats need Zorin's taskbar and stay off here."
 case "$(gnome-shell --version 2>/dev/null)" in
-    "GNOME Shell 46"* | "GNOME Shell 51"*) ;;
-    *) need "GNOME Shell 46 or 51 (found: $(gnome-shell --version 2>/dev/null || echo none))" "GNOME will not load the add-ons on a version they have not been tested on" ;;
+    "GNOME Shell "4[6-9]* | "GNOME Shell "5[01]*) ;;
+    *) need "GNOME Shell 46 to 51 (found: $(gnome-shell --version 2>/dev/null || echo none))" "GNOME will not load the add-ons on a version they have not been tested on" ;;
 esac
 have_ext isle@zickrian.github.io || need "Isle, the island everything pours out of" "https://github.com/zickrian/isle"
 have_ext openbar@neuromorph || need "Open Bar (bar styling)" "https://github.com/neuromorph/openbar"

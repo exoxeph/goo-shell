@@ -4,7 +4,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {appear, arrive, depart} from './host/anchor.js';
-import {fitted, freeSpot, position, readPositions} from './positions.js';
+import {iconRects} from './icons.js';
+import {fitted, freeSpot, position, pushed, readPositions} from './positions.js';
 import {Signals} from './signals.js';
 
 // How tall a card's content wants to be at this width. Not get_preferred_height(): once we have set the card's
@@ -16,6 +17,9 @@ export function naturalHeight(actor, width) {
     const [min, nat] = actor.layout_manager.get_preferred_height(actor, inner);
     return node.adjust_preferred_height(min, nat)[1];
 }
+
+// The desktop pods sit on the left edge and stick out nearly this far (a multiple of the 16 cards snap to).
+const PODS = 'deskpods@local', PODS_WIDTH = 80;
 
 const closeMenu = menu => menu.close(menu._getPopupAnimationFromParams ? {animate: false} : false);
 
@@ -32,6 +36,7 @@ export class Grid {
         this._theme = St.ThemeContext.get_for_stage(global.stage);
         this._signals.on(this._theme, 'notify::scale-factor', () => layer.queue());
         this._signals.on(settings, 'changed::positions', () => layer.queue());
+        this._signals.on(Main.extensionManager, 'extension-state-changed', (_, {uuid}) => uuid === PODS && layer.queue());
     }
 
     add(id, card, initial, animate) {
@@ -174,6 +179,9 @@ export class Grid {
     _place(item, coords, snap = false, placed = null) {
         const area = this._area;
         const scale = this._theme.scale_factor;
+        const left = Main.extensionManager.lookup(PODS)?.state === 1 ? PODS_WIDTH : 0;
+        const room = {width: area.width / scale, height: area.height / scale, left,
+            icons: () => iconRects(area.width / scale, area.height / scale)};
         const width = (item.card.width ?? 430) * scale;
         item.actor.width = width;
         const height = naturalHeight(item.actor, width);
@@ -185,15 +193,15 @@ export class Grid {
                 if (other !== item && other.pos)
                     occupied.push({...other.pos, width: other.actor.width / scale, height: other.actor.height / scale});
             }
-            coords = freeSpot(width / scale, height / scale,
-                {width: area.width / scale, height: area.height / scale}, occupied, item.card.type);
+            coords = freeSpot(width / scale, height / scale, room, occupied, item.card.type);
             this._settings.set_string('positions', JSON.stringify({...this._saved(), [item.id]: coords}));
         }
-        let pos = position(coords, (area.width - width) / scale, (area.height - height) / scale, snap);
+        let pos = position(coords, (area.width - width) / scale, (area.height - height) / scale, snap, left);
         if (placed) {
             pos = fitted(coords, pos, width / scale, height / scale,
-                {width: area.width / scale, height: area.height / scale}, placed, item.card.type);
-            placed.push({...pos, width: width / scale, height: height / scale});
+                room, placed, item.card.type);
+            placed.push({...pos, width: width / scale, height: height / scale,
+                was: pushed(coords, pos) ? {x: coords.x, y: coords.y} : null});
         }
         item.pos = pos;
         item.actor.set_position(area.x + scale * pos.x, area.y + scale * pos.y);
@@ -239,8 +247,9 @@ export class Grid {
         if (Main.layoutManager.primaryMonitor)
             this._area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
         const saved = this._saved();
-        const ordered = [...this._items.values()].sort((a, b) =>
-            Number(!!(saved[b.id] ?? b.initial)) - Number(!!(saved[a.id] ?? a.initial)));
+        // cards with a place first, from the left: one moved off the pods is there before its neighbour gives way
+        const from = item => (saved[item.id] ?? item.initial)?.x ?? Infinity;
+        const ordered = [...this._items.values()].sort((a, b) => from(a) === from(b) ? 0 : from(a) - from(b));
         const placed = [];
         for (const item of ordered) {
             if (this._area && this._drag?.item !== item)

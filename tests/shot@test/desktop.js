@@ -47,8 +47,55 @@ export async function desktop({note, wait, shot}) {
         const pods = id === PODS;
         check(state(id) === 1 && state(pods ? ZORIN : PODS) !== 1 && windows() === Number(pods) && ghosts() === 0, name);
     };
+    const seat = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat();
+    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const key = async (sym, held) => {
+        const at = GLib.get_monotonic_time();
+        if (held) keyboard.notify_keyval(at, held, Clutter.KeyState.PRESSED);
+        keyboard.notify_keyval(at, sym, Clutter.KeyState.PRESSED);
+        keyboard.notify_keyval(at + 1000, sym, Clutter.KeyState.RELEASED);
+        if (held) keyboard.notify_keyval(at + 2000, held, Clutter.KeyState.RELEASED);
+        await wait(80);
+    };
+    // a desktop without icons of its own: the row is the switch for the pods
+    async function alone() {
+        check(state(PODS) !== 1 && windows() === 0, 'pods are off after installing');
+        Main.extensionManager.lookup('goo-shell@local').stateObj.tools.openSettings('home');
+        await wait(9000);
+        await key(Clutter.KEY_f, Clutter.KEY_Control_L);
+        await wait(600);
+        for (const c of 'desk pods') await key(c.charCodeAt(0));
+        await wait(1500);
+        await shot('sw-4-search');
+        await key(Clutter.KEY_Tab);
+        await key(Clutter.KEY_Return);
+        await key(Clutter.KEY_space);
+        await wait(1500);
+        await shot('sw-5-row');
+        // with the mouse: GNOME 51's search marks the row but leaves the keyboard elsewhere
+        const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const click = async () => {
+            const box = global.get_window_actors().map(a => a.meta_window)
+                .find(w => w.get_title() === 'Goo Shell').get_frame_rect();
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), box.x + box.width * 0.776, box.y + box.height * 0.905);
+            await wait(300);
+            for (const press of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED]) {
+                pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, press);
+                await wait(80);
+            }
+        };
+        for (const [on, name] of [[true, 'on'], [false, 'off again']]) {
+            await click();
+            await wait(7000);
+            check((state(PODS) === 1) === on && windows() === Number(on), `the row switches the pods ${name}`);
+            await shot(`sw-6-${on}`);
+        }
+    }
+    GLib.mkdir_with_parents(`${GLib.get_home_dir()}/Desktop`, 0o755);
     GLib.file_set_contents(`${GLib.get_home_dir()}/Desktop/fixture.txt`, 'fixture');
     await wait(4000);
+    if (!state(ZORIN))
+        return alone();
     only(PODS, 'starts with pods');
     await shot('sw-1-pods');
     note('to icons: ' + await turn('icons'));
@@ -66,16 +113,6 @@ export async function desktop({note, wait, shot}) {
     check(empty === 0, `never neither (${empty})`);
 
     // the switch itself, in Goo Shell's settings
-    const seat = global.backend.get_clutter_backend?.().get_default_seat() ?? Clutter.get_default_backend().get_default_seat();
-    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-    const key = async (sym, held) => {
-        const at = GLib.get_monotonic_time();
-        if (held) keyboard.notify_keyval(at, held, Clutter.KeyState.PRESSED);
-        keyboard.notify_keyval(at, sym, Clutter.KeyState.PRESSED);
-        keyboard.notify_keyval(at + 1000, sym, Clutter.KeyState.RELEASED);
-        if (held) keyboard.notify_keyval(at + 2000, held, Clutter.KeyState.RELEASED);
-        await wait(80);
-    };
     Main.extensionManager.lookup('goo-shell@local').stateObj.tools.openSettings('home');
     await wait(9000);
     await key(Clutter.KEY_f, Clutter.KEY_Control_L);

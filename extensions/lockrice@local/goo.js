@@ -204,7 +204,7 @@ export class Scene {
         this._last = now;
         let moving = false;
         for (const spring of [...this._notch, this._radius, ...this._body, this._life])
-            moving = !spring.step(dt) || moving;
+            moving = !spring.step(dt * (this.hurry ?? 1)) || moving;
         // at rest it only breathes: fewer frames, slower still after a while
         this._calmFor = moving ? 0 : this._calmFor + dt;
         this._time += dt;

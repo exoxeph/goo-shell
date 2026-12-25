@@ -8,6 +8,8 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {mood} from './mood.js';
+
 export class Part {
     constructor(name, onFail) {
         this.name = name;
@@ -56,7 +58,7 @@ export class Part {
 
     _frame(step) {
         const now = GLib.get_monotonic_time();
-        const dt = step ?? Math.min(0.05, (now - (this._last ?? now)) / 1e6);
+        const dt = step ?? Math.min(0.05, (now - (this._last ?? now)) / 1e6) * mood.hurry;
         this._last = now;
         this._time += dt;
         let busy = false;

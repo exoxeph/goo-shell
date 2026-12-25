@@ -1,5 +1,5 @@
 // Updates card: counts pending System / Snap / Flatpak updates and shows the biggest ones.
-// It only counts and shows. Installing is always done by Zorin's own updater.
+// It only counts and shows. Installing is always done by your system's own updater.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -117,7 +117,7 @@ export class UpdatesCard {
         buttons.add_child(this._checkButton);
         this.actor.add_child(buttons);
 
-        const foot = label('dw-up-foot', "It only counts and shows. Installing is always done by Zorin's own updater.");
+        const foot = label('dw-up-foot', "It only counts and shows. Installing is always done by your system's own updater.");
         foot.x_align = center;
         foot.clutter_text.line_wrap = true;
         foot.clutter_text.line_alignment = Pango.Alignment.CENTER;

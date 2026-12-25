@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A note on the desktop. It opens for reading: tick boxes, see dates. Click a line to type there.
+import {onKey} from '../../keys.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import Pango from 'gi://Pango';
@@ -236,8 +237,7 @@ export function create(context) {
             }
         });
         watch(field, 'key-focus-out', finish);
-        watch(field, 'key-press-event', (_, event) => {
-            const key = event.get_key_symbol();
+        onKey(field, key => {
             if (key === Clutter.KEY_Escape) {
                 finish();
                 return Clutter.EVENT_STOP;

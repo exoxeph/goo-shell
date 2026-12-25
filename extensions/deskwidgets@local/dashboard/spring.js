@@ -42,8 +42,8 @@ export class PourSpring extends Spring {
         this.target = 1;
     }
 
-    advance(delta) {
-        this.step(Math.min(Math.max(0, delta), 1 / 45));
+    advance(delta, pace = 1) {
+        this.step(Math.min(Math.max(0, delta), 1 / 45) * pace);
         return Math.min(1, this.value);
     }
 }

@@ -6,6 +6,9 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+// GNOME counts in the screen's own pixels or in larger ones at 200%, depending on its version
+const unit = () => St.ThemeContext.get_for_stage(global.stage).scale_factor;
+
 export async function starters(scenario, {note, wait, shot}) {
     const hook = globalThis.__deskwidgetsTest;
     const host = hook.widgets;
@@ -207,11 +210,11 @@ export async function starters(scenario, {note, wait, shot}) {
                         host.change(ids.get('music'), size, {});
                         await wait(900);
                         const card = host.live.get(ids.get('music')).card;
-                        const inside = a => a.get_transformed_position()[0] + a.width <= card.actor.get_transformed_position()[0] + card.actor.width - 16;
+                        const inside = a => a.get_transformed_position()[0] + a.width <= card.actor.get_transformed_position()[0] + card.actor.width - 8 * unit();
                         const all = [];
                         const walk = a => { if (a.style_class === 'dw-bar-level') all.push(a); a.get_children().forEach(walk); };
                         walk(card.body);
-                        check(all.length && all.every(inside) && card.actor.width === (size === 'small' ? 416 : 864), 'the visualiser fits the ' + size + ' card');
+                        check(all.length && all.every(inside) && card.actor.width === (size === 'small' ? 208 : 432) * unit(), 'the visualiser fits the ' + size + ' card');
                         if (size !== 'medium')
                             await shot('music-' + size);
                     }
@@ -319,7 +322,7 @@ export async function starters(scenario, {note, wait, shot}) {
                 const last = find(body('sticky'), a => a.accessible_name === 'Write in blue');
                 const right = last.get_transformed_position()[0] + last.width;
                 note('small sticky ' + card.width + ' last dot ends ' + (right - card.get_transformed_position()[0]));
-                check(card.width === 416 && right <= card.get_transformed_position()[0] + card.width - 16, 'small Sticky fits its colours');
+                check(card.width === 208 * unit() && right <= card.get_transformed_position()[0] + card.width - 8 * unit(), 'small Sticky fits its colours');
                 await shot('sticky-small');
                 press('Write in white');
                 host.change(ids.get('sticky'), 'medium', host.items.get(ids.get('sticky')).settings);

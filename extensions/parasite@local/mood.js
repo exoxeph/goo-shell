@@ -4,6 +4,8 @@ export const mood = {
     power: 0.6,         // 0 off, 0.6 subtle, 1 full: how far every reaction goes
     pace: 1,            // slower when tired
     droop: 1,           // and hanging lower
+    hurry: 1.4,         // the speed setting: how much quicker than Isle's own springs
+    light: false,       // no strands and no ripple, for slower computers
     swallowing: false,  // the island's own drips sit this out
 };
 
@@ -14,4 +16,9 @@ export function setStrength(name) {
 export function setTired(tired) {
     mood.pace = tired ? 0.62 : 1;
     mood.droop = tired ? 1.35 : 1;
+}
+
+export function setSpeed(name) {
+    mood.hurry = {calm: 1, normal: 1.4, fast: 2, light: 2}[name] ?? 1.4;
+    mood.light = name === 'light';
 }

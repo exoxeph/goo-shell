@@ -261,7 +261,7 @@ export class Reactions extends Part {
 
     _frame(step) {
         const now = GLib.get_monotonic_time();
-        const dt = step ?? Math.min(0.05, (now - (this._last ?? now)) / 1e6);
+        const dt = step ?? Math.min(0.05, (now - (this._last ?? now)) / 1e6) * mood.hurry;
         this._last = now;
         let busy = false;
         for (const act of [...this._acts]) {

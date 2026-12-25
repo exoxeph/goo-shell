@@ -1,13 +1,14 @@
 #!/bin/bash
 # What a stranger sees on a clean Zorin, Ubuntu or Fedora: installs the release with its own one command, then logs in
 # with every layout, screen size and answer. Needs docker. Nothing of this computer's own settings is used.
-# usage: tests/stranger/run.sh <results folder> zorin|ubuntu|fedora [quick|only]   (only: the cases in $ONLY, one a line)
+# usage: tests/stranger/run.sh <results folder> zorin|ubuntu|fedora|gnome47..gnome50 [quick|only]   (only: the cases in $ONLY, one a line)
+# Several at once: run tools/package.sh first and set PACKED=1.
 # Images: docker build -t goo-stranger-ubuntu -f ubuntu.Dockerfile . (same for fedora); goo-stranger-zorin is the
 # filesystem.squashfs of the official Zorin disc image, through `docker import`.
 set -u
 here=$(dirname "$(realpath "$0")"); repo=$(realpath "$here/../.."); out=$(realpath -m "$1"); distro=$2; how=${3:-full}
 base=goo-stranger-$distro; tag=$(id -u)-$$; jobs=${JOBS:-4}
-mkdir -p "$out"; sh "$repo/tools/package.sh" >/dev/null; rm -rf "$out/dist"; cp -a "$repo/dist" "$out/dist"
+mkdir -p "$out"; [ -n "${PACKED:-}" ] || sh "$repo/tools/package.sh" >/dev/null; rm -rf "$out/dist"; cp -a "$repo/dist" "$out/dist"
 common=(-v "$out/dist:/dist:ro" -v "$here:/stranger:ro" --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined)
 docker image inspect "$base" >/dev/null || exit 2
 made=()
@@ -24,7 +25,7 @@ one() { # <mode> <look> <size> <layout> <style> [VAR=value]
     [ "$1" = user ] && [ "$distro" = ubuntu ] && name=$name-plain
     dir=$out/$name; mkdir -p "$dir"; chmod 777 "$dir"
     timeout 420 docker run --rm "${common[@]}" ${6:+-e "$6"} --device /dev/dri/renderD128 --shm-size 512m -v "$dir:/out" "goo-stranger-$tag-$box" \
-        bash /stranger/inside.sh case "$distro" "$1" "$2" "$3" "$4" "$5" > "$dir/session.log" 2>&1
+        bash /stranger/inside.sh case "${distro/gnome??/fedora}" "$1" "$2" "$3" "$4" "$5" > "$dir/session.log" 2>&1
     if [ -n "$(find "$dir" -name '*.png' -empty)" ]; then echo "NO PICTURES $name"; fi
     if grep -qx DONE "$dir/log.txt" 2>/dev/null; then echo "done $name: $(grep -c 'OVERLAP\|OFFSCREEN' "$dir/log.txt") clashes, $(grep -c '^TROUBLE\|^EXTERROR' "$dir/log.txt") trouble"
     else echo "INCOMPLETE $name"; fi
@@ -33,7 +34,7 @@ sizes='1920x1080 1366x768 3840x2400'
 case $distro in
     zorin) mode=zorin layouts='default top full dock touch gnome' ;;
     ubuntu) mode=ubuntu layouts='default bottom floating hide' ;;
-    fedora) mode=user layouts='default' ;;
+    fedora|gnome*) mode=user layouts='default' ;;
 esac
 for look in none goo keep bare; do prepare $look & done; wait
 for look in none goo keep bare; do made+=("goo-stranger-$tag-$look"); done

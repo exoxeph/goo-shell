@@ -79,13 +79,44 @@ export class PullPage extends Page {
         line(top, 'Checks · ' + (all.map(c => (c.name || c.context) + ' — ' +
             (c.conclusion || c.status || c.state)).join('   ·   ') || 'None'));
         if (missing.length) line(top, 'Unavailable · ' + missing.join(', '), 'cp-text-amber');
-        const reasons = blockers(pr, all, reviews);
-        if (reasons.length) line(top, reasons.join(' · '), 'cp-text-red');
-        if (pr.mergeable === null) line(top, 'Still checking mergeability…');
-        if (!reasons.length && repo.permissions?.push && !missing.some(x => ['checks', 'statuses', 'reviews'].includes(x)))
-            this.merge(top, repo);
+        const gate = W.vbox('cp-page');
+        top.add_child(gate);
+        const offer = () => {
+            W.clearChildren(gate);
+            const reasons = blockers(this.pr, all, reviews);
+            if (reasons.length) line(gate, reasons.join(' · '), 'cp-text-red');
+            else if (repo.permissions?.push && !missing.some(x => ['checks', 'statuses', 'reviews'].includes(x)))
+                this.merge(gate, repo);
+        };
+        if (pr.state === 'open' && !pr.merged && pr.mergeable === null) {
+            line(gate, 'GitHub is still checking whether this can be merged…');
+            this.recheck(offer);
+        } else {
+            offer();
+        }
         this.files(files);
         this.conversation(timeline(comments, reviews, inline));
+    }
+
+    // After a push GitHub takes a few seconds to say whether a pull request merges cleanly.
+    recheck(offer, left = 6) {
+        this.checking = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            this.checking = 0;
+            this.call(this.path).then(pr => {
+                if (pr.mergeable === null && left > 1) return this.recheck(offer, left - 1);
+                // a new head needs the whole page again: its checks and files are different
+                if (pr.head.sha !== this.pr.head.sha)
+                    return this.view.openPage({...this.item, previous: this.pr.head.sha});
+                this.pr = pr;
+                offer();
+            }).catch(() => {});
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    cleanup() {
+        if (this.checking) GLib.Source.remove(this.checking);
+        this.checking = 0;
     }
 
     conversation(events) {
@@ -183,8 +214,8 @@ export class PullPage extends Page {
         };
         for (const [title, event] of [['Comment', null],
             ['Request changes', 'REQUEST_CHANGES'], ['Approve', 'APPROVE']]) {
-            if (event && !this.pr) continue;
-            if (event === 'APPROVE' && this.pr.user.login.toLowerCase() === this.account.login.toLowerCase()) continue;
+            // GitHub takes no review from the author of a pull request
+            if (event && (!this.pr || this.pr.user?.login.toLowerCase() === this.account.login.toLowerCase())) continue;
             button(row, title, b => this.write(b, send(event)), event ? '' : 'cp-button-primary');
         }
     }

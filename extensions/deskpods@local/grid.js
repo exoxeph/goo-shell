@@ -75,7 +75,10 @@ export function grid(edge, source) {
             edge.exporting = pod.id;
             drag.set_icon(new Gtk.WidgetPaintable({widget: tile}), 25, 25);
         });
-        drag.connect('drag-end', () => { edge.exporting = false; });
+        drag.connect('drag-end', () => {
+            edge.exporting = false;
+            edge.settle();
+        });
         tile.add_controller(drag);
     });
     factory.connect('bind', (_, cell) => {

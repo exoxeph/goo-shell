@@ -46,7 +46,7 @@ export async function tools({wait, note, shot}) {
         return found;
     };
     const press = async symbol => {
-        const seat = Clutter.get_default_backend().get_default_seat();
+        const seat = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat();
         const device = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         const now = GLib.get_monotonic_time();
         device.notify_keyval(now, symbol, Clutter.KeyState.PRESSED);

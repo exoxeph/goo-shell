@@ -101,8 +101,21 @@ export default class BlobBar extends Extension {
         this._bars = new Map();
         this._time = 0;
         this._drains = new Drains(() => this._bars?.values() ?? [], this._strength);
+        // a full look costs over a millisecond: for a few ticks after something may have changed, while the mouse is at
+        // the bar, and otherwise twice a second in case something moved without saying so
+        this._soon = 3;
+        const soon = () => (this._soon = 3);
+        global.display.connectObject('restacked', soon, 'window-created', soon, 'grab-op-end', soon, 'in-fullscreen-changed', soon, this);
+        global.window_manager.connectObject('size-changed', soon, 'map', soon, 'minimize', soon, 'unminimize', soon, 'destroy', soon,
+            'switch-workspace', soon, this);
+        Main.overview.connectObject('showing', soon, 'hiding', soon, 'hidden', soon, this);
+        let ticks = 0;
         this._watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
             try {
+                if (!this._soon && ++ticks < 5 && !this._near())
+                    return GLib.SOURCE_CONTINUE;
+                ticks = 0;
+                this._soon = Math.max(0, this._soon - 1);
                 this._poll();
             } catch (e) {
                 console.log(`blobbar: ${e.message}`);
@@ -125,6 +138,8 @@ export default class BlobBar extends Extension {
             return;
         GLib.source_remove(this._watch);
         this._watch = 0;
+        for (const from of [global.display, global.window_manager, Main.overview])
+            from.disconnectObject(this);
         this._drains.destroy();
         this._drains = null;
         this._clock.stop();
@@ -241,6 +256,9 @@ export default class BlobBar extends Extension {
             canvas._gone = true;
             this._bars?.delete(panel);
         });
+        const soon = () => (this._soon = 3);
+        panel.panel.connectObject('queue-relayout', soon, 'notify::allocation', soon, canvas);
+        panel.panelBox.connectObject('notify::visible', soon, 'notify::allocation', soon, canvas);
         this._bars.set(panel, bar);
         return bar;
     }
@@ -314,7 +332,13 @@ export default class BlobBar extends Extension {
             group.set_child_above_sibling(bar.crew.layer, bar.canvas);
     }
 
-    // cheap look between frames: start drawing when something changed or the mouse is near the bar
+    // whether the mouse is at a bar, or its previews are open
+    _near() {
+        const [, py] = global.get_pointer();
+        return [...this._bars.values()].some(bar => py > bar.top - 40 * this._scale || bar.menu.opened);
+    }
+
+    // look between frames: start drawing when something changed or the mouse is near the bar
     _poll() {
         const panels = global.zorinTaskbar?.panels ?? [];
         // panels the taskbar has thrown away
@@ -408,11 +432,12 @@ export default class BlobBar extends Extension {
         const dt = Math.max(0, (now - this._last) / 1e6);
         this._last = now;
         this._time += dt;
+        const quick = dt * this._strength.hurry;
         let busy = false;
         for (const bar of this._bars.values()) {
             this._measure(bar);
             if (bar.canvas.visible && bar.goal)
-                busy = this._step(bar, dt) || busy;
+                busy = this._step(bar, quick) || busy;
         }
         if (!busy)
             this._clock.stop();

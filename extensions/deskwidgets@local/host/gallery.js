@@ -108,16 +108,17 @@ export class Gallery {
             return Clutter.EVENT_STOP;
         });
         root.connect('button-press-event', (_, event) => {
-            if (global.stage.get_event_actor(event) === root) {
-                const [x, y] = event.get_coords();
-                const hit = origin?.tabs.find(({tab}) => {
-                    const [left, top] = tab.get_transformed_position();
-                    return tab.mapped && x >= left && x < left + tab.width && y >= top && y < top + tab.height;
-                });
-                this.close();
-                if (hit)
-                    hit.tab.emit('clicked', 1);
-            }
+            // Only for itself: GNOME 51 cancels a button whose press is claimed by something behind it.
+            if (global.stage.get_event_actor(event) !== root)
+                return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            const hit = origin?.tabs.find(({tab}) => {
+                const [left, top] = tab.get_transformed_position();
+                return tab.mapped && x >= left && x < left + tab.width && y >= top && y < top + tab.height;
+            });
+            this.close();
+            if (hit)
+                hit.tab.emit('clicked', 1);
             return Clutter.EVENT_STOP;
         });
         const panel = box(root, true, 'dw-card dw-gallery');

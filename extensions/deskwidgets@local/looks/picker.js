@@ -109,8 +109,10 @@ export class Picker {
         overlay.add_child(actor);
         // a click on the screen around the panel closes it
         actor.connect('button-press-event', (_, event) => this.guard(() => {
-            if (global.stage.get_event_actor(event) === actor)
-                this.close();
+            // Only for itself: GNOME 51 cancels a button whose press is claimed by something behind it.
+            if (global.stage.get_event_actor(event) !== actor)
+                return Clutter.EVENT_PROPAGATE;
+            this.close();
             return Clutter.EVENT_STOP;
         }));
         const anchor = islandRect(s);

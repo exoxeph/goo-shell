@@ -233,11 +233,13 @@ export function request(opts, cb) {
     if (fake) {
         const reply = fake({method, url, body: opts.body, authorization: h.get_one('Authorization'),
             conditional}) ?? {status: 404};
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            receive(reply.status ?? 200, reply.data, reply.location);
-            return GLib.SOURCE_REMOVE;
-        });
-        return handle;
+        if (reply !== 'network') {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                receive(reply.status ?? 200, reply.data, reply.location);
+                return GLib.SOURCE_REMOVE;
+            });
+            return handle;
+        }
     }
     if (opts.text) {
         const fail = () => finish(_envelope({error: ERR.OFFLINE}));

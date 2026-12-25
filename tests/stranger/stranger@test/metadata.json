@@ -1,1 +1,1 @@
-{"uuid": "stranger@test", "name": "Stranger test driver", "description": "Test only", "shell-version": ["46", "51"], "session-modes": ["user", "unlock-dialog"]}
+{"uuid": "stranger@test", "name": "Stranger test driver", "description": "Test only", "shell-version": ["46", "47", "48", "49", "50", "51"], "session-modes": ["user", "unlock-dialog"]}

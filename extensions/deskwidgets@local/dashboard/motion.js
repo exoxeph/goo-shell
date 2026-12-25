@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import {Signals} from '../signals.js';
 import {Growth, islandRect} from './growth.js';
 import {PourSpring, validRect} from './spring.js';
+import {tempo} from '../tempo.js';
 
 export function pour(host, page, opening, done) {
     page.stop?.();
@@ -44,7 +45,7 @@ export function pour(host, page, opening, done) {
         const dt = Math.min((now - last) / 1e6, 1 / 45);
         last = now;
         time += dt;
-        const p = start + (end - start) * spring.advance(dt);
+        const p = start + (end - start) * spring.advance(dt, tempo.pace);
         if (spring.settled)
             return finish();
         if (!Number.isFinite(p))

@@ -1,6 +1,7 @@
 // The Windows key opens Vicinae out of Isle's island: a black body oozes down from the island, hangs on living
 // tendrils, and the launcher fades in once the body has arrived. Closing swallows it back up.
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
@@ -8,6 +9,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {shaderEffect, effectPoint} from './shader.js';
+import {Strength} from './strength.js';
 
 const ISLAND = {stiffness: 155, damping: 18};   // Isle's own size spring
 const SLOW = {stiffness: 60, damping: 11};      // the tendrils lag behind
@@ -95,6 +97,7 @@ export default class NotchLaunch {
     enable() {
         this._blocked = [];
         this._time = 0;
+        this._strength = new Strength(Gio.File.new_for_uri(import.meta.url).get_parent());
         this._body = [0, 1, 2, 3].map(() => new Spring());
         this._life = new Spring(SLOW);
         this._open = false;
@@ -122,6 +125,8 @@ export default class NotchLaunch {
     }
 
     disable() {
+        this._strength?.destroy();
+        this._strength = null;
         if (this._claim)
             GLib.source_remove(this._claim);
         this._claim = 0;
@@ -281,7 +286,7 @@ export default class NotchLaunch {
         }
         let moving = false;
         for (const spring of [...this._body, this._life])
-            moving = !spring.step(dt) || moving;
+            moving = !spring.step(dt * this._strength.hurry) || moving;
         const body = this._body.map(spring => spring.value);
 
         this._under();

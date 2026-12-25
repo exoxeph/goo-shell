@@ -75,7 +75,7 @@ export default class Driver extends Extension {
             await wait(2500);
             check(doc().pods.find(p => p.takes === 'pictures').items.some(u => u.endsWith('/late.png')), 'new-file-sorted');
             await shot('first-after');
-            const vp = Clutter.get_default_backend?.() ?? global.backend.get_clutter_backend();
+            const vp = Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend();
             const mouse = vp.get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
             const tap = async (x, y) => {
                 mouse.notify_absolute_motion(GLib.get_monotonic_time(), x * k, y * k);
@@ -123,11 +123,17 @@ export default class Driver extends Extension {
         append(log, `scale ${k} window ${a.width}x${a.height}`);
         const home = GLib.get_home_dir();
         const config = () => JSON.parse(read(GLib.get_user_config_dir() + '/goo-shell/pods.json')).pods;
-        const backend = Clutter.get_default_backend?.() ?? global.backend.get_clutter_backend();
+        const backend = Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend();
         const seat = backend.get_default_seat();
         const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         const now = GLib.get_monotonic_time;
+        // GNOME 51 ignores a new device at first
+        pointer.notify_absolute_motion(now(), 700, 5);
+        keyboard.notify_keyval(now(), Clutter.KEY_Shift_L, Clutter.KeyState.PRESSED);
+        await wait(50);
+        keyboard.notify_keyval(now(), Clutter.KEY_Shift_L, Clutter.KeyState.RELEASED);
+        await wait(2500);
         const move = ([x, y]) => pointer.notify_absolute_motion(now(), x, y);
         const button = state => pointer.notify_button(now(), Clutter.BUTTON_PRIMARY, state);
         async function click(at) {
@@ -206,6 +212,13 @@ export default class Driver extends Extension {
         await click(center);
         await wait(1350);
         check(read(out + '/shell.log').includes('PODS closed'), 'outside-click');
+        const opened = () => read(out + '/shell.log').split('PODS open desktop').length;
+        const was = opened();
+        await click(desktop);
+        await wait(1500);
+        check(opened() === was + 1, 'click-after-drag');
+        await click(center);
+        await wait(1350);
         await drag(center, at(rows(3).at(-1)));
         const uri = name => Gio.File.new_for_path(home + '/Downloads/' + name).get_uri();
         await drag(center, at(rows(4)[3]));

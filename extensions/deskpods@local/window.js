@@ -431,6 +431,8 @@ export class Edge {
         });
         capture(menu);
         const gesture = new Gtk.GestureDrag({button: Gdk.BUTTON_PRIMARY});
+        // Newer GTK never tells it that a file dragged out was let go, and the next click would be lost.
+        this.settle = () => gesture.reset();
         gesture.connect('drag-begin', (_, x, y) => {
             const r = this.hit(x, y);
             if (r && r.id === this.active) {

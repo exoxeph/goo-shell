@@ -147,9 +147,22 @@ export default class BarStyles extends Extension {
             };
         }
 
-        // icons come and go and the island changes width, so keep the layout current
+        // icons come and go and the island changes width, so keep the layout current: soon after the bar asks to be laid
+        // out again, and once a second in case something moved without saying so
+        this._soon = false;
+        const soon = () => (this._soon = true);
+        for (const box of [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox, Main.layoutManager.panelBox]) {
+            box.connectObject('queue-relayout', soon, 'notify::allocation', soon, 'notify::visible', soon,
+                'child-added', soon, 'child-removed', soon, this);
+        }
+        Main.overview.connectObject('showing', soon, 'hidden', soon, this);
+        let ticks = 0;
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-            this._apply();
+            if (this._soon || ++ticks >= 5) {
+                ticks = 0;
+                this._soon = false;
+                this._apply();
+            }
             return GLib.SOURCE_CONTINUE;
         });
         this._apply();
@@ -161,6 +174,8 @@ export default class BarStyles extends Extension {
         this._pickerIdle = 0;
         if (GLib.getenv('SHOT_OUT') !== null)
             delete globalThis.__barstylesTest;
+        for (const from of [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox, Main.layoutManager.panelBox, Main.overview])
+            from.disconnectObject(this);
         if (this._drag && Main.panel._tryDragWindow === this._drag) {
             if (this._originalDrag)
                 Object.defineProperty(Main.panel, '_tryDragWindow', this._originalDrag);
@@ -360,6 +375,8 @@ export default class BarStyles extends Extension {
             this._islandMoved = now;
         }
         const changing = now - (this._islandMoved ?? 0) < 400000;
+        if (changing)
+            this._soon = true;   // its margin goes again once it rests
         const margin = changing ? 48 * St.ThemeContext.get_for_stage(global.stage).scale_factor : 0;
         return [x - margin, x + w + margin];
     }
@@ -476,7 +493,12 @@ export default class BarStyles extends Extension {
         const children = right.get_children().filter(a => !this._dead.has(a));
         const quick = Main.panel.statusArea.quickSettings?.container;
         const items = [...this._moved.keys(), ...children.filter(a => a !== quick)];
-        const width = a => !this._dead.has(a) && a.visible ? a.get_preferred_width(-1)[1] : 0;
+        const widths = new Map();   // asked for many times below
+        const width = a => {
+            if (!widths.has(a))
+                widths.set(a, !this._dead.has(a) && a.visible ? a.get_preferred_width(-1)[1] : 0);
+            return widths.get(a);
+        };
         const sum = list => list.reduce((s, a) => s + width(a), 0);
         const own = sum(left.get_children().filter(a => !this._moved.has(a)));
         let best = 0;
@@ -563,7 +585,8 @@ export default class BarStyles extends Extension {
         const island = this._island();
         this._syncBezel();
         const grouped = this._mode === 'grouped' || this._mode === 'capsule';
-        this._paintTiles();
+        if (this._button?.menu.isOpen)
+            this._paintTiles();
         if (this._gesture)
             this._gesture.enabled = this._dragEnabled && this._mode === 'spread';
         this._balance(grouped);
@@ -578,16 +601,19 @@ export default class BarStyles extends Extension {
         const settled = center.width > 0 && middleStart > 0 && left.x + left.width <= middleStart + 1 &&
             right.x >= middleEnd - 1;
         if (grouped && !settled) {
+            this._soon = true;
             this._cover(island);
             return;
         }
         // Isle makes room in the middle as it grows; while the pointer is on it (a hover that will pass) the icons
         // stay where they are and the island grows over them, instead of sliding out and back. A lasting change
         // (music, a longer clock) is followed once the pointer is elsewhere.
-        if (this._hoveringIsland() && this._middle)
+        if (this._hoveringIsland() && this._middle) {
             [middleStart, middleEnd] = this._middle;
-        else
+            this._soon = true;
+        } else {
             this._middle = [middleStart, middleEnd];
+        }
         if (grouped && middleEnd > middleStart) {
             const gap = GAP * St.ThemeContext.get_for_stage(global.stage).scale_factor;
             const leftWidth = Math.min(left.width, left.get_preferred_width(-1)[1]);

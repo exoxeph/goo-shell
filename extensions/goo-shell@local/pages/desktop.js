@@ -15,17 +15,20 @@ export async function iconsRow(window, toast) {
     const gnome = connect(Gio, GLib);
     const row = new Adw.SwitchRow({title: 'Desktop icons', subtitle: 'Checking…', sensitive: false});
     row.add_prefix(new Gtk.Image({icon_name: 'user-desktop-symbolic'}));
-    let busy = false, showing = false, closed = false;
+    let busy = false, showing = false, closed = false, alone = false;
     const show = async () => {
         const now = look(await gnome.list(), gnome.off());
         if (busy || closed)
             return;
+        // no icons on this desktop (Fedora, for one): then it is simply the switch for the pods
+        alone = !now.icons;
         showing = true;
-        row.active = now.iconsOn;
+        row.title = alone ? 'Desk pods' : 'Desktop icons';
+        row.active = alone ? now.podsOn : now.iconsOn;
         showing = false;
-        row.sensitive = !!now.icons && now.podsInstalled;
-        row.subtitle = GLib.markup_escape_text(!now.icons ? 'No desktop icons extension is installed'
-            : !now.podsInstalled ? 'Log out and back in to use desk pods'
+        row.sensitive = now.podsInstalled;
+        row.subtitle = GLib.markup_escape_text(!now.podsInstalled ? 'Log out and back in to use desk pods'
+            : alone ? 'Your desktop files, folders and apps in pods on the screen edge'
                 : now.iconsOn && now.podsOn ? `${now.name(now.icons)} and desk pods are both on. Switch off for pods only`
                     : now.iconsOn ? `${now.name(now.icons)}. Switch off for desk pods instead`
                         : now.podsOn ? `Desk pods are on. Switch on for ${now.name(now.icons)} instead`
@@ -42,7 +45,10 @@ export async function iconsRow(window, toast) {
         busy = true; // the row stays usable, so the keyboard stays on it; a press meanwhile is undone below
         row.subtitle = 'Switching…';
         try {
-            await switchTo(row.active ? 'icons' : 'pods', gnome);
+            if (alone && !row.active)
+                await gnome.set(PODS, false);
+            else
+                await switchTo(row.active && !alone ? 'icons' : 'pods', gnome);
         } catch (error) {
             toast(error.message);
         }

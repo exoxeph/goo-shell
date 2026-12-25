@@ -1,3 +1,4 @@
+import {onKey} from '../keys.js';
 import {Drawer, Editor} from './drawer.js';
 import {preview} from './preview.js';
 import {picture} from '../notes/reader.js';
@@ -339,9 +340,9 @@ export class Board {
             draft.value = title;
             stage();
         });
-        input.clutter_text.connect('key-press-event', (_, e) => {
-            if (e.get_key_symbol() !== Clutter.KEY_Return) return false;
-            if (e.get_state() & Clutter.ModifierType.SHIFT_MASK) this.drawer.sheet.draw(0, 0);
+        onKey(input.clutter_text, (key, mods) => {
+            if (key !== Clutter.KEY_Return) return false;
+            if (mods & Clutter.ModifierType.SHIFT_MASK) this.drawer.sheet.draw(0, 0);
             else accept();
             return true;
         });

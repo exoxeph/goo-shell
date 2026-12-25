@@ -38,5 +38,15 @@
       <default>'subtle'</default>
       <summary>How lively the symbiote is: reactions, lock screen and taskbar</summary>
     </key>
+    <key name="speed" type="s">
+      <choices>
+        <choice value="calm"/>
+        <choice value="normal"/>
+        <choice value="fast"/>
+        <choice value="light"/>
+      </choices>
+      <default>'normal'</default>
+      <summary>How quickly the goo moves, everywhere; light is fast and without strands, for slower computers</summary>
+    </key>
   </schema>
 </schemalist>

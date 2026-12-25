@@ -5,7 +5,7 @@
 **A black, living desktop for Zorin OS: menus, dialogs, windows and the lock screen pour out of the top-bar island as
 goo and drain back into it.**
 
-![GNOME Shell 46 and 51](https://img.shields.io/badge/GNOME_Shell-46_%7C_51-4A86CF?style=flat-square&logo=gnome&logoColor=white)
+![GNOME Shell 46 to 51](https://img.shields.io/badge/GNOME_Shell-46_to_51-4A86CF?style=flat-square&logo=gnome&logoColor=white)
 ![Zorin OS 18](https://img.shields.io/badge/Zorin_OS-18-15A6F0?style=flat-square&logo=zorin&logoColor=white)
 ![Wayland](https://img.shields.io/badge/Wayland-ready-FFBC00?style=flat-square&logo=wayland&logoColor=black)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-8A2BE2?style=flat-square)
@@ -64,6 +64,9 @@ add your own folders in the settings.
 - **Each wallpaper keeps its own look:** a colour pinned or a bar style chosen while a wallpaper is on screen belongs
   to that wallpaper, and comes back with it. Wallpapers you haven't customised use their picture's colour and your
   default bar style.
+- **And its own widgets.** The cards you add, move or remove while a wallpaper is on screen come back with it. Small
+  boxes on each picture in the picker show where they sit. To keep one set on every wallpaper, press **Same widgets
+  everywhere** in the picker.
 
 ### The island drips · `parasite` (island)
 <img src="assets/showcase/03-island-goo.webp" alt="Island goo" width="100%">
@@ -143,10 +146,26 @@ right-click the board button. Each card comes in two or three sizes, and you can
 | Wi-Fi | The Wi-Fi doctor above |
 | Updates | The Updates card above |
 
+Each wallpaper can have its own set of cards (see [Wallpaper & feel](#wallpaper--feel--deskwidgets)).
+
 You can [write your own](examples/widgets.md): a folder with two files, or a script that prints text. Other people's
 widgets ask before they run.
 
 **Installed before widgets existed?** Run the [install command](#install) again, then log out and back in.
+
+### Desk pods: your desktop files, folded away · `deskpods`
+<img src="assets/showcase/17-desk-pods.webp" alt="Desk pods on the left edge of the screen, one of them open" width="100%">
+
+Instead of icons all over the desktop, a strip of black pods on the edge of the screen. Each pod shows how many things
+are in it, and pours open when you click it.
+
+- The first time, your desktop is sorted into pods by kind, and you choose to keep them or change them.
+- Press **+** for your own: a **folder**, a **collection** of files and apps from anywhere, or **recent** files.
+- Drag between pods, or out into a window. Rename a file or move it to the Trash from its menu.
+- Sorting only changes what a pod shows: your files stay in the folders they are in.
+
+Pods are **off** until you want them: Goo Shell settings › Desktop › switch **Desktop icons** off. Switch it on again and
+your old icons are back. (On a desktop without icons, such as Fedora's, the switch is called **Desk pods**.)
 
 ### Code: GitHub at a glance, plus your branch tree · `codepulse`
 <img src="assets/showcase/13-code.webp" alt="Code widget" width="100%">
@@ -158,6 +177,9 @@ A badge in the top bar counts what needs you. Its popup has these tabs:
 - **Profile** and **Status**
 - **Tree**, which draws the local branch graph of any repo in your project folders. **All repos** shows what is
   waiting to be pushed or pulled everywhere.
+
+Open a pull request, an issue or a build as a full page: read the changes, comment, approve or merge, see which step of a
+build failed with its log, and turn an issue into a card or a card into an issue. Merging asks first.
 
 The GitHub side is a GNOME port of [Gitpulse](https://github.com/Muddyblack/kde-gitpulse) (MIT).
 
@@ -190,6 +212,43 @@ capture still works, with the text you type masked.
 ### One place for settings · `goo-shell`
 
 The gear in Isle Home asks which you want: Isle's settings or Goo Shell's, where every add-on is, with search. Choose **Everyday** or **Developer**, save your setup to one file (no tokens, notes, folders or Wi-Fi names) and load it with a preview and undo, and match GNOME apps, the terminal and VS Code to the wallpaper's colour (each off until you switch it on).
+
+### Speed, and what it costs
+
+**Goo speed** in the settings has four steps, and each applies at once: **calm**, **normal**, **fast**, and **light**, which is as quick as
+fast but leaves out the strands and ripples, for slower computers.
+
+What it adds to the same desktop without goo-shell, as a share of **one** processor core. Measured on a laptop with Intel
+graphics, at 3840×2400 and 60 frames a second:
+
+| | Doing nothing | Opening and closing a menu every 2 seconds |
+|---|---|---|
+| Everything on: processor | +1.5% | +14% |
+| Everything on: graphics | under 0.1% | +3% |
+
+It uses about 60 MB of memory in the desktop. Desk pods, if you switch them on, are a small app of their own and take up
+to 150 MB more. The widgets are the largest part when idle (+1%), the goo menus the largest part when a menu moves (+5%).
+Not measured: battery life, and while a video plays. Measure your own with `tests/cost.sh <results folder>`.
+
+<details><summary>Each add-on on its own</summary>
+
+Measured once each, so anything within half a percent of zero, up or down, is noise.
+
+| | Doing nothing | Menus | Memory |
+|---|---|---|---|
+| Taskbar goo (`blobbar`) | +0.2% | +0.5% | 3 MB |
+| Bar styles (`barstyles`) | +0.1% | +0.1% | 1 MB |
+| Bar readings (`barstats`) | +0.1% | −0.2% | 0 MB |
+| Widgets and dashboard (`deskwidgets`) | +1.0% | +1.5% | 11 MB |
+| GitHub (`codepulse`) | −0.4% | +0.6% | 0 MB |
+| Goo menus and windows (`parasite`) | −0.2% | +4.5% | 4 MB |
+| Lock screen (`lockrice`) | +0.1% | +0.2% | 0 MB |
+| Island home (`islehome`) | −0.5% | +0.9% | 2 MB |
+| Island launcher (`notchlaunch`) | −0.2% | +0.8% | 1 MB |
+| Settings (`goo-shell`) | −0.2% | +0.8% | −2 MB |
+| Desk pods, the part inside GNOME (`deskpods`) | 0.0% | −0.2% | −3 MB |
+
+</details>
 
 ## How it fits together
 
@@ -235,6 +294,7 @@ The gear in Isle Home asks which you want: Isle's settings or Goo Shell's, where
 | `extensions/notchlaunch@local` | The Super key opens the launcher out of the notch |
 | `extensions/islehome@local` | The control centre in Isle's Home |
 | `extensions/deskwidgets@local` | The widgets and their gallery, the dashboard (notes and board), and the `notes` MCP server |
+| `extensions/deskpods@local` | Desk pods: desktop files, folders and apps in a strip on the screen edge (off until you switch it on) |
 | `extensions/codepulse@local` | The GitHub badge and the repo tree (a GNOME port of Gitpulse, MIT) |
 | `greeter/` | The login screen: the goo greeter add-on and the login-screen theme |
 | `config/` | Settings for every add-on (`dconf/`), the goo's own files (`home/`), the launcher theme (`launcher/`), the optional terminal setup (`dotfiles/`), and [`THIRD-PARTY.md`](config/THIRD-PARTY.md) |
@@ -273,11 +333,10 @@ the third-party add-ons.
 ### What it works on
 
 - **Zorin OS 18** (GNOME Shell 46, Wayland), where everything works and where it is used every day.
-- **GNOME Shell 51** on another distro. This is new: it is tested in a headless Fedora 45, not yet in daily use. The
+- **Ubuntu 24.04** (GNOME 46) and **GNOME Shell 47 to 51** on Fedora 41 to 45. These are tested on clean hidden desktops, not in daily use. The
   bottom taskbar goo and its stats need Zorin's taskbar, so they stay off. Isle closes GNOME's calendar as soon as it
   opens. Open Bar does not support GNOME 51 yet, so its bar styling is missing. The login screen (`greeter/`) is for
   Zorin only.
-- GNOME 47 to 50 are untested, so the installer stops there.
 - **Isle 1.9.1** (or 1.8.6). The control centre stays off on other versions, so a newer Isle may need a goo-shell update
   first.
 

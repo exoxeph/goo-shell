@@ -3,6 +3,7 @@
 import Gio from 'gi://Gio';
 
 const POWER = {off: 0, subtle: 0.6, full: 1};
+const HURRY = {calm: 1, normal: 1.4, fast: 2, light: 2};
 
 export class Strength {
     /** `dir`: this extension's folder. `gate`: a switch in the same settings that also turns it off. */
@@ -13,12 +14,12 @@ export class Strength {
             const schema = Gio.SettingsSchemaSource.new_from_directory(folder.get_path(),
                 Gio.SettingsSchemaSource.get_default(), false).lookup('org.gnome.shell.extensions.parasite', false);
             if (schema?.has_key('strength') && (!gate || schema.has_key(gate)))
-                this._settings = new Gio.Settings({settings_schema: schema});
+                this._settings = new Gio.Settings({settings_schema: this._schema = schema});
         } catch {
             // not installed: the default stands
         }
         if (this._settings && onChange) {
-            this._ids = ['strength', gate].filter(Boolean)
+            this._ids = ['strength', 'speed', gate].filter(key => key && this._schema.has_key(key))
                 .map(key => this._settings.connect(`changed::${key}`, () => onChange()));
         }
     }
@@ -27,6 +28,15 @@ export class Strength {
         if (this._gate && this._settings && !this._settings.get_boolean(this._gate))
             return 0;
         return POWER[this._settings?.get_string('strength') ?? 'subtle'] ?? 0.6;
+    }
+
+    /** The speed setting: how much quicker than Isle's own springs. */
+    get hurry() {
+        return HURRY[this.speed];
+    }
+
+    get speed() {
+        return this._settings && this._schema.has_key('speed') ? this._settings.get_string('speed') : 'normal';
     }
 
     destroy() {

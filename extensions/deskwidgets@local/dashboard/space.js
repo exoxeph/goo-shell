@@ -182,36 +182,29 @@ export class Dashboard {
         // own grabs. The dashboard itself owns keyboard focus.
         if (!this.grab) {
             this.grab = Main.pushModal(Main.uiGroup, {actionMode: Shell.ActionMode.NORMAL});
-            // While Main.uiGroup holds the modal grab, Clutter starts event capture at the grab actor, so a
-            // 'captured-event' handler on the stage alone never sees keys or clicks (Esc and clicks outside the
-            // capture pill were ignored). Listen on the grab root as well; the overlay also handles Esc and
-            // clicks itself (below), so there is always a way out.
-            const capture = (_, e) => this.guard(() => {
-                const target = global.stage.get_event_actor(e);
-                if (target && target !== global.stage && target !== Main.uiGroup &&
-                    !this.overlay.contains(target))
-                    return false;
-                return this.event(e);
-            });
-            this.input.on(Main.uiGroup, 'captured-event', capture);
-            this.input.on(this.overlay, 'key-press-event', (_, e) => this.guard(() =>
-                e.get_key_symbol() === Clutter.KEY_Escape ? this.key(Clutter.KEY_Escape) : false));
+            // Clutter only sends events through reactive actors: with the grab on Main.uiGroup, which is not one,
+            // neither it nor the stage hears a key. The overlay does, after whatever is focused has had its turn.
+            this.overlay.reactive = true;
+            const press = (_, e) => this.guard(() => this.key(e.get_key_symbol(), e.get_state()));
+            this.input.on(this.overlay, 'key-press-event', press);
+            // The welcome tips take every key, also from a focused button.
+            this.input.on(this.overlay, 'captured-event', (_, e) =>
+                e.type() === Clutter.EventType.KEY_PRESS && !this.pill && !!this.active?.coach && press(_, e));
             this.input.on(this.overlay, 'button-press-event', (_, e) => this.guard(() =>
                 this.pill && !this.pill.actor.contains(global.stage.get_event_actor(e)) ? (this.dismiss(), true) : false));
-            this.input.on(global.stage, 'captured-event', (_, e) => this.guard(() => {
-                // Destroying an editor or a tile can return key focus to the
-                // stage. Keep Esc working, without stealing nested menu keys.
-                const target = global.stage.get_event_actor(e);
-                if (target && target !== global.stage && target !== Main.uiGroup &&
-                    !this.overlay.contains(target))
-                    return false;
-                return this.event(e);
-            }));
+            // Destroying an editor or a tile leaves nothing focused, and then no key arrives anywhere.
+            this.input.on(global.stage, 'notify::key-focus', () => {
+                if ([null, global.stage].includes(global.stage.get_key_focus()) && this.grab &&
+                    global.stage.get_grab_actor() === Main.uiGroup)
+                    this.overlay.grab_key_focus();
+            });
         }
         this.overlay.grab_key_focus();
     }
     release() {
         this.input.clear();
+        if (this.overlay)
+            this.overlay.reactive = false;   // it stays up while the goo drains, and clicks belong to the desktop again
         const grab = this.grab;
         this.grab = null;
         if (grab)
@@ -276,7 +269,8 @@ export class Dashboard {
         }
     }
     pointer(e) {
-        return [Clutter.EventType.BUTTON_PRESS, Clutter.EventType.MOTION, Clutter.EventType.BUTTON_RELEASE]
+        const {BUTTON_PRESS, MOTION, BUTTON_RELEASE, SCROLL} = Clutter.EventType;
+        return [BUTTON_PRESS, MOTION, BUTTON_RELEASE, SCROLL]
             .includes(e.type()) && this.guard(() => this.event(e));
     }
     event(e) {
@@ -286,8 +280,6 @@ export class Dashboard {
             this.dismiss();
             return true;
         }
-        if (type === Clutter.EventType.KEY_PRESS)
-            return this.key(e.get_key_symbol(), e.get_state());
         if (!this.opened || this.pill)
             return false;
         const drag = this.screens.find(s => s.board?.drag)?.board;
@@ -371,8 +363,6 @@ export class Dashboard {
         if (!this.opened)
             this.reset();
         this.mount();
-        if (!this.opened)
-            this.overlay.reactive = true;
         if (!this.opened) {
             this.scan = new Gio.Cancellable();
             refresh(this, this.scan).catch(console.error);

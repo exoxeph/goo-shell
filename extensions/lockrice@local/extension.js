@@ -192,6 +192,7 @@ export default class LockRice extends Extension {
         if (St.Settings.get().enable_animations)
             this._rain(back, monitor);
         this._scene = new Scene(monitor, scaleFactor());
+        this._scene.hurry = this._strength.hurry;
         back.add_child(this._track(this._scene.canvas));
 
         // over everything, taking no clicks: the column, the notch's content and the name pill
@@ -278,6 +279,7 @@ export default class LockRice extends Extension {
     // A shape and notch content of their own, over the desktop or a cover; gone with `end()`.
     _overlay(parent = Main.uiGroup) {
         const scene = new Scene(Main.layoutManager.primaryMonitor, scaleFactor());
+        scene.hurry = this._strength.hurry;
         const notch = new NotchContent();
         const layer = new St.Widget({reactive: false});
         layer.add_child(notch.actor);
@@ -364,7 +366,10 @@ export default class LockRice extends Extension {
         this._pivot = ui.get_pivot_point();
         ui.set_pivot_point(0.5, 0.5);
         ui.set_scale(0.94, 0.94);
-        ui.ease({scale_x: 1, scale_y: 1, delay: 120, duration: 900, mode: Clutter.AnimationMode.EASE_OUT_QUART});
+        // GNOME measures the bars where they are on screen: asked while they are drawn smaller, it decides they touch no
+        // edge and gives their space away. Ask again once they are back, or windows and widgets go under the taskbar.
+        ui.ease({scale_x: 1, scale_y: 1, delay: 120, duration: 900, mode: Clutter.AnimationMode.EASE_OUT_QUART,
+            onStopped: () => Main.layoutManager._queueUpdateRegions?.()});
         cover.ease({opacity: 0, delay: 120, duration: 800, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
             onStopped: () => {
                 if (this._cover === cover) {

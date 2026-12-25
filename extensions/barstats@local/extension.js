@@ -6,14 +6,15 @@ import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const ITEMS = [ // key, icon, colour, widest text it shows (sets a fixed width)
-    ['cpu', '\uf2db', '#ffb366', '100%'],
-    ['temp', '\uf2c9', '#ff7a6b', '100°C'],
-    ['ram', '\uefc5', '#8fd3a7', '99.9 GB'],
-    ['disk', '\uf0a0', '#86b8ff', '100%'],
-    ['down', '\uf019', '#6fd6e0', '99.9 MB/s'],
-    ['up', '\uf093', '#c9a2ff', '99.9 MB/s'],
+const ITEMS = [ // key, icon, colour on a dark bar, on a light one, widest text it shows (sets a fixed width)
+    ['cpu', '\uf2db', '#ffb366', '#8a4200', '100%'],
+    ['temp', '\uf2c9', '#ff7a6b', '#a3211a', '100°C'],
+    ['ram', '\uefc5', '#8fd3a7', '#11592f', '99.9 GB'],
+    ['disk', '\uf0a0', '#86b8ff', '#0b4a96', '100%'],
+    ['down', '\uf019', '#6fd6e0', '#005763', '99.9 MB/s'],
+    ['up', '\uf093', '#c9a2ff', '#5b2ba0', '99.9 MB/s'],
 ];
+const DARK_TEXT = 'barstats-dark-text';
 
 const read = path => {
     try {
@@ -86,6 +87,7 @@ export default class BarStats extends Extension {
         this._labels = null;
         this._box?.destroy();
         this._box = null;
+        Main.panel.remove_style_class_name(DARK_TEXT);
     }
 
     _attach() {
@@ -100,13 +102,12 @@ export default class BarStats extends Extension {
                 this._box = null;
         });
         this._labels = {};
-        for (const [key, icon, colour, widest] of ITEMS) {
+        this._icons = [];
+        for (const [key, icon, dark, light, widest] of ITEMS) {
             const item = new St.BoxLayout({style: 'spacing: 5px;'});
-            item.add_child(new St.Label({
-                text: icon,
-                y_align: Clutter.ActorAlign.CENTER,
-                style: `font-family: "Symbols Nerd Font Mono"; font-size: 17px; color: ${colour};`,
-            }));
+            const label = new St.Label({text: icon, y_align: Clutter.ActorAlign.CENTER});
+            this._icons.push({label, dark, light});
+            item.add_child(label);
             // Every number keeps one width: equal-width digits ("tnum") and a width fixed to the widest text it can
             // show. Otherwise each update (9% -> 10%, 1 KB/s -> 12 KB/s) resized the taskbar's pill, and blobbar's
             // goo re-animated to the new size every 2 s, keeping the whole screen redrawing (~15% idle CPU).
@@ -131,7 +132,28 @@ export default class BarStats extends Extension {
             this._box.add_child(item);
         }
         target.add_child(this._box);
+        this._tone = null;
+        this._box.connect('style-changed', () => this._colour());
+        this._colour();
         this._update();
+    }
+
+    // The bar's own text colour tells a light bar from a dark one. On a light bar the icons get their deep colours,
+    // and the system icons beside them, which Isle makes white for its own black bar, go back to the bar's colour.
+    _colour() {
+        if (!this._box?.get_stage())
+            return;
+        const {red, green, blue} = this._box.get_theme_node().get_foreground_color();
+        const light = red * 0.3 + green * 0.59 + blue * 0.11 < 110;
+        if (light === this._tone)
+            return;
+        this._tone = light;
+        for (const icon of this._icons)
+            icon.label.style = `font-family: "Symbols Nerd Font Mono"; font-size: 17px; color: ${light ? icon.light : icon.dark};`;
+        if (light && Main.panel.contains(this._box))
+            Main.panel.add_style_class_name(DARK_TEXT);
+        else
+            Main.panel.remove_style_class_name(DARK_TEXT);
     }
 
     _sample() {
@@ -167,8 +189,12 @@ export default class BarStats extends Extension {
             if (ih > 2 * height)
                 return; // opened: it covers things on purpose, and closes again
             const full = items.reduce((sum, item) => sum + item.get_preferred_width(-1)[1] + gap, 0);
-            if (iy < y + height && iy + ih > y && x + width > ix + iw && x + width - full < ix + iw)
-                limit = ix + iw;
+            // what sits left of the readings (the workspace dots) needs its room too
+            const siblings = this._box.get_parent().get_children();
+            const before = siblings.slice(0, siblings.indexOf(this._box)).filter(a => a.visible)
+                .reduce((sum, a) => sum + a.get_preferred_width(-1)[1] + gap, 0);
+            if (iy < y + height && iy + ih > y && x + width > ix + iw && x + width - full - before < ix + iw)
+                limit = ix + iw + before;
         }
         let edge = x + width - 10 * scale;
         for (const item of [...items].reverse()) {

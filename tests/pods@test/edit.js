@@ -5,7 +5,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {layout} from './folds.js';
 
 export async function edit({win, k, out, wait, read, check, shot, note}) {
-    const backend = Clutter.get_default_backend?.() ?? global.backend.get_clutter_backend();
+    const backend = Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend();
     const seat = backend.get_default_seat();
     const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
     const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);

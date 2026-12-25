@@ -27,12 +27,14 @@ export class Screen {
         add(nav, ...this.dots, button('?', () => this.showTips()), button('×', () => host.close()));
         add(actor, wall, add(this.content, this.notice, this.body, nav));
         actor.connect('button-press-event', (_, event) => {
-            if (global.stage.get_event_actor(event) === actor)
-                host.close();
+            // Only for itself: GNOME 51 cancels a button whose press is claimed by something behind it.
+            if (global.stage.get_event_actor(event) !== actor)
+                return false;
+            host.close();
             return true;
         });
-        // Clutter only sends mouse events through reactive actors, so the host's listener on uiGroup hears keys but
-        // never a card being dragged or let go. This actor is reactive, and hidden while the dashboard is closed.
+        // Clutter only sends mouse events through reactive actors, so nothing behind this one
+        // hears a card being dragged or let go. This actor is reactive, and hidden while the dashboard is closed.
         actor.connect('captured-event', (_, event) => host.pointer(event));
         actor.connect('enter-event', () => {
             host.active = this;

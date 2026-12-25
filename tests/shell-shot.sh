@@ -9,7 +9,9 @@ H="$T/home"; mkdir -p "$H/.local/share/gnome-shell/extensions" "$H/.config/glib-
 chmod 700 "$T/run"
 if [ "${SHOT_SCENARIO:-}" = github ]; then
   cp -a "$HERE/shot@test" "${STAGE:-$HERE/../extensions}/"{codepulse,deskwidgets}@local "$H/.local/share/gnome-shell/extensions/"
-elif [ "${SHOT_SCENARIO:-}" = tools ]; then
+  # GOO_GITHUB=<json with token, login, repo>: the real GitHub, writing to that throwaway repo only (github-live.js)
+  [ -z "${GOO_GITHUB:-}" ] || install -m 600 "$GOO_GITHUB" "$H/github.json"
+elif [[ "${SHOT_SCENARIO:-}" =~ ^(tools|clicks)$ ]]; then
   cp -a "$HERE/shot@test" "${STAGE:-$HERE/../extensions}/"{goo-shell,deskwidgets,islehome,codepulse}@local \
     ~/.local/share/gnome-shell/extensions/isle@zickrian.github.io "$H/.local/share/gnome-shell/extensions/"
   mkdir -p "$H/.local/share/vicinae" "$H/.local/share/dbus-1/services"
@@ -43,7 +45,7 @@ XML
 # the real settings, as a keyfile, plus the driver switched on
 if [ "${SHOT_SCENARIO:-}" = github ]; then
   printf "[org/gnome/shell]\nenabled-extensions=['deskwidgets@local','codepulse@local']\n[org/gnome/shell/extensions/deskwidgets]\ncoach-seen=true\nwidget-state=''\nwifi-enabled=false\nupdates-enabled=false\n" > "$H/.config/glib-2.0/settings/keyfile"
-elif [ "${SHOT_SCENARIO:-}" = tools ]; then
+elif [[ "${SHOT_SCENARIO:-}" =~ ^(tools|clicks)$ ]]; then
   printf "[org/gnome/shell]\nenabled-extensions=['deskwidgets@local','isle@zickrian.github.io','islehome@local','codepulse@local','goo-shell@local']\n[org/gnome/shell/extensions/deskwidgets]\ncoach-seen=true\nwidget-state=''\nwifi-enabled=false\nupdates-enabled=false\n[org/gnome/shell/extensions/goo-shell]\ncheck-updates=false\ncheatsheet-seen=true\n" > "$H/.config/glib-2.0/settings/keyfile"
 else
 dconf dump / > "$H/.config/glib-2.0/settings/keyfile"
@@ -83,11 +85,11 @@ with open(p, 'w') as f: c.write(f, space_around_delimiters=False)
 PY
 # --mode=zorin: Zorin's own add-ons (taskbar, menu, desktop icons) only load in Zorin's session mode
 REAL_HOME="$HOME"
-if [ "${SHOT_SCENARIO:-}" = github ] || [ "${SHOT_SCENARIO:-}" = tools ]; then REAL_HOME="$H"; fi
+if [[ "${SHOT_SCENARIO:-}" =~ ^(github|tools|clicks)$ ]]; then REAL_HOME="$H"; fi
 env -i HOME="$H" USER="$USER" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$T/run" \
     XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_DATA_DIRS=/usr/local/share:/usr/share \
     GSETTINGS_BACKEND=keyfile REAL_HOME="$REAL_HOME" SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" CARD_BOARD="${CARD_BOARD:-}" \
-    dbus-run-session -- timeout -k 5 ${SHOT_TIMEOUT:-180} gnome-shell --headless --wayland --no-x11 --mode=zorin \
+    dbus-run-session -- timeout -k 5 ${SHOT_TIMEOUT:-180} gnome-shell --headless --wayland --no-x11 --mode=${SHOT_MODE:-zorin} \
     --virtual-monitor "${width}x${height}" > "$OUT/shell.log" 2>&1 || true
 # timeout can kill dbus-run-session and leave the shell running on the iGPU: make sure it is gone
 sleep 1; ! pgrep -af "gnome-shell --headless" || echo "WARNING: a headless shell is still running"

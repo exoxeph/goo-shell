@@ -1,1 +1,1 @@
-{"uuid": "shot@test", "name": "Test driver", "description": "Screenshots the desktop, lock, password page and unlocked desktop, then quits. Tests only.", "shell-version": ["46"], "session-modes": ["user", "unlock-dialog"]}
+{"uuid": "shot@test", "name": "Test driver", "description": "Screenshots the desktop, lock, password page and unlocked desktop, then quits. Tests only.", "shell-version": ["46", "47", "48", "49", "50", "51"], "session-modes": ["user", "unlock-dialog"]}
