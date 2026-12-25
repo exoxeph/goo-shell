@@ -81,6 +81,8 @@ const GAP = 8;
 
 export default class BarStyles extends Extension {
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         this._file = GLib.build_filenamev([GLib.get_user_config_dir(), 'barstyle']);
         this._mode = 'spread';
         try {
@@ -175,6 +177,9 @@ export default class BarStyles extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         if (this._pickerIdle)
             GLib.source_remove(this._pickerIdle);
         this._pickerIdle = 0;

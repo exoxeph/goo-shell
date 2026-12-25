@@ -38,6 +38,8 @@ export default class BarStats extends Extension {
     }
 
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
             if (extension.uuid === 'zorin-taskbar@zorinos.com')
@@ -47,6 +49,9 @@ export default class BarStats extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         this._listeners.clear();
         this._stats = null;
         Main.extensionManager.disconnect(this._changed);

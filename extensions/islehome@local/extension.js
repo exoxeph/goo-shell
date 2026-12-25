@@ -14,6 +14,8 @@ const uuid = 'isle@zickrian.github.io';
 
 export default class IsleHome extends Extension {
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         this._settings = this.getSettings();
         this._signals = new Signals();
         this._panelSignals = new Signals(source => {
@@ -221,6 +223,9 @@ export default class IsleHome extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         this._token = null;
         if (this._idle)
             GLib.Source.remove(this._idle);

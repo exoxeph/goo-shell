@@ -74,6 +74,8 @@ const goal_both = pills => pills.every(Boolean);
 
 export default class BlobBar extends Extension {
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         this._strength = new Strength(this.dir, 'taskbar', () => {
             for (const bar of this._bars?.values() ?? [])
                 bar.crew?.refresh();
@@ -87,6 +89,9 @@ export default class BlobBar extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         Main.extensionManager.disconnect(this._changed);
         this._stop();
         this._strength.destroy();

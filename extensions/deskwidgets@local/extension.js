@@ -13,6 +13,8 @@ import {Tempo} from './tempo.js';
 
 export default class DesktopWidgets extends Extension {
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         this._settings = this.getSettings();
         this._tempo = new Tempo(this.dir);
         this._layer = new Layer((visible, covers) => this._grid.refresh(visible, covers));
@@ -41,6 +43,9 @@ export default class DesktopWidgets extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         delete globalThis.__deskwidgetsTest;
         this._goodbye();
         this._goodbye = null;

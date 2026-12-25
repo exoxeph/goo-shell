@@ -13,6 +13,8 @@ import {setSpeed, setStrength} from './mood.js';
 
 export default class Parasite extends Extension {
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         this._parts = [];
         this._settings = this.getSettings();
         this._signals = [];
@@ -36,6 +38,9 @@ export default class Parasite extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         for (const id of this._signals ?? [])
             this._settings.disconnect(id);
         this._signals = [];

@@ -29,6 +29,8 @@ function rectOf(actor) {
 
 export default class LockRice extends Extension {
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         this._weather = new Weather(w => this._column?.weather(w), 'lockrice');
         this._strength = new Strength(this.dir, 'reactions');
         this._parts = [];
@@ -67,6 +69,9 @@ export default class LockRice extends Extension {
 
     // Stays on in the lock screen (see session-modes).
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         GLib.source_remove(this._timer);
         this._endWelcome();
         Main.sessionMode.disconnect(this._modeId);

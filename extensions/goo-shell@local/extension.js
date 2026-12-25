@@ -10,6 +10,8 @@ import {Tools} from './tools/tools.js';
 
 export default class GooShell extends Extension {
     enable() {
+        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        this._on = true;
         // Bar Styles may load later, including after unlocking.
         this._changed = Main.extensionManager.connect('extension-state-changed',
             (_manager, extension) => {
@@ -102,6 +104,9 @@ export default class GooShell extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         this.tools.destroy();
         this.tools = null;
         GLib.source_remove(this._timer);

@@ -183,3 +183,36 @@ export async function guidelock({note, wait, shot}) {
     await wait(300);
     check(!Main.modalCount, 'closed');
 }
+
+// GNOME's rounds of restarts can overlap: every add-on may be told twice to start or to stop.
+export async function guidetwice({note, wait}) {
+    await wait(12000);        // everything has come up by then
+    const check = (ok, name) => note((ok ? 'PASS ' : 'FAIL ') + name);
+    const things = () => [Main.uiGroup.get_n_children(), Main.layoutManager._backgroundGroup.get_n_children(),
+        global.window_group.get_n_children(), Object.values(Main.panel.statusArea).filter(Boolean).length].join();
+    for (const uuid of ['goo-shell', 'deskwidgets', 'barstyles', 'codepulse', 'lockrice', 'blobbar', 'barstats', 'parasite', 'islehome', 'notchlaunch', 'goocat', 'deskpods'].map(n => `${n}@local`)) {
+        const ext = Main.extensionManager.lookup(uuid)?.stateObj;
+        if (!ext) {
+            note(`info ${uuid} is not here`);
+            continue;
+        }
+        let what = '';
+        const go = async name => {
+            try {
+                await ext[name]();
+            } catch (e) {
+                what += `${name}: ${e.message}; `;
+            }
+            await wait(300);
+        };
+        await go('disable');
+        const off = things();
+        await go('disable');
+        await go('enable');
+        await go('enable');
+        await go('disable');
+        const after = things();
+        await go('enable');
+        check(!what && off === after, `${uuid} (${what}${off} / ${after})`);
+    }
+}
