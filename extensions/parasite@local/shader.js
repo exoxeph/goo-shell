@@ -34,7 +34,8 @@ function setUniforms(effect, values) {
 export function shaderEffect(name, uniforms, code, functions = '') {
     const types = Object.entries(uniforms).map(([uniform, size]) => `uniform ${size === 1 ? 'float' : `vec${size}`} ${uniform};`);
     const declarations = `${types.join('\n')}\n${functions}`;
-    const GTypeName = `ParasiteShader${name}`;
+    // GNOME knows classes by name, and each add-on brings its own
+    const GTypeName = `Goo${import.meta.url.match(/([\w-]+)@local\//)[1].replace(/\W/g, '')}Shader${name}`;
     if (Shell.GLSLEffect) {
         return GObject.registerClass({GTypeName}, class extends Shell.GLSLEffect {
             _init() {

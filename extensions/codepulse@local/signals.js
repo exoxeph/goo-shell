@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Signal bookkeeping helper, same as islehome@local/signals.js.
+// Signal bookkeeping: lets go of everything it was connected to, also what has been destroyed meanwhile.
 import Clutter from 'gi://Clutter';
 
 const gone = new WeakSet();
