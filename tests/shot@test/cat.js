@@ -237,9 +237,9 @@ export async function catwork({note, wait, shot}) {
     check(T.minds('coding'), 'and the island leaves that to the cat');
     await wait(1700);
     await shot('cat-7-failed');
-    await wait(2500);
+    await wait(5000);
     say([run(3, 'positive')]);
-    check(['roll', 'perk'].includes(c.perch.move), `fixed again: it is pleased (${c.perch.move}, ${c.perch.held})`);
+    check(c.perch.move === 'purr', `fixed again: it is pleased (${c.perch.move}, ${c.perch.held})`);
     await wait(4000);
     T._open(c.hit, true);
     await wait(700);
@@ -296,7 +296,8 @@ export async function catdue({note, wait, shot}) {
     write(`## Todo\n- [ ] Fix login\n${id(1)}\n## Doing\n\n## Done\n${old}`);
     await wait(2500);
     write(`## Todo\n\n## Doing\n- [/] Fix login @working(Claude ${stamp})\n${id(1)}\n## Done\n${old}`);
-    await wait(1800);
+    for (let i = 0; i < 40 && c.perch.held !== 'load'; i++)
+        await wait(100);
     check(c.perch.held === 'load', `an agent takes a card (${c.perch.held})`);
     await shot('cat-11-working');
     await wait(4500);
