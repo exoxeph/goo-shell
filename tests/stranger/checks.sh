@@ -29,7 +29,10 @@ mkdir -p "$out"; chmod 777 "$out"; copy=$(mktemp -d); cp -a "$repo/." "$copy/"; 
 mkdir "$copy/.walls"; find /usr/share/backgrounds -maxdepth 1 -name "*.jpg" -size -6M | sort | head -5 | xargs -r cp -t "$copy/.walls"
 timeout 580 docker run --rm -v "$copy:/repo:ro" -v "$out:/out" --device /dev/dri/renderD128 --shm-size 512m --security-opt seccomp=unconfined \
     --security-opt apparmor=unconfined --security-opt systempaths=unconfined "$image" bash /repo/tests/stranger/checks.sh inside "$@" > "$out/run.log" 2>&1 || true
+bad=0
 for s in "$@"; do
     log=$out/$s/log.txt; [ $s = pods ] && log=$out/pods.txt
     echo "$s: $(grep -c '^PASS' "$log" 2>/dev/null || true) pass, $(grep -c '^FAIL' "$log" 2>/dev/null || true) fail"; grep '^FAIL' "$log" 2>/dev/null || true
+    if ! grep -q '^PASS' "$log" 2>/dev/null || grep -q '^FAIL' "$log"; then bad=1; fi
 done
+exit $bad
