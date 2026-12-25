@@ -50,6 +50,12 @@ elif [[ "${SHOT_SCENARIO:-}" =~ ^(tools|clicks)$ ]]; then
 else
 dconf dump / > "$H/.config/glib-2.0/settings/keyfile"
 fi
+# how the settings are when this person logs in
+goo=org/gnome/shell/extensions/goo-shell
+case "${SHOT_SCENARIO:-}" in
+  guidenew) KEYFILE_SET="$goo:first-run=true;$goo:cheatsheet-seen=false;$goo:seen-version=''" ;;
+  guidenews) KEYFILE_SET="$goo:seen-version='0.0.2'"; EXTRA_UUIDS= DISABLE_UUIDS=goocat@local ;;     # an update leaves the new cat off
+esac
 EXTRA_UUIDS="${EXTRA_UUIDS:-}" DISABLE_UUIDS="${DISABLE_UUIDS:-}" KEYFILE_SET="${KEYFILE_SET:-}" python3 -I - "$H/.config/glib-2.0/settings/keyfile" <<'PY'
 import configparser, sys, ast
 p = sys.argv[1]
