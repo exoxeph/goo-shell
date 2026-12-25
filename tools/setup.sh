@@ -23,6 +23,14 @@ ask() {
     case "${answer:-$2}" in [yY]*) return 0 ;; *) return 1 ;; esac
 }
 have_ext() { [ -d "$exts/$1" ] || [ -d "/usr/share/gnome-shell/extensions/$1" ]; }
+# From a text console or over ssh nothing says which desktop this is, and GNOME then forgets the distro's own add-ons.
+if [ -z "${XDG_CURRENT_DESKTOP-}" ]; then
+    case "$(. /etc/os-release 2>/dev/null; echo "${ID-}")" in
+        zorin) export XDG_CURRENT_DESKTOP=zorin:GNOME ;;
+        ubuntu) export XDG_CURRENT_DESKTOP=ubuntu:GNOME ;;
+        *) export XDG_CURRENT_DESKTOP=GNOME ;;
+    esac
+fi
 shell_major() { gnome-shell --version 2>/dev/null | sed -n 's/^GNOME Shell \([0-9]*\).*/\1/p'; }
 ours() { for d in "$here"/extensions/*@*; do echo "${d##*/}"; done; }
 
@@ -64,9 +72,15 @@ snapshot_look() {
     done
     mv "$backup/settings.new" "$backup/settings"
 }
+# What GNOME uses for the add-on list while it was never saved: Zorin's taskbar, menu and icons are only in there.
+default_list() {
+    gjs -c 'print(new imports.gi.Gio.Settings({schema_id: "org.gnome.shell"}).get_default_value("enabled-extensions").print(true))'
+}
 # put each id in $3 back into (or out of) the list at dconf key $1 as it was in $2; everything else stays
 restore_list() {
     now=$(dconf read "$1"); now=${now:-@as []}
+    old=$2 usual=
+    if [ -z "$2" ] && [ "$1" = /org/gnome/shell/enabled-extensions ]; then usual=$(default_list); old=$usual; fi
     new=$(gjs -c '
         const {GLib} = imports.gi;
         const as = s => GLib.Variant.parse(new GLib.VariantType("as"), s || "@as []", null, null).deepUnpack();
@@ -74,9 +88,14 @@ restore_list() {
         const touched = ARGV.slice(2);
         const out = now.filter(x => !touched.includes(x)).concat(old.filter(x => touched.includes(x)));
         print(new GLib.Variant("as", out).print(true));
-    ' "$now" "$2" $3)
-    # a list that was never set and is empty again goes back to never set
-    if [ -z "$2" ] && [ "$new" = "@as []" ]; then dconf reset "$1"; else dconf write "$1" "$new"; fi
+    ' "$now" "$old" $3)
+    # a list that was never set and is as it was again goes back to never set
+    same=$(gjs -c '
+        const {GLib} = imports.gi;
+        const [a, b] = ARGV.map(s => GLib.Variant.parse(new GLib.VariantType("as"), s, null, null).deepUnpack().sort().join());
+        print(a === b);
+    ' "$new" "${usual:-@as []}")
+    if [ -z "$2" ] && $same; then dconf reset "$1"; else dconf write "$1" "$new"; fi
 }
 
 # add-ons from extensions.gnome.org, installed with GNOME's own tool
