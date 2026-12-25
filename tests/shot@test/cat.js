@@ -122,6 +122,35 @@ export async function cat({note, wait, shot}) {
     await shot('cat-4-maximised');
 }
 
+export async function cateyes({note, wait, shot}) {
+    const {check} = await begin({note, wait}), T = globalThis.__goocatTest;
+    const settings = T._settings, desk = Main.extensionManager.lookup('deskwidgets@local').stateObj, white = T.cat.look.eye;
+    settings.set_boolean('wallpaper-eyes', true);
+    await wait(1500);
+    const first = T.cat.look.eye;
+    check(first !== white && first === await desk.looks.accent(), `eyes like the wallpaper (${white} to ${first})`);
+    await shot('cat-eyes');
+    const back = new Gio.Settings({schema_id: 'org.gnome.desktop.background'}), dir = Gio.File.new_for_path('/usr/share/backgrounds');
+    const all = dir.enumerate_children('standard::name', 0, null), names = [];
+    for (let info; (info = all.next_file(null));)
+        if (/\.jpe?g$/.test(info.get_name()))
+            names.push(info.get_name());
+    let other = first;
+    for (const name of names.slice(0, 4)) {
+        for (const key of ['picture-uri', 'picture-uri-dark'])
+            back.set_string(key, dir.get_child(name).get_uri());
+        await wait(4500);
+        other = await desk.looks.accent();
+        check(T.cat.look.eye === other, `they follow another wallpaper (${T.cat.look.eye}, ${other})`);
+        if (other !== first)
+            break;
+    }
+    check(other !== first, 'which has another colour');
+    settings.set_boolean('wallpaper-eyes', false);
+    await wait(500);
+    check(T.cat.look.eye === white, 'white again');
+}
+
 export async function catroom({note, wait, shot}) {
     const {check, bar, inGap, taskbar} = await begin({note, wait}), T = globalThis.__goocatTest;
     const at = T.cat._x, [win] = await windows(wait, 1);

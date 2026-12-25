@@ -33,7 +33,15 @@ export default class GooCat extends Extension {
         this.cat.onAway = hidden => hidden && (this._trip?.destroy(), this._guest?.());
         this._senses = new Senses(this._settings, {set: (...a) => this._set(...a), tell: (...a) => this.tell(...a)});
         this._eyes();
-        this._changed = [this._settings.connect('changed::wallpaper-eyes', () => this._eyes())];
+        // the wallpaper's colour is worked out a moment after the picture changed
+        const eyes = () => this._settings.get_boolean('wallpaper-eyes') && this._after('eyes', 2500, () => this._eyes());
+        this._wallpaper = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+        this._changed = [[this._settings, 'changed::wallpaper-eyes', () => this._eyes()], [this._wallpaper, 'changed::picture-uri', eyes],
+            [this._wallpaper, 'changed::picture-uri-dark', eyes],
+            [Main.extensionManager, 'extension-state-changed', (_, {uuid}) => {
+                if (uuid === 'deskwidgets@local')
+                    eyes();
+            }]].map(([source, name, act]) => [source, source.connect(name, act)]);
         if (wasLocked) {
             wasLocked = false;
             // asleep as you left it, until it has seen you
@@ -212,7 +220,8 @@ export default class GooCat extends Extension {
         for (const id of this._timers?.values() ?? [])
             GLib.source_remove(id);
         this._timers = null;
-        this._changed.forEach(id => this._settings.disconnect(id));
+        this._changed.forEach(([source, id]) => source.disconnect(id));
+        this._changed = this._wallpaper = null;
         this._senses.destroy();
         this._guest?.();
         const cat = this.cat;
