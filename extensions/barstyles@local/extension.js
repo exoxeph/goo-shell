@@ -154,7 +154,9 @@ export default class BarStyles extends Extension {
         // icons come and go and the island changes width, so keep the layout current: soon after the bar asks to be laid
         // out again, and once a second in case something moved without saying so
         this._soon = false;
-        const soon = () => (this._soon = true);
+        const soon = () => {
+            this._soon = true;      // returns nothing: a listener that answers true keeps GNOME’s events from everyone after it
+        };
         for (const box of [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox, Main.layoutManager.panelBox]) {
             box.connectObject('queue-relayout', soon, 'notify::allocation', soon, 'notify::visible', soon,
                 'child-added', soon, 'child-removed', soon, this);
