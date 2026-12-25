@@ -1,0 +1,8 @@
+{
+    "uuid": "goocat@local",
+    "name": "Goo Cat",
+    "description": "A small ink cat that lives in the empty part of the taskbar and shows how the computer is doing.",
+    "shell-version": ["46", "47", "48", "49", "50", "51"],
+    "session-modes": ["user"],
+    "settings-schema": "org.gnome.shell.extensions.goocat"
+}

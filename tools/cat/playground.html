@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goo cat</title>
+<style>
+:root { --bg: #262a3a; --bg2: #171923; --pill: #1f1f1f; --lit: #5b5b5b; --text: #fafafa; --dim: #a7adc0; --accent: #8fd8f2; }
+:root.light { --bg: #d9deea; --bg2: #bcc4d8; --dim: #4a5168; --text: #16171d; --pill: #fafafa; --lit: #ffffff; --accent: #1c7fa3; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 Inter, system-ui, sans-serif; color: var(--text); background: linear-gradient(160deg, var(--bg), var(--bg2)) fixed; }
+button { font: inherit; color: var(--text); background: var(--pill); border: 0; border-radius: 30px; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--lit); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#play { position: relative; height: 100vh; min-height: 480px; overflow: hidden; touch-action: none; user-select: none; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+#top { position: absolute; top: 12px; left: 12px; right: 12px; }
+#moves { position: absolute; bottom: 16px; left: 12px; right: 12px; }
+#hint { position: absolute; top: 60px; left: 0; right: 0; text-align: center; color: var(--dim); pointer-events: none; padding: 0 16px; text-wrap: balance; }
+main { max-width: 1240px; margin: 0 auto; padding: 48px 16px 80px; }
+h2 { font-size: 20px; margin: 0 0 16px; }
+#player { display: grid; grid-template-columns: minmax(260px, 420px) 1fr; gap: 28px; align-items: center; margin-bottom: 40px; }
+#big { width: 100%; aspect-ratio: 1; }
+#player .bar { justify-content: flex-start; margin-bottom: 14px; }
+#facing { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; margin-bottom: 14px; }
+#facing button { padding: 0; height: 38px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+#frame { color: var(--dim); font-variant-numeric: tabular-nums; }
+.row { display: block; width: 100%; text-align: left; border-radius: 18px; background: none; padding: 8px 12px; }
+.row span { color: var(--dim); margin-left: 8px; }
+.row canvas { display: block; width: 100%; }
+@media (max-width: 720px) { #player { grid-template-columns: 1fr; } #hint { top: 104px; } }
+</style>
+<section id="play" aria-label="Playground">
+    <canvas id="stage"></canvas>
+    <div id="top" class="bar"></div>
+    <div id="hint">Move to lead the cat. Left and right click swat, middle click or holding uses both paws, scroll to roll, volume keys or M to meow, shake to purr, shake wide to make it dizzy. Drag the yarn or the file.</div>
+    <div id="moves" class="bar"></div>
+</section>
+<main>
+    <h2>Every move</h2>
+    <div id="player">
+        <canvas id="big"></canvas>
+        <div>
+            <div id="names" class="bar"></div>
+            <div id="facing" aria-label="Facing"></div>
+            <div id="speeds" class="bar"></div>
+            <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Moment in the move">
+            <div id="frame"></div>
+        </div>
+    </div>
+    <div id="rows"></div>
+</main>
+<script type="module" src="playground.js"></script>
+</html>

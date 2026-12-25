@@ -74,6 +74,11 @@ own = 'org/gnome/shell/extensions/goo-shell'
 if not c.has_section(own):
     c.add_section(own)
 c.set(own, 'cheatsheet-seen', 'true')
+# the test's own pictures are screenshots, which the cat keeps out of
+cat = 'org/gnome/shell/extensions/goocat'
+if not c.has_section(cat):
+    c.add_section(cat)
+c.set(cat, 'in-pictures', 'true')
 # KEYFILE_SET="group:key=value;...": test-only setting changes
 for item in [i for i in os.environ.get('KEYFILE_SET', '').split(';') if i.strip()]:
     group, rest = item.split(':', 1)

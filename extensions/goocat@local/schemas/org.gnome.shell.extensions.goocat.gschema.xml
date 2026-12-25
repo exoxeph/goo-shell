@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.goocat" path="/org/gnome/shell/extensions/goocat/">
+    <key name="laptop" type="b">
+      <default>true</default>
+      <summary>Show heat, battery and Wi-Fi</summary>
+    </key>
+    <key name="coding" type="b">
+      <default>true</default>
+      <summary>React to builds, GitHub and board cards</summary>
+    </key>
+    <key name="reminders" type="b">
+      <default>true</default>
+      <summary>Come up to the island when a card falls due</summary>
+    </key>
+    <key name="wallpaper-eyes" type="b">
+      <default>false</default>
+      <summary>Give its eyes the wallpaper colour</summary>
+    </key>
+    <key name="in-pictures" type="b">
+      <default>false</default>
+      <summary>Stay visible in screenshots, recordings and screen sharing</summary>
+    </key>
+    <key name="asleep-until" type="x">
+      <default>0</default>
+      <summary>Sleep for today: until then, in seconds since 1970</summary>
+    </key>
+    <key name="history" type="s">
+      <default>'[]'</default>
+      <summary>What it reacted to lately</summary>
+    </key>
+    <key name="reminded" type="as">
+      <default>[]</default>
+      <summary>Due cards it has already come up for</summary>
+    </key>
+  </schema>
+</schemalist>

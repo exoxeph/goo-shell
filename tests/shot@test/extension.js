@@ -14,7 +14,7 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
 
 const OUT = GLib.getenv('SHOT_OUT');
-const MINE = ['blobbar@local', 'notchlaunch@local', 'lockrice@local', 'barstats@local', 'barstyles@local',
+const MINE = ['goocat@local', 'blobbar@local', 'notchlaunch@local', 'lockrice@local', 'barstats@local', 'barstyles@local',
     'isle@zickrian.github.io', 'parasite@local', 'islehome@local', 'deskwidgets@local', 'codepulse@local'];
 const NAMES = Object.fromEntries(Object.entries(ExtensionState).map(([k, v]) => [v, k]));
 
@@ -1133,6 +1133,12 @@ async function run() {
     if (GLib.getenv('SHOT_SCENARIO') === 'pills') {
         const {pills} = await import('./pills.js');
         await pills({note, wait, shot}).catch(e => note(`FAIL pills ${e} ${e.stack}`));
+        states('end');
+        return;
+    }
+    if (/^(cat|yarn|guide)/.test(GLib.getenv('SHOT_SCENARIO') ?? '')) {
+        const name = GLib.getenv('SHOT_SCENARIO'), module = await import(`./${name.match(/^(cat|yarn|guide)/)[0]}.js`);
+        await module[name]({note, wait, shot, out: OUT}).catch(e => note(`FAIL ${name} ${e} ${e.stack}`));
         states('end');
         return;
     }
