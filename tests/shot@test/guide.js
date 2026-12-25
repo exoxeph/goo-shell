@@ -108,7 +108,7 @@ export async function guidenews({note, wait, shot}) {
     check(!button(T.news._actor, 'Turn on'), 'the cat is on now: nothing to offer');
     await click(button(T.news._actor, 'Show me'));
     check(await until(wait, () => T.tour._actor, 12), 'Show me starts a tour');
-    check(T.tour._steps.map(s => s.id).join() === 'widgets,pods,cat,keys', `of the new things only (${T.tour._steps.map(s => s.id)})`);
+    check(T.tour._steps.map(s => s.id).join() === (Main.extensionManager.lookup('deskpods@local')?.state === 1 ? 'widgets,pods,cat,keys' : 'widgets,cat,keys'), `of the new things only (${T.tour._steps.map(s => s.id)})`);
     await key(Clutter.KEY_Escape);
     await wait(400);
     T.sheet.open();
