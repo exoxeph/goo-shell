@@ -28,8 +28,7 @@ export class UpdatesCard {
     _sources = [];            // GLib source ids
     _sleepId = 0;
 
-    constructor({openSettings, size = 'large', test = true} = {}) {
-        this._openSettings = openSettings ?? null;
+    constructor({size = 'large', test = true} = {}) {
         this._checker = new Checker(msg => console.debug(`updatescard: ${msg}`));
         this._build();
         this.actor.add_style_class_name('dw-' + size);

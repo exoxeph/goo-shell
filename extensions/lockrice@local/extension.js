@@ -29,7 +29,8 @@ function rectOf(actor) {
 
 export default class LockRice extends Extension {
     enable() {
-        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
         this._on = true;
         this._weather = new Weather(w => this._column?.weather(w), 'lockrice');
         this._strength = new Strength(this.dir, 'reactions');

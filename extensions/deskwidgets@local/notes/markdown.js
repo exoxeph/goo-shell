@@ -2,13 +2,6 @@
 // Raw slices own their line endings. Only raw participates in saving.
 export const serialize = blocks => blocks.map(b => b.raw).join('');
 
-export function replaceBlock(blocks, index, raw) {
-    if (!Number.isInteger(index) || index < 0 || index >= blocks.length)
-        throw RangeError('Unknown block');
-    // A pasted fence or a removed newline can change neighbouring boundaries.
-    return parse(serialize(blocks.with(index, {raw})));
-}
-
 const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const item = /^([ \t]*)([-+*]|\d+[.)])[ \t]+(?:\[([ xX])\](?:[ \t]+|$))?/;
 const separator = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;

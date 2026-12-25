@@ -154,9 +154,9 @@ export function changes(file, states, setAddon, names) {
 // A part that keeps its settings in memory is stopped while they are written, and started again.
 async function around(restarts, states, setAddon, work) {
     const running = [...new Set(restarts)].filter(uuid => states[uuid]);
-    for (const uuid of running)
-        await setAddon(uuid, false);
     try {
+        for (const uuid of running)
+            await setAddon(uuid, false);
         await work();
     } finally {
         Gio.Settings.sync();

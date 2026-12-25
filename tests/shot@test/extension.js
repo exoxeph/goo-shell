@@ -2839,7 +2839,9 @@ async function updatesCard() {
     check(!globalThis.__updatesTest, 'card destroyed while locked (hook cleared)');
     await shot('up-5-locked');
     Main.screenShield.deactivate(false);
-    await wait(8000);
+    // the add-ons come back one after the other
+    for (let i = 0; i < 100 && !(globalThis.__updatesTest?.state().subtitle?.startsWith('Checked')); i++)
+        await wait(200);
     const second = globalThis.__updatesTest;
     note(`unlocked ext ${extState()} ${state()}`);
     check(!!second && second !== first && second.card !== first.card, 'new card instance after unlock');

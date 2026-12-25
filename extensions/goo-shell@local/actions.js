@@ -91,9 +91,3 @@ export function githubProject(config) {
     }
     return remotes.get('origin') ?? remotes.values().next().value ?? null;
 }
-
-/** The first web link in some text, ready to open, or null. */
-export function firstLink(text) {
-    const found = text.match(/\b(?:https?:\/\/|www\.)[^\s<>"']+/i)?.[0].replace(/[).,;:!?\]]+$/, '');
-    return found ? found.replace(/^www\./i, 'https://www.') : null;
-}

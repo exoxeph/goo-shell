@@ -61,7 +61,8 @@ export default class Codepulse extends Extension {
     }
 
     enable() {
-        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
         this._on = true;
         this._settings = this.getSettings();
         this._signals = new Signals();

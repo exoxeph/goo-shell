@@ -38,7 +38,7 @@ export class Spectrum {
     start() {
         if (this._process)
             return;
-        const command = globalThis.__gooSpectrumTest ?? COMMAND;
+        const command = (GLib.getenv('SHOT_OUT') && globalThis.__gooSpectrumTest) || COMMAND;
         if (!GLib.find_program_in_path(command[0]))
             return;
         let process;

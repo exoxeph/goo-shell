@@ -38,7 +38,8 @@ export default class BarStats extends Extension {
     }
 
     enable() {
-        this.disable();         // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
         this._on = true;
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
@@ -67,7 +68,8 @@ export default class BarStats extends Extension {
         this._box = null;
         this._temp = null;
         for (let i = 0; i < 20; i++) {
-            if (read(`/sys/class/hwmon/hwmon${i}/name`).trim() === 'coretemp')
+            // Intel, then AMD: the first reading is the whole processor's
+            if (['coretemp', 'k10temp', 'zenpower'].includes(read(`/sys/class/hwmon/hwmon${i}/name`).trim()))
                 this._temp = `/sys/class/hwmon/hwmon${i}/temp1_input`;
         }
         this._taskbar = global.zorinTaskbar;
@@ -223,7 +225,7 @@ export default class BarStats extends Extension {
             this._labels.up.text = rate((now.up - prev.up) / seconds);
         }
         if (this._temp)
-            this._labels.temp.text = `${Math.round(Number(read(this._temp)) / 1000)}°C`;
+            this._labels.temp.text = (heat => heat ? `${Math.round(heat / 1000)}°C` : '—')(Number(read(this._temp)));
         const mem = read('/proc/meminfo');
         const kb = key => Number(mem.match(new RegExp(`${key}:\\s+(\\d+)`))?.[1] ?? 0);
         const total = kb('MemTotal');

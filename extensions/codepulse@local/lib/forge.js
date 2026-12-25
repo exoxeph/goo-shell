@@ -58,13 +58,6 @@ export function capabilities(acct) {
     return moduleFor(acct).CAPABILITIES;
 }
 
-/** True when at least one enabled account can serve `source`. */
-export function anySupports(accounts, source) {
-    return (accounts || []).some(function (a) {
-        return capabilities(a)[source];
-    });
-}
-
 // ── the account list ────────────────────────────────────────────────────────
 
 export function blank(providerId) {
@@ -157,40 +150,6 @@ export function active(accounts, cliToken) {
 }
 
 /**
- * Migration from the single-token configuration.
- *
- * Gitpulse 1.x had one GitHub token and no account list. Rather than ask
- * existing users to re-enter it, a legacy token becomes the first account —
- * and keeps the id "github" so its cached bodies and item ids stay valid
- * across the upgrade.
- */
-export function migrate(token, graphqlToken, useCli) {
-    if (!token && !useCli)
-        return [];
-    var a = blank(GitHub.ID);
-    a.id = "github";
-    a.token = token || "";
-    a.graphqlToken = graphqlToken || "";
-    a.useCli = !!useCli;
-    return [a];
-}
-
-/** A short, unambiguous name for the account chip on a row. */
-export function displayName(acct) {
-    if (!acct)
-        return "";
-    if (acct.label)
-        return acct.label;
-    var d = descriptor(acct.provider);
-    var host = Http.trimHost(acct.host);
-    // Only say "GitLab (git.example.com)" when it is not the public instance —
-    // a chip that always repeats "gitlab.com" carries no information.
-    if (host && host !== d.defaultHost)
-        return d.label + " (" + host.replace(/^https?:\/\//, "") + ")";
-    return d.label;
-}
-
-/**
  * Two letters for a dense row: "GH", "GL", "CB".
  *
  * Deliberately not the forge's brand colour — this widget follows the desktop
@@ -199,11 +158,6 @@ export function displayName(acct) {
  */
 export function shortName(providerId) {
     return descriptor(providerId).short;
-}
-
-export function tokenUrl(acct) {
-    var d = descriptor(acct && acct.provider);
-    return (Http.trimHost(acct && acct.host) || d.defaultHost) + d.tokenPath;
 }
 
 // ── dispatch ────────────────────────────────────────────────────────────────

@@ -8,7 +8,7 @@ import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {GENTLE, ISLAND, SLOW, Spring} from './goo.js';
+import {GENTLE, ISLAND, Spring} from './goo.js';
 import {rectOf} from './growth.js';
 import {geometry} from './island.js';
 import {Limbs, islandActor} from './limb.js';
@@ -25,14 +25,15 @@ const cut = v => Math.max(0, Math.min(1, v));
 const ease = t => (t = cut(t), t * t * (3 - 2 * t));
 
 // The cat on the taskbar shows some of this itself: one reaction to one thing. It says so only while it can be seen.
-function catMinds(kind) {
+function askCat(what, ...args) {
     const cat = Main.extensionManager.lookup('goocat@local');
     try {
-        return cat?.state === 1 && cat.stateObj?.minds?.(kind) === true;
+        return cat?.state === 1 && cat.stateObj?.[what]?.(...args) === true;
     } catch {
         return false;
     }
 }
+const catMinds = kind => askCat('minds', kind), catShowed = event => askCat('showed', event);
 
 // Set when the lock screen turns this off, so that turning back on afterwards is known to be an unlock.
 let wasLocked = false;
@@ -402,8 +403,8 @@ export class Reactions extends Part {
                 return;
             engine = now;
             id = now.connect('arrived', items => this._try(() => {
-                if (Array.isArray(items) && items.some(item => item.runId && item.tone === 'negative') && !catMinds('coding'))
-                    this._spike();
+                if (Array.isArray(items) && items.some(item => item.runId && item.tone === 'negative'))
+                    this._later(300, () => catShowed('failed') || this._spike());     // the cat hears of it just after this
             }));
         };
         look();

@@ -182,14 +182,6 @@ export function diffDeletions(n) {
 
 // ── strings ─────────────────────────────────────────────────────────────────
 
-/** "muddyblack/nixos-config" → "nixos-config". */
-export function repoName(fullName) {
-    if (!fullName)
-        return "";
-    var i = fullName.lastIndexOf("/");
-    return i < 0 ? fullName : fullName.slice(i + 1);
-}
-
 /** "review_requested" → "review requested". */
 export function humanise(token) {
     if (!token)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {clashes, COMMANDS, firstLink, githubProject, pretty, SHORTCUTS} from '../extensions/goo-shell@local/actions.js';
+import {clashes, COMMANDS, githubProject, pretty, SHORTCUTS} from '../extensions/goo-shell@local/actions.js';
 
 test('the same keys read the same however they were written', () => {
     assert.equal(pretty('<Shift><Super>n'), 'Super + Shift + N');
@@ -20,12 +20,6 @@ test('GitHub remotes, origin first, and nothing else', () => {
     assert.equal(githubProject('[remote "origin"]\n url = https://token@github.com/me/x.git\n'), 'me/x');
     assert.equal(githubProject('[remote "origin"]\n url = https://github.com.evil.test/me/x\n'), null);
     assert.equal(githubProject('[branch "main"]\n url = https://github.com/me/x\n'), null);
-});
-
-test('links found in read text', () => {
-    assert.equal(firstLink('see https://example.org/a).'), 'https://example.org/a');
-    assert.equal(firstLink('at www.example.org, then'), 'https://www.example.org');
-    assert.equal(firstLink('file:///etc/passwd and javascript:alert(1)'), null);
 });
 
 test('every shortcut row runs a command that exists', () => {

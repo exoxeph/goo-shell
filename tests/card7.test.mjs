@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parse, serialize, replaceBlock, inline} from '../extensions/deskwidgets@local/notes/markdown.js';
+import {parse, serialize, inline} from '../extensions/deskwidgets@local/notes/markdown.js';
 import * as board from '../extensions/deskwidgets@local/board/model.js';
 import {describe, metadata} from '../extensions/deskwidgets@local/agents/model.js';
 
@@ -37,19 +37,6 @@ test('a fence consumes structural lines until a matching close or EOF', () => {
     const blocks = parse(raw + '`````\n> end');
     assert.equal(blocks[0].closed, true);
     assert.equal(blocks[1].type, 'quote');
-});
-
-test('replace only the requested occurrence and re-split a paste', () => {
-    const before = legacy + '\r\n\r\nold  \r\n\n';
-    const after = '\r\n- [x] end  ';
-    const blocks = parse(before + 'old  \r\n' + after);
-    for (const raw of ['new\r\n', '# new\n\n- one\n- two\r\n', '~~~\n']) {
-        const result = replaceBlock(blocks, 4, raw);
-        assert.equal(serialize(result), before + raw + after);
-        if (raw.startsWith('#')) assert.deepEqual(types(result.slice(4)), ['heading','blank','item','item','blank','item']);
-        if (raw.startsWith('~')) assert.equal(result.at(-1).raw, raw + after);
-    }
-    assert.equal(serialize(blocks), before + 'old  \r\n' + after);
 });
 
 test('inline source, nested colour and literal code', () => {

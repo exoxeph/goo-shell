@@ -4,6 +4,7 @@
 // shape it is left alone.
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
 
@@ -64,7 +65,8 @@ export class OpenBarPalette {
         if (!bar || bar === this._bar)
             return;
         this._release();
-        if (typeof bar.backgroundPalette !== 'function' || typeof bar.getPaletteFromImage !== 'function')
+        if (['backgroundPalette', 'getPaletteFromImage', 'updatePanelStyle'].some(name => typeof bar[name] !== 'function') ||
+            !bar._settings?.settings_schema.has_key('dark-bguri') || !GLib.file_test(`${bar.path}/quantize.js`, GLib.FileTest.EXISTS))
             return;
         this._bar = bar;
         const own = bar.backgroundPalette;

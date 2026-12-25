@@ -49,8 +49,6 @@ export class Ball {
 
     /** Out of any wall that was put on it, to the nearest free place. */
     free() {
-        if (!this._hit(this.x, this.y))
-            return;
         let {x, y} = this;
         for (let i = 0; i < 8; i++) {
             const hit = this._hit(x, y);
@@ -85,7 +83,6 @@ export class Ball {
     }
 
     _move(dt) {
-        const from = [this.x, this.y];
         let x = this.x + this.vx * dt, y = this.y + this.vy * dt;
         this.angle += (Math.abs(this.vx) > Math.abs(this.vy) ? this.vx : this.vy) * dt / this.r;
         for (let i = 0; i < 5; i++) {
@@ -102,10 +99,9 @@ export class Ball {
                 this.vy -= (1 + BOUNCE) * into * ny;
             }
         }
-        // wedged between things: back to where it was fine, and away from there
-        [this.x, this.y] = from;
+        // wedged between things: it stays where it was fine, and heads away from there
         this.throw(-this.vx * BOUNCE, -this.vy * BOUNCE);
-        if (this._hit(...from))
+        if (this._hit(this.x, this.y))
             this.throw(0, 0);
     }
 }

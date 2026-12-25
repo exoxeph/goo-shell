@@ -321,24 +321,6 @@ export function search(items, query) {
     });
 }
 
-export function groupByRepo(items) {
-    var order = [];
-    var map = {};
-    (items || []).forEach(function (i) {
-        if (!map[i.repo]) {
-            map[i.repo] = [];
-            order.push(i.repo);
-        }
-        map[i.repo].push(i);
-    });
-    return order.map(function (repo) {
-        return {
-            repo: repo,
-            items: map[repo]
-        };
-    });
-}
-
 // ── profile ─────────────────────────────────────────────────────────────────
 
 /**
@@ -649,16 +631,6 @@ export function rhythm(clockOut) {
     }).sort(function (a, b) {
         return b.count - a.count;
     });
-}
-
-/** "morning" → "06:00–11:59", for the caption beside the dial. */
-export function bucketRange(name) {
-    for (var i = 0; i < RHYTHM_BUCKETS.length; i++) {
-        var b = RHYTHM_BUCKETS[i];
-        if (b.id === name)
-            return Fmt.hourLabel(b.from) + "–" + Fmt.hourLabel(b.to) + ":59";
-    }
-    return "";
 }
 
 // ── languages ───────────────────────────────────────────────────────────────

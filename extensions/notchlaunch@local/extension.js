@@ -95,7 +95,8 @@ const Goo = shaderEffect('Goo', {frame: 2, isl: 4, body: 4, goo: 4}, `
 
 export default class NotchLaunch {
     enable() {
-        this.disable();         // GNOME's rounds of restarts can overlap: on twice, or off twice
+        if (this._clock)        // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
         this._blocked = [];
         this._time = 0;
         this._strength = new Strength(Gio.File.new_for_uri(import.meta.url).get_parent());
@@ -108,7 +109,7 @@ export default class NotchLaunch {
                 return GLib.SOURCE_CONTINUE;
             this._claim = 0;
             // no launcher installed: the Windows key stays with Zorin's menu
-            if (GLib.file_test(`${GLib.get_home_dir()}/.local/bin/vicinae`, GLib.FileTest.IS_EXECUTABLE))
+            if (this.launcher)
                 this._takeKey();
             else
                 console.log('notchlaunch: no Vicinae, leaving the Windows key to Zorin');
@@ -176,11 +177,17 @@ export default class NotchLaunch {
         Main.wm.allowKeybinding('overlay-key', Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
     }
 
+    /** Where Vicinae is, or null. */
+    get launcher() {
+        const own = `${GLib.get_home_dir()}/.local/bin/vicinae`;
+        return GLib.file_test(own, GLib.FileTest.IS_EXECUTABLE) ? own : GLib.find_program_in_path('vicinae');
+    }
+
     _toggle() {
         if (Main.overview.visible)
             Main.overview.hide();
         try {
-            GLib.spawn_async(null, [`${GLib.get_home_dir()}/.local/bin/vicinae`, 'toggle'], null, GLib.SpawnFlags.DEFAULT, null);
+            GLib.spawn_async(null, [this.launcher, 'toggle'], null, GLib.SpawnFlags.DEFAULT, null);
         } catch (e) {
             // no launcher: fall back to the overview rather than a dead key
             logError(e, 'notchlaunch');

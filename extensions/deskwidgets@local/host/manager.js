@@ -303,7 +303,7 @@ export class Widgets {
         if (!this.trusted(entry) || !entry.sizes.includes(item.size))
             throw Error('Missing or unapproved widget');
         const context = {id: item.id, preview, size: item.size, width: widths[item.size],
-            settings: {...item.settings}, fail, openSettings: () => this.extension.openPreferences()};
+            settings: {...item.settings}, fail};
         if (!entry.builtin) {
             if (describe(entry.file.get_parent(), false).version !== entry.version)
                 throw Error('Widget changed');

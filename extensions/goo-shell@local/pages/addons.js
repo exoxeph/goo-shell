@@ -24,9 +24,11 @@ export async function setAddon(uuid, on) {
     // 1 is running; 2 off, 3 failed, 6 not started yet
     for (let i = 0; i < 50; i++) {
         const {state} = await call('GetExtensionInfo', uuid);
-        if (on ? state === 1 || state === 3 : state !== 1 && state !== 7 && state !== 8)
+        if (on ? state === 1 : state !== 1 && state !== 7 && state !== 8)
+            return pause(200);
+        if (on && state === 3)
             break;
         await pause(100);
     }
-    await pause(200);
+    throw Error(`${uuid.split('@')[0]} did not ${on ? 'start' : 'stop'}`);
 }

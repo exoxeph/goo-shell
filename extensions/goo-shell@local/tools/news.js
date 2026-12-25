@@ -7,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {VERTICAL} from './vertical.js';
 import {newsSince} from '../whatsnew.js';
 
-const MOST = 6, SIZE = 40, WIDTH = 560, BETWEEN = 14;      // rows, css px
+const SIZE = 40, WIDTH = 560, BETWEEN = 14;      // css px
 
 // The cat's own drawing, read from its folder: it need not be switched on for its picture.
 async function catPicture(bin, scale) {
@@ -34,7 +34,7 @@ export class News {
 
     /** False when there is nothing to tell or nobody to tell it to. */
     open(seen, running) {
-        const items = newsSince(seen, running).slice(0, MOST);
+        const items = newsSince(seen, running);
         if (this._actor || Main.sessionMode.isLocked || !items.length)
             return false;
         Main.overview.hide();
@@ -45,8 +45,13 @@ export class News {
             x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
         panel.add_child(new St.Label({style_class: 'goo-title', text: `New in Goo Shell ${running}`}));
         this._rows = [];
+        const list = new St.BoxLayout({...VERTICAL, style_class: 'goo-news-list'});
         for (const item of items)
-            panel.add_child(this._row(item));
+            list.add_child(this._row(item));
+        // someone who skipped a few releases has more to read than fits
+        const scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER, overlay_scrollbars: true, child: list,
+            style: `max-height: ${Math.round(monitor.height / St.ThemeContext.get_for_stage(global.stage).scale_factor * 0.7)}px;`});
+        panel.add_child(scroll);
         const buttons = new St.BoxLayout({style_class: 'goo-buttons', x_align: Clutter.ActorAlign.END});
         const button = (label, act, style) => {
             const b = new St.Button({label, style_class: style, can_focus: true});
@@ -102,10 +107,16 @@ export class News {
         const ext = turnOn && Main.extensionManager.lookup(turnOn);
         if (ext && ext.state !== 1) {
             act('Turn on', b => {
-                Main.extensionManager.enableExtension(turnOn);
-                b.label = 'On';
+                b.label = 'Starting…';
                 b.reactive = b.can_focus = false;
-                b.add_style_class_name('goo-done');
+                Main.extensionManager.connectObject('extension-state-changed', (_, {uuid, state}) => {
+                    if (uuid !== turnOn || ![1, 3].includes(state))         // running, failed
+                        return;
+                    b.label = state === 1 ? 'On' : 'Did not start';
+                    if (state === 1)
+                        b.add_style_class_name('goo-done');
+                }, b);
+                Main.extensionManager.enableExtension(turnOn);
             });
         }
         if (widget && Main.extensionManager.lookup('deskwidgets@local')?.state === 1) {
@@ -126,6 +137,7 @@ export class News {
             const width = WIDTH * scale - beside;
             text.set_size(width, text.get_preferred_height(width)[1]);
         }
+        this._rows = null;
     }
 
     destroy() {

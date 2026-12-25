@@ -1,9 +1,10 @@
 // What the tour shows: only parts that are really there, in the order you meet them. `find` gives where a part is on the
 // screen, or null when it is out of sight just now; the step is told all the same.
-import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {pretty} from '../actions.js';
+import {shortcuts} from './keys.js';
 
 const on = uuid => {
     const ext = Main.extensionManager.lookup(uuid);
@@ -60,8 +61,9 @@ const STEPS = [
         there: () => !!inBar('barstyles@local'), find: () => rectOf(inBar('barstyles@local'))},
     {id: 'keys', there: () => true, find: () => null,
         get text() {
-            const super_ = on('notchlaunch@local') && GLib.find_program_in_path('vicinae') ? 'Super searches for anything. ' : '';
-            return `${super_}Super and / together show every shortcut.`;
+            const super_ = on('notchlaunch@local')?.launcher ? 'Super searches for anything. ' : '';
+            const keys = shortcuts().find(row => row.command === 'cheatsheet')?.keys[0];
+            return `${super_}${keys ? `${pretty(keys)} shows` : 'Goo Shell settings show'} every shortcut.`;
         },
         get title() {
             return this.text.startsWith('Super searches') ? 'Two keys to remember' : 'One key to remember';

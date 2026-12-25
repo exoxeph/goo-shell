@@ -13,7 +13,7 @@
 
 /* The cheat sheet and the screen-text panel: black, like the island. */
 .goo-shade { background-color: rgba(0, 0, 0, 0.55); }
-.goo-sheet, .goo-result {
+.goo-sheet {
     background-color: #000000;
     color: #f2f2f2;
     border: 1px solid rgba(255, 255, 255, 0.09);
@@ -22,7 +22,6 @@
     spacing: 14px;
     box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
 }
-.goo-result { width: 560px; }
 .goo-search {
     color: #ffffff;
     background-color: #1c1c1e;
@@ -49,16 +48,11 @@
 .goo-clash { background-color: #5a2326; color: #ffb4b8; }
 .goo-warn { color: #ff8d94; font-size: 0.8em; padding: 0 8px 4px 8px; }
 .goo-hint { color: #7c7c80; font-size: 0.85em; text-align: center; }
-.goo-text-scroll { max-height: 280px; }
-.goo-text { min-height: 90px; }
 .goo-buttons { spacing: 8px; }
 .goo-button { padding: 7px 16px; border-radius: 99px; background-color: #2a2a2d; color: #f2f2f2; }
 .goo-button:hover, .goo-button:focus { background-color: #47474b; }
 .goo-primary { background-color: #f2f2f2; color: #000000; }
 .goo-primary:hover, .goo-primary:focus { background-color: #cfcfd2; }
-.goo-pick { background-color: rgba(0, 0, 0, 0.3); }
-.goo-box { border: 2px solid #ffffff; border-radius: 4px; background-color: rgba(255, 255, 255, 0.1); }
-.goo-pick-hint { background-color: #000000; color: #ffffff; padding: 8px 16px; border-radius: 99px; }
 
 /* Additions to Isle's clipboard cards. */
 .goo-swatch { height: 26px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.25); }
@@ -80,6 +74,7 @@
 /* The tour and what is new. */
 .goo-tour-ring { border: 2px solid #f2f2f2; border-radius: 16px; }
 .goo-tour-text { color: #b8b8bd; }
+.goo-news-list { spacing: 14px; }
 .goo-news-row { spacing: 14px; }
 .goo-news-icon { background-color: #1c1c1e; border-radius: 12px; color: #f2f2f2; }
 .goo-news-title { font-weight: bold; }

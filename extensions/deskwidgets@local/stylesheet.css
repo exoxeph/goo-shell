@@ -225,7 +225,6 @@
 .dw-task-meta.dw-late, .dw-group.dw-late { color: #ff8b8e; }
 .dw-check { min-width: 24px; min-height: 24px; border-radius: 12px; color: white; font-size: 15px; }
 .dw-check:hover, .dw-check:focus { background-color: #303033; }
-.dw-dates { spacing: 3px; }
 
 .db-note { text-align: left; }
 .db-note .db-title { padding-bottom: 4px; }

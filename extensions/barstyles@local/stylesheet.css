@@ -107,4 +107,3 @@
 .barstyles-sketch { width: 64px; height: 36px; }
 .barstyles-tile-label { font-size: 12px; color: rgba(233,248,255,0.85); }
 .barstyles-tile:checked .barstyles-tile-label { color: white; font-weight: 700; }
-.barstyles-shortcut { font-size: 12px; color: rgba(233,248,255,0.45); }

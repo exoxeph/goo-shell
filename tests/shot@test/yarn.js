@@ -3,7 +3,7 @@
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {begin, rectOf, windows} from './cat.js';
+import {begin, rectOf} from './cat.js';
 
 const desk = () => Main.extensionManager.lookup('deskwidgets@local').stateObj;
 const ball = () => {
@@ -31,9 +31,9 @@ async function setup({note, wait}) {
         card = [...grid._items.values()].find(i => i.card.type === 'yarn');
     }
     await wait(800);
-    const free = () => {        // clear of every card
-        const b = middle(ball()), r = 20 * grid.walls().scale;
-        return grid.walls().walls.every(w => b[0] + r <= w.x || b[0] - r >= w.x + w.width || b[1] + r <= w.y || b[1] - r >= w.y + w.height);
+    const free = ({walls, scale} = grid.walls()) => {        // clear of every card: a round ball of 22, drawn at whole pixels
+        const [x, y] = middle(ball()), r = 22 * scale - 1.5;
+        return walls.every(w => Math.hypot(x - Math.max(w.x, Math.min(w.x + w.width, x)), y - Math.max(w.y, Math.min(w.y + w.height, y))) >= r);
     };
     async function throwTo(from, to, ms = 90) {
         t.to(...from);
@@ -65,7 +65,7 @@ async function setup({note, wait}) {
 }
 
 export async function yarn({note, wait, shot}) {
-    const {check, grid, card, free, throwTo, rest, picture, to, click} = await setup({note, wait});
+    const {check, grid, card, free, throwTo, rest, picture, to, button} = await setup({note, wait});
     globalThis.__goocatTest._set('coding', 'Busy');         // this part is about the ball alone
     globalThis.__goocatTest.cat.away('test', true);
     check(!!card && !ball(), 'the card is there, its ball in the basket');
@@ -161,9 +161,11 @@ export async function yarn({note, wait, shot}) {
         to(...p);
         await wait(150);
         const seat = global.stage.get_grab_actor();
-        card.instance;
+        button(true);
+        await wait(150);
         desk().widgets.remove(card.id);
         await wait(500);
+        button(false);
         check(!ball() && global.stage.get_grab_actor() === seat, 'gone with its card, nothing left held');
     }
 }
@@ -173,13 +175,13 @@ export async function yarncat({note, wait, shot}) {
     const area = grid.walls().room;
     check(T.cat.available, 'the cat is on the bar');
     await throwTo(middle(picture()), [area.x + area.width / 2, area.y + area.height * 0.7]);
-    let came = false, gone = false, outside = 0, widest = 0, bats = 0, vx = 0;
+    let came = false, gone = false, outside = 0;
     const start = Date.now(), where = [];
     let before = '';
     for (let i = 0; i < 140; i++) {
         came ||= !!guest();
         gone ||= !T.cat.figure.hit.mapped || T.cat.perch.held === 'gone';
-        const over = !free(), lie = JSON.stringify(grid.walls().walls.map(w => [w.x, w.y, w.width, w.height].map(Math.round)));
+        const place = grid.walls(), over = !free(place), lie = JSON.stringify(place.walls.map(w => [w.x, w.y, w.width, w.height].map(Math.round)));
         if (over)
             where.push([i, middle(ball()).map(Math.round), lie === before ? 'cards still' : `${before} > ${lie}`]);
         before = lie;
@@ -247,7 +249,9 @@ export async function yarnaway({note, wait, shot}) {
     await wait(4000);
     check(await out(), 'and with it again');
     Main.extensionManager.disableExtension('deskwidgets@local');
-    await wait(1500);
+    // GNOME starts everything that was switched on later again, one by one, and says so when it is through
+    for (let i = 0; i < 100 && Main.extensionManager.lookup('deskwidgets@local').state !== 2; i++)
+        await wait(200);
     const {cat} = globalThis.__goocatTest;
     for (let i = 0; i < 20 && !cat.available; i++)
         await wait(200);

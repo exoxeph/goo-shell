@@ -56,14 +56,6 @@ export function clearCache() {
     _cache = {};
 }
 
-/** Drop cached bodies for one prefix — used when a token or filter changes. */
-export function invalidate(prefix) {
-    for (const k in _cache) {
-        if (!prefix || k.indexOf(prefix) === 0)
-            delete _cache[k];
-    }
-}
-
 function _remember(key, entry) {
     _cache[key] = entry;
     const keys = Object.keys(_cache);
@@ -72,10 +64,6 @@ function _remember(key, entry) {
     keys.sort((a, b) => _cache[a].at - _cache[b].at);
     for (let i = 0; i < keys.length - MAX_CACHE_ENTRIES; i++)
         delete _cache[keys[i]];
-}
-
-export function cacheSize() {
-    return Object.keys(_cache).length;
 }
 
 // ── core request ────────────────────────────────────────────────────────────
