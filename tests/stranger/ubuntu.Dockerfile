@@ -1,0 +1,3 @@
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ubuntu-session gnome-shell gnome-shell-extension-ubuntu-dock gnome-shell-extension-appindicator gnome-shell-extension-desktop-icons-ng gnome-shell-extension-ubuntu-tiling-assistant gnome-control-center yaru-theme-gnome-shell yaru-theme-gtk yaru-theme-icon yaru-theme-sound ubuntu-wallpapers ubuntu-settings fonts-ubuntu fonts-noto-core fonts-noto-color-emoji nautilus gnome-text-editor gnome-terminal gjs dconf-cli dbus dbus-user-session dbus-x11 curl ca-certificates fontconfig libglib2.0-bin unzip bsdutils python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1 libgl1-mesa-dri libegl-mesa0 upower network-manager python3-dbusmock procps >/dev/null
