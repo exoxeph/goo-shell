@@ -224,14 +224,18 @@ export async function catlock({note, wait, shot}) {
     check(!globalThis.__goocatTest && !Main.layoutManager.uiGroup.get_children().some(a => a.name === 'gooCat'), 'nothing left on the lock screen');
     await shot('cat-6-lock');
     Main.screenShield.deactivate(false);
-    await wait(7000);
+    // it sleeps on for three seconds after an unlock, then stretches
+    for (let i = 0; i < 80 && !(globalThis.__goocatTest?.cat.available && !globalThis.__goocatTest._mind.has('away') && inGap()); i++)
+        await wait(250);
     T = globalThis.__goocatTest;
-    note(`why ${[...T?.cat._why ?? []]} x ${T?.cat._x} held ${T?.cat.perch.held}`);
+    note(`why ${[...T?.cat._why ?? []]} x ${T?.cat._x} held ${T?.cat.perch.held} on ${JSON.stringify([...T?._mind._on ?? []])} idle ${global.backend.get_core_idle_monitor().get_idletime()} gap ${T && inGap()} mapped ${T?.cat.hit?.mapped} trip ${!!T?.cat._trip}`);
     check(T?.cat.available && inGap(), 'back after unlocking');
     check(Main.layoutManager.uiGroup.get_children().filter(a => a.name === 'gooCat').length === 1, 'and only one of it');
 
     // at rest
     await wait(3000);
+    for (let i = 0; i < 40 && T.cat.figure.busy; i++)
+        await wait(250);
     GLib.source_remove(T.cat._blink);
     T.cat._blink = 0;
     const before = T.cat.figure.drawn;
@@ -239,8 +243,10 @@ export async function catlock({note, wait, shot}) {
     check(T.cat.figure.drawn === before && !T.cat.figure.busy, `nothing drawn in 15 s of sitting (${T.cat.figure.drawn - before})`);
     const ext = Main.extensionManager;
     ext.disableExtension('goocat@local');
-    await wait(1200);
-    check(!Main.layoutManager.uiGroup.get_children().some(a => a.name === 'gooCat'), 'switched off: melted away');
+    const there = () => Main.layoutManager.uiGroup.get_children().some(a => a.name === 'gooCat');
+    for (let i = 0; i < 25 && there(); i++)
+        await wait(200);
+    check(!there(), 'switched off: melted away');
     ext.enableExtension('goocat@local');
     await wait(4000);
     check(globalThis.__goocatTest?.cat.available, 'switched on again');

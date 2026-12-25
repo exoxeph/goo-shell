@@ -174,18 +174,23 @@ export async function yarncat({note, wait, shot}) {
     check(T.cat.available, 'the cat is on the bar');
     await throwTo(middle(picture()), [area.x + area.width / 2, area.y + area.height * 0.7]);
     let came = false, gone = false, outside = 0, widest = 0, bats = 0, vx = 0;
-    const start = Date.now();
+    const start = Date.now(), where = [];
+    let before = '';
     for (let i = 0; i < 140; i++) {
         came ||= !!guest();
         gone ||= !T.cat.figure.hit.mapped || T.cat.perch.held === 'gone';
-        outside += !free();
+        const over = !free(), lie = JSON.stringify(grid.walls().walls.map(w => [w.x, w.y, w.width, w.height].map(Math.round)));
+        if (over)
+            where.push([i, middle(ball()).map(Math.round), lie === before ? 'cards still' : `${before} > ${lie}`]);
+        before = lie;
+        outside += over;
         if (i === 40)
             await shot('yarncat-1-chase');
         await wait(66);
     }
     check(came && gone, 'it leaves the bar and comes to the ball');
     await shot('yarncat-2-near');
-    check(outside === 0, 'the ball stays clear of the cards whatever the cat does');
+    check(outside === 0, `the ball stays clear of the cards whatever the cat does (${JSON.stringify(where.slice(0, 6))} ${where.length})`);
     // it gives up after a few bats, then sits
     let settled = false;
     for (let i = 0; i < 80 && !settled; i++) {
