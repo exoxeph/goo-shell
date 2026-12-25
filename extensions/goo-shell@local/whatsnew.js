@@ -1,0 +1,28 @@
+// What each release brought, for people who had an older one. `turnOn` offers an add-on that an update leaves off.
+// Every release number needs an entry here: tests/arrival.test.mjs checks the current one.
+import {isNewer} from './versions.js';
+
+export const NEWS = {
+    '0.0.3': [
+        {title: 'A cat', line: 'It lives in the empty part of the bar and shows when a build fails, a card is due or the laptop runs hot.',
+            cat: true, turnOn: 'goocat@local'},
+        {title: 'A ball of yarn', line: 'A new widget. Throw it: your widgets are the walls, and the cat comes to play.',
+            icon: 'applications-games-symbolic', widget: 'yarn'},
+        {title: 'Desk pods', line: 'Desktop files folded away on the edge of the screen. In Goo Shell settings, under Desktop.',
+            icon: 'folder-symbolic'},
+        {title: 'Widgets change with the wallpaper', line: 'Each wallpaper can have its own set, or keep one set everywhere.',
+            icon: 'preferences-desktop-wallpaper-symbolic'},
+        {title: 'Every shortcut on one sheet', line: 'Press Super and / to see them. Click one to use it or to change its keys.',
+            icon: 'input-keyboard-symbolic'},
+        {title: 'Goo speed', line: 'Calm, normal, fast, or light for slower computers. In Goo Shell settings, under Goo motion.',
+            icon: 'preferences-system-symbolic'},
+    ],
+};
+
+/** What is new in `running` for someone who last saw `seen`, newest first; just this version when that is not known. */
+export function newsSince(seen, running, news = NEWS) {
+    return Object.keys(news)
+        .filter(v => v === running ? v !== seen : seen && isNewer(v, seen) && isNewer(running, v))
+        .sort((a, b) => isNewer(a, b) ? -1 : 1)
+        .flatMap(v => news[v]);
+}

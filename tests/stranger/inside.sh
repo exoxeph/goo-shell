@@ -60,6 +60,7 @@ XML
             dconf write /org/gnome/shell/extensions/deskwidgets/coach-seen true
             dconf write /org/gnome/shell/extensions/goo-shell/first-run false
             dconf write /org/gnome/shell/extensions/goo-shell/cheatsheet-seen true
+            dconf write /org/gnome/shell/extensions/goo-shell/seen-version "\"99.0.0\""
         fi
         timeout -k 5 170 gnome-shell --headless --wayland --no-x11 --mode=$mode --virtual-monitor $size' ;;
 reinstall)

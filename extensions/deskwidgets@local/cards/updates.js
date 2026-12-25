@@ -6,6 +6,7 @@ import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {VERTICAL} from '../box.js';
 import {Checker, loadCache, saveCache} from '../updates/sources.js';
 import {KINDS, KIND_LABELS, nextDue, summarize} from '../updates/summary.js';
@@ -112,7 +113,12 @@ export class UpdatesCard {
         this._open.connect('clicked', () => this._openUpdater());
         this._checkButton = new St.Button({style_class: 'dw-button dw-up-button dw-up-secondary', label: 'Check now',
             x_expand: true, can_focus: true});
-        this._checkButton.connect('clicked', () => this.checkNow());
+        this._checkButton.connect('clicked', () => {
+            const cat = () => Main.extensionManager.lookup('goocat@local');
+            const busy = on => cat()?.state === 1 && cat().stateObj.busy?.(on);
+            busy(true);
+            this.checkNow().finally(() => busy(false));
+        });
         buttons.add_child(this._open);
         buttons.add_child(this._checkButton);
         this.actor.add_child(buttons);

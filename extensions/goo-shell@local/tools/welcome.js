@@ -45,9 +45,9 @@ function picture(mode) {
 }
 
 export class Welcome {
-    constructor(settings, choose, done) {
+    /** `done(chosen)`: whether to look round now; false when you want to choose for yourself in the settings. */
+    constructor(settings, done) {
         this._settings = settings;
-        this._choose = choose;
         this._done = done;
         this._actor = this._grab = null;
     }
@@ -80,7 +80,7 @@ export class Welcome {
         panel.add_child(row);
         const own = new St.Button({style_class: 'goo-button', label: 'Let me choose', can_focus: true,
             x_align: Clutter.ActorAlign.CENTER});
-        own.connect('clicked', () => this._finish(this._choose));
+        own.connect('clicked', () => this._finish(() => {}, false));
         panel.add_child(own);
         panel.add_child(new St.Label({style_class: 'goo-hint', x_align: Clutter.ActorAlign.CENTER,
             text: 'You can switch any time in Goo Shell settings'}));
@@ -100,12 +100,13 @@ export class Welcome {
         return true;
     }
 
-    _finish(work) {
+    _finish(work, chosen = true) {
         this.destroy();
         this._settings.set_boolean('first-run', false);
         Gio.Settings.sync();
+        // first: switching add-ons on and off makes GNOME start this one again as well
+        this._done(chosen);
         work();
-        this._done();
     }
 
     destroy() {

@@ -141,6 +141,7 @@ right-click the board button. Each card comes in two or three sizes, and you can
 | Music | Cover, title, play and skip |
 | Today | Cards due today from your boards |
 | Sticky note | One of your notes |
+| Yarn | A ball to throw about the desktop. Your widgets are the walls |
 | GitHub | Reviews waiting for you and failed builds |
 | System | CPU, memory, battery and temperature |
 | Wi-Fi | The Wi-Fi doctor above |
@@ -183,6 +184,20 @@ build failed with its log, and turn an issue into a card or a card into an issue
 
 The GitHub side is a GNOME port of [Gitpulse](https://github.com/Muddyblack/kde-gitpulse) (MIT).
 
+### The cat · `goocat`
+
+An ink cat sits in the empty part of the taskbar, or of the top bar where there is no taskbar. It is mostly asleep to the
+world and only moves when there is something to say:
+
+- **Laptop**: it lies flat when it gets warm, melts when it gets hot, and is drowsy on a low battery. No connection makes it dizzy.
+- **Code**: it falls over when a build fails and is happy when it passes again, for the repos you watch.
+- **Boards**: when a card is due it goes up to the island with a note. Finish a card and it is pleased.
+- **You**: it sleeps when you are away or do not want to be disturbed. Pet it with a click; a right click tells what happened.
+- **Yarn**: throw the ball from the Yarn widget and it comes to play, then goes home.
+
+It is not in screenshots, recordings or shared screens unless you say so. Each part has its own switch, and an update never
+switches the cat on by itself.
+
 ### Dashboard: board, notes and agents · `deskwidgets`
 <img src="assets/showcase/14-dashboard.webp" alt="Dashboard" width="100%">
 
@@ -204,6 +219,8 @@ capture still works, with the text you type masked.
 
 ### Island tools · `goo-shell`
 
+- **A tour** the first time, of the things that are really on your screen, and **what is new** once after an update. Both can be
+  seen again from the settings.
 - **Shortcut cheat sheet** (`Super`+`/`): every shortcut from your live settings, with keys used twice marked.
 - **Screenshots in notes and cards:** copy a screenshot and press `Ctrl`+`V` in a note or card. Agents can attach pictures too.
 - **Clipboard history** (`Super`+`Shift`+`V`): Isle's history, plus save to a note or a card, pause for an hour and colour swatches. Isle keeps it on disk; Vicinae keeps its own too, which the pause does not cover.

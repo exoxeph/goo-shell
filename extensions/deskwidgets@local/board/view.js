@@ -9,6 +9,7 @@ import {cleanTitle, visibleText, identity, identify, editedTitle, setWorking, du
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {today} from '../notes/store.js';
 import {ensure, parse, serialize, template, archive, cards, complete, newCard, insert} from './model.js';
 import {add, box, button, label, wrap, scroll, mask, editor, link, conflict, spacer} from '../dashboard/ui.js';
@@ -28,6 +29,14 @@ function chip(token, repo) {
     const hash = [...token].reduce((n, c) => n * 31 + c.codePointAt(0) | 0, 0);
     pill.style = 'color: ' + (date && date < today() ? '#ff727c' : palette[Math.abs(hash) % palette.length]) + ';';
     return pill;
+}
+
+function napping() {
+    const cat = Main.extensionManager.lookup('goocat@local');
+    const nap = cat?.state === 1 ? cat.stateObj.napping?.(1.5 * St.ThemeContext.get_for_stage(global.stage).scale_factor) : null;
+    if (nap)
+        nap.x_align = Clutter.ActorAlign.CENTER;
+    return nap;
 }
 
 // The board you were on, kept beside the boards so each notes folder has its own.
@@ -366,6 +375,8 @@ export class Board {
         const row = box(false, 'db-row', {x_expand: true});
         row.layout_manager.homogeneous = true;
         add(this.actor, scroll(row, true));
+        // nothing to do: the cat, if it is on, naps in the middle of it
+        const nap = !this.host.hidden && this.columns.every(col => !cards(col).length) ? napping() : null;
         this.columns.forEach((col, i) => {
             const list = cards(col);
             const lane = box(true, 'db-lane');
@@ -375,6 +386,8 @@ export class Board {
                 label(count, list.length > col.limit ? 'db-chip db-over' : 'db-chip')));
             for (const card of list)
                 add(lane, this.host.hidden ? mask() : this.tile(col, card, i));
+            if (nap && i === Math.floor((this.columns.length - 1) / 2))
+                add(lane, nap);
             if (!list.length)
                 add(lane, label('Drop a card here', 'db-muted'));
             if (this.host.hidden) {

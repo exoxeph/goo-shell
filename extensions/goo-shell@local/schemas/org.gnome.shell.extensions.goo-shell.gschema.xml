@@ -42,6 +42,14 @@
       <default>false</default>
       <summary>Set by a fresh install only: ask Everyday or Developer once</summary>
     </key>
+    <key name="tour-due" type="b">
+      <default>false</default>
+      <summary>Show the tour at the next chance: after the first-run choice, or asked for in the settings</summary>
+    </key>
+    <key name="seen-version" type="s">
+      <default>''</default>
+      <summary>The version whose news was shown last; empty from before there was any</summary>
+    </key>
     <key name="accent-gtk" type="b">
       <default>false</default>
       <summary>Match GNOME apps to the wallpaper colour</summary>

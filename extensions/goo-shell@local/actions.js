@@ -13,6 +13,8 @@ export const COMMANDS = [
     ['dark', 'Switch dark mode'],
     ['lock', 'Lock the screen'],
     ['settings', 'Goo Shell settings'],
+    ['tour', 'Show me round Goo Shell'],
+    ['news', 'What is new in Goo Shell'],
 ];
 
 const own = 'org.gnome.shell.extensions.goo-shell';

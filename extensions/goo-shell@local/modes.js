@@ -4,10 +4,10 @@
 export const DEVELOPER_ADDONS = ['codepulse@local', 'barstats@local'];
 export const DEVELOPER_WIDGETS = ['github', 'system'];
 export const EVERYDAY_ADDONS = ['barstyles@local', 'blobbar@local', 'notchlaunch@local', 'islehome@local',
-    'parasite@local', 'lockrice@local', 'deskwidgets@local'];
+    'parasite@local', 'lockrice@local', 'deskwidgets@local', 'goocat@local'];
 
 export const MODES = {
-    everyday: {title: 'Everyday', line: 'Goo, lock screen, wallpapers, notes, weather, music, calendar and updates'},
+    everyday: {title: 'Everyday', line: 'Goo, lock screen, wallpapers, notes, weather, music, calendar, updates and a cat'},
     developer: {title: 'Developer', line: 'All of Everyday, plus GitHub, the branch tree and system stats'},
 };
 

@@ -76,3 +76,12 @@
 .goo-pic-card { background-color: rgba(0, 0, 0, 0.72); border-radius: 8px; }
 .goo-pic-code { background-color: #000000; border-radius: 8px; }
 .goo-pic-bar { background-color: #6fdc8c; border-radius: 3px; }
+
+/* The tour and what is new. */
+.goo-tour-ring { border: 2px solid #f2f2f2; border-radius: 16px; }
+.goo-tour-text { color: #b8b8bd; }
+.goo-news-row { spacing: 14px; }
+.goo-news-icon { background-color: #1c1c1e; border-radius: 12px; color: #f2f2f2; }
+.goo-news-title { font-weight: bold; }
+.goo-news-words { spacing: 2px; }
+.goo-done { color: #8fdca8; background-color: transparent; }

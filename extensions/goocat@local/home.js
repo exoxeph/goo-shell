@@ -86,6 +86,9 @@ export class Home {
     _watch(bar) {
         this._parts.clear();
         const soon = () => this._soon(), again = () => this._again();
+        // Zorin's taskbar may come (back) after we settled for the top bar, as when several add-ons are switched at once
+        if (bar.row === Main.panel)
+            this._parts.on(Main.layoutManager.uiGroup, 'child-added', () => global.zorinTaskbar && again());
         if (global.zorinTaskbar?.connect)
             this._parts.on(global.zorinTaskbar, 'panels-created', again);
         for (const actor of new Set([bar.row, ...bar.moves, ...bar.boxes].filter(Boolean))) {

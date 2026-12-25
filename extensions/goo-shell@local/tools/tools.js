@@ -11,7 +11,14 @@ import {Clips} from './clips.js';
 import * as desk from './desk.js';
 import {settingsFor} from './keys.js';
 import * as launcher from './launcher.js';
+import {News} from './news.js';
+import {Tour} from './tour.js';
 import {Welcome} from './welcome.js';
+import {arrival} from '../arrival.js';
+import {isNewer} from '../versions.js';
+
+// The lock screen switches add-ons off and on again: only the first time is a login.
+let login = true;
 
 export class Tools {
     constructor(extension, settings) {
@@ -19,7 +26,13 @@ export class Tools {
         this._settings = settings;
         this.clips = new Clips(settings);
         this.accent = new Accent(settings);
-        this.welcome = new Welcome(settings, () => this.openSettings('home'), () => this._showSheetOnce(2));
+        this.welcome = new Welcome(settings, chosen => this._welcomed(chosen));
+        this.tour = new Tour(() => {
+            settings.set_boolean('tour-due', false);
+            settings.set_boolean('cheatsheet-seen', true);
+        });
+        this.news = new News({tour: () => this._in(1, () => this.tour.open()),
+            gallery: widget => this._gallery(widget)});
         this.sheet = new CheatSheet(id => this.run(id), row => this.change(row));
         this._bus = new Bus(id => this._soon(id), (kind, name, item) => {
             if (Main.sessionMode.isLocked || !desk.has(kind, name))
@@ -39,28 +52,55 @@ export class Tools {
         }
         this._later = 0;
         this._first = 0;
-        // Not at once: the desktop should have settled first.
-        if (settings.get_boolean('first-run')) {
-            this._first = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 6, () => {
-                this._first = 0;
-                this.welcome.open();
-                return GLib.SOURCE_REMOVE;
-            });
+        this._arrive();
+    }
+
+    // At most one thing by itself, and not at once: the desktop should have settled first.
+    _arrive() {
+        const settings = this._settings, running = this._extension.metadata['version-name'], seen = settings.get_string('seen-version');
+        const next = arrival({firstRun: settings.get_boolean('first-run'), tourDue: settings.get_boolean('tour-due'), login, seen, running,
+            sheetSeen: settings.get_boolean('cheatsheet-seen')});
+        login = false;
+        const note = () => settings.set_string('seen-version', running);
+        if (next === 'welcome') {
+            this._in(6, () => this.welcome.open());
+        } else if (next === 'tour') {
+            this._in(8, () => this.tour.open());
+        } else if (next === 'news') {
+            this._in(8, () => this.news.open(seen, running) && note());
         } else {
-            this._showSheetOnce(12);
+            if (isNewer(running, seen) && next !== 'sheet')
+                note();
+            if (next === 'sheet')
+                this._in(12, () => this.sheet.open() && settings.set_boolean('cheatsheet-seen', true));
         }
     }
 
-    // The cheat sheet, once after installing.
-    _showSheetOnce(seconds) {
-        if (this._first || this._settings.get_boolean('cheatsheet-seen'))
-            return;
+    // The first-run choice was made: a look round, unless the settings were asked for, which it would cover.
+    _welcomed(chosen) {
+        const settings = this._settings;
+        settings.set_string('seen-version', this._extension.metadata['version-name']);
+        settings.set_boolean('tour-due', true);
+        if (chosen)
+            this._in(4, () => this.tour.open());
+        else
+            this.openSettings('home');
+    }
+
+    _in(seconds, work) {
+        if (this._first)
+            GLib.source_remove(this._first);
         this._first = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, seconds, () => {
             this._first = 0;
-            if (this.sheet.open())
-                this._settings.set_boolean('cheatsheet-seen', true);
+            work();
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    _gallery(widget) {
+        const host = desk.widgets()?.stateObj?.widgets;
+        host?.gallery.open();
+        host?.gallery.select(widget);
     }
 
     // Asked from outside: give the launcher time to close and let go of the keyboard.
@@ -90,6 +130,8 @@ export class Tools {
             'clip-resume': () => this._pause(false),
             'dark': () => this._dark(),
             'lock': () => Main.screenShield?.lock(true),
+            'tour': () => this.tour.open(),
+            'news': () => this.news.open('', this._extension.metadata['version-name']),
             'settings': () => this.openSettings('home'),
         };
         if (!Object.hasOwn(actions, id))
@@ -156,6 +198,8 @@ export class Tools {
         }
         this._later = this._first = 0;
         this._bus.destroy();
+        this.tour.destroy();
+        this.news.destroy();
         this.sheet.destroy();
         this.welcome.destroy();
         this.accent.destroy();

@@ -50,6 +50,13 @@ const GROUPS = [
             ['wifi-enabled', 'Wi-Fi', 'Show connection details and diagnostics', 'network-wireless'],
             ['updates-enabled', 'Updates', 'Show available software updates', 'software-update-available'],
         ]],
+        ['goocat@local', 'Cat', 'It sits in the empty part of the bar and shows what is going on', 'face-smile', [
+            ['laptop', 'Laptop', 'Heat, battery and Wi-Fi', 'computer'],
+            ['coding', 'Code', 'Builds, reviews and pull requests', 'utilities-terminal'],
+            ['reminders', 'Boards', 'Cards that are due, and cards you finish', 'object-select'],
+            ['wallpaper-eyes', 'Eyes like the wallpaper', 'The wallpaper’s colour instead of white', 'preferences-desktop-wallpaper'],
+            ['in-pictures', 'Show it in screenshots', 'It is also in recordings and shared screens then', 'camera-photo'],
+        ]],
         ['codepulse@local', 'Code / GitHub', 'Check GitHub and local branches from the top bar', 'utilities-terminal'],
     ]],
     ['Also used (third-party)', [
@@ -63,7 +70,7 @@ const GROUPS = [
 const PRESETS = [
     ['Everything on', null],
     ['Calm - no goo motion', ['parasite@local']],
-    ['Battery saver', ['blobbar@local', 'deskwidgets@local', 'codepulse@local']],
+    ['Battery saver', ['blobbar@local', 'deskwidgets@local', 'codepulse@local', 'goocat@local']],
 ];
 
 function switchRow(title, subtitle, icon) {
@@ -363,6 +370,17 @@ function updatesGroup(window, settings, version) {
     });
     const auto = new Adw.SwitchRow({title: 'Tell me about updates',
         subtitle: 'Asks GitHub for the latest release number once a day'});
+    for (const [id, title, subtitle] of [['tour', 'Show me round', 'A short tour of what is on your screen'],
+        ['news', 'What is new', 'What this version brought']]) {
+        const again = new Adw.ActionRow({title, subtitle, activatable: true});
+        again.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        again.connect('activated', () => {
+            // out of the way first
+            window.close();
+            Gio.DBus.session.call('org.gnome.Shell', '/org/gnome/Shell/Extensions/GooShell', 'org.gnome.Shell.Extensions.GooShell', 'Run', new GLib.Variant('(s)', [id]), null, Gio.DBusCallFlags.NONE, -1, null, null);
+        });
+        group.add(again);
+    }
     settings.bind('check-updates', auto, 'active', Gio.SettingsBindFlags.DEFAULT);
     group.add(auto);
     show();

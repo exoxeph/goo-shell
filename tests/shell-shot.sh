@@ -46,7 +46,7 @@ XML
 if [ "${SHOT_SCENARIO:-}" = github ]; then
   printf "[org/gnome/shell]\nenabled-extensions=['deskwidgets@local','codepulse@local']\n[org/gnome/shell/extensions/deskwidgets]\ncoach-seen=true\nwidget-state=''\nwifi-enabled=false\nupdates-enabled=false\n" > "$H/.config/glib-2.0/settings/keyfile"
 elif [[ "${SHOT_SCENARIO:-}" =~ ^(tools|clicks)$ ]]; then
-  printf "[org/gnome/shell]\nenabled-extensions=['deskwidgets@local','isle@zickrian.github.io','islehome@local','codepulse@local','goo-shell@local']\n[org/gnome/shell/extensions/deskwidgets]\ncoach-seen=true\nwidget-state=''\nwifi-enabled=false\nupdates-enabled=false\n[org/gnome/shell/extensions/goo-shell]\ncheck-updates=false\ncheatsheet-seen=true\n" > "$H/.config/glib-2.0/settings/keyfile"
+  printf "[org/gnome/shell]\nenabled-extensions=['deskwidgets@local','isle@zickrian.github.io','islehome@local','codepulse@local','goo-shell@local']\n[org/gnome/shell/extensions/deskwidgets]\ncoach-seen=true\nwidget-state=''\nwifi-enabled=false\nupdates-enabled=false\n[org/gnome/shell/extensions/goo-shell]\ncheck-updates=false\ncheatsheet-seen=true\nseen-version='99.0.0'\n" > "$H/.config/glib-2.0/settings/keyfile"
 else
 dconf dump / > "$H/.config/glib-2.0/settings/keyfile"
 fi
@@ -74,6 +74,7 @@ own = 'org/gnome/shell/extensions/goo-shell'
 if not c.has_section(own):
     c.add_section(own)
 c.set(own, 'cheatsheet-seen', 'true')
+c.set(own, 'seen-version', "'99.0.0'")
 # the test's own pictures are screenshots, which the cat keeps out of
 cat = 'org/gnome/shell/extensions/goocat'
 if not c.has_section(cat):
