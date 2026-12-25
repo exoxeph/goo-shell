@@ -13,6 +13,7 @@ const check = (ok, name) => {
 const home = GLib.get_home_dir();
 const desk = settingsFor('org.gnome.shell.extensions.deskwidgets');
 const pulse = settingsFor('org.gnome.shell.extensions.codepulse');
+const cat = settingsFor('org.gnome.shell.extensions.goocat');
 const barFile = `${GLib.get_user_config_dir()}/barstyle`;
 const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
 const background = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
@@ -40,6 +41,9 @@ desk.set_string('positions', JSON.stringify({clock: {x: 100, y: 100}}));
 desk.set_string('wallpaper-looks', JSON.stringify({[picture]: {feel: '#8b5cf6'}}));
 pulse.set_strv('repo-folders', [`${home}/SecretCode`]);
 GLib.file_set_contents(barFile, 'capsule\n');
+cat.set_string('history', JSON.stringify([{text: 'Finished: secret card', at: 1}]));
+cat.set_strv('reminded', ['secret card']);
+cat.set_boolean('reminders', false);
 
 const states = {'deskwidgets@local': true, 'codepulse@local': true, 'barstyles@local': true};
 const names = {};
@@ -54,6 +58,7 @@ for (const withPicture of [false, true]) {
     check(!/secret/i.test(plain) && !plain.includes(home), `nothing private in the file${withPicture ? ' with its wallpaper' : ''}`);
 }
 const mine = collect(states, false);
+check(mine.settings.goocat?.reminders === false, "the cat's switches are saved");
 check(changes(clean(JSON.stringify(mine)), states, setAddon, names).length === 0, 'your own file changes nothing');
 
 const before = {
@@ -64,6 +69,7 @@ const before = {
 const stranger = clean(JSON.stringify({format: 'goo-shell settings', version: 1,
     addons: {'codepulse@local': false, 'evil@x': true},
     settings: {deskwidgets: {'capture': ['<Super><Shift>m'], 'notes-dir': '/tmp/evil', 'ping-target': 'evil'},
+        goocat: {coding: false, history: '[1]'},
         codepulse: {'repo-folders': ['/']}},
     widgets: [{id: 'other', type: 'sticky', size: 'large', settings: {note: '/etc/passwd'}},
         {id: 'w', type: 'weather', size: 'small', settings: {}}],
@@ -80,6 +86,7 @@ check(state.items[0].settings.note === 'notes/secretplan.md', 'your note stays i
 check(desk.get_string('notes-dir') === `${home}/SecretNotes` && desk.get_string('ping-target') === 'secret.router.lan' &&
     pulse.get_strv('repo-folders')[0] === `${home}/SecretCode`, 'folders and addresses untouched');
 check(read(barFile) === 'bezel\n' && desk.get_strv('capture')[0] === '<Super><Shift>m', 'allowed things applied');
+check(cat.get_boolean('coding') === false && cat.get_string('history').includes('secret card'), 'cat switches applied, its history kept');
 check(switched.indexOf('-deskwidgets@local') < switched.indexOf('+deskwidgets@local') &&
     switched.includes('-codepulse@local') && !switched.includes('+evil@x'), 'parts restarted around the write');
 check(background.get_string('picture-uri') !== before.uri, 'wallpaper changed');

@@ -4,7 +4,8 @@ import GLib from 'gi://GLib';
 import {SHORTCUTS} from '../actions.js';
 
 const UUIDS = {'goo-shell': 'goo-shell@local', deskwidgets: 'deskwidgets@local', isle: 'isle@zickrian.github.io',
-    codepulse: 'codepulse@local', islehome: 'islehome@local', parasite: 'parasite@local'};
+    codepulse: 'codepulse@local', islehome: 'islehome@local', parasite: 'parasite@local',
+    goocat: 'goocat@local'};
 
 /** A schema's settings, from the system or from the add-on's own folder. null when it isn't there. */
 export function settingsFor(schemaId) {

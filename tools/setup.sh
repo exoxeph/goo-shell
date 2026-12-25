@@ -165,9 +165,11 @@ install() {
     (cd "$here/assets/fonts" && find . -type f) | while read -r f; do
         f=.local/share/fonts/${f#./}
         [ -e "$HOME/$f" ] || echo "$f" >> "$backup/fonts"
+        # one you already had stays yours
+        grep -qxF "$f" "$backup/fonts" 2>/dev/null || continue
+        mkdir -p "$HOME/$(dirname "$f")"
+        cp -a "$here/assets/fonts/${f#.local/share/fonts/}" "$HOME/$f"
     done
-    mkdir -p "$HOME/.local/share/fonts"
-    cp -a "$here/assets/fonts/." "$HOME/.local/share/fonts/"
     ! command -v fc-cache >/dev/null || fc-cache -f >/dev/null
 
     echo

@@ -2,7 +2,7 @@
 # Usage: tools/install.sh [uuid ...] or tools/install.sh --enable-all
 set -eu
 here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
-dest="$HOME/.local/share/gnome-shell/extensions"
+dest="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
 enable_all=false
 if [ "${1-}" = --enable-all ]; then
     enable_all=true
@@ -44,7 +44,7 @@ if "$enable_all"; then
 fi
 
 # What the goo needs that is not in this repo: say what is missing instead of failing quietly later
-have_ext() { [ -d "$HOME/.local/share/gnome-shell/extensions/$1" ] || [ -d "/usr/share/gnome-shell/extensions/$1" ]; }
+have_ext() { [ -d "$dest/$1" ] || [ -d "/usr/share/gnome-shell/extensions/$1" ]; }
 missing=0
 need() { echo "  missing: $1"; echo "           $2"; missing=$((missing + 1)); }
 echo
