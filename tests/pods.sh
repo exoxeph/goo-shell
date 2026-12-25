@@ -4,7 +4,7 @@ cd "$(dirname "$(realpath "$0")")"
 out=$(mktemp -d /tmp/pods-shots.XXXXXX)
 echo "$out"
 tmp=$(mktemp -d "$out/session.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
+trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp" 2>/dev/null || { sleep 2; rm -rf "$tmp"; }' EXIT
 home=$tmp/home
 ext=$home/data/gnome-shell/extensions
 mkdir -p "$home/config/glib-2.0/settings" "$ext" "$tmp/run" "$home/Desktop" "$home/Downloads"
@@ -28,6 +28,28 @@ else
     mkdir "$home/Desktop/Holiday"
     printf '[Desktop Entry]\nType=Application\nName=Fixture App\nExec=true\nIcon=applications-games\n' > "$home/Desktop/fixture.desktop"
 fi
+if [ -n "${PODS_EDIT:-}" ]; then # rename and trash, on fixtures made here
+    mkdir "$home/Desktop/Holiday" "$home/Locked"
+    printf 'inside\n' > "$home/Desktop/Holiday/inside.txt"
+    printf 'taken\n' > "$home/Desktop/taken.txt"
+    printf 'stuck\n' > "$home/Locked/stuck.txt"
+    printf '[Desktop Entry]\nType=Application\nName=Fixture App\nExec=true\nIcon=applications-games\n' > "$home/Desktop/fixture.desktop"
+    chmod 555 "$home/Locked"
+    python3 -I - "$home" "$home/config/goo-shell/pods.json" <<'PY'
+import json, os, sys
+home = 'file://' + sys.argv[1]
+desk = home + '/Desktop/'
+kit = [desk + 'agenda.txt', home + '/Downloads/notes.txt', desk + 'Holiday/inside.txt', desk + 'Holiday',
+       desk + 'fixture.desktop', 'app:org.gnome.Calculator.desktop', home + '/Locked/stuck.txt']
+json.dump({'version': 1, 'pods': [
+    {'id': 'kit', 'kind': 'collection', 'name': 'Kit', 'items': kit},
+    {'id': 'desktop-documents', 'kind': 'collection', 'name': '', 'takes': 'documents',
+     'items': [desk + 'plans.md', desk + 'report.pdf']},
+    {'id': 'downloads', 'kind': 'folder', 'name': 'Downloads', 'uri': home + '/Downloads', 'sort': 'name', 'filter': 'All'},
+    {'id': 'recent', 'kind': 'recent', 'name': 'Recent'}],
+    'seen': [desk + n for n in os.listdir(sys.argv[1] + '/Desktop')]}, open(sys.argv[2], 'w'))
+PY
+fi
 long='A very long holiday photograph file name from the summer.png'
 [ -n "${PODS_FILM:-}" ] && printf 'x\n' > "$home/Desktop/$long" &&
     sed -i 's/"name":"Downloads"/"name":"Client invoices and receipts"/' "$home/config/goo-shell/pods.json"
@@ -42,12 +64,36 @@ mkdir -p "$home/data/dbus-1/services"
 printf '[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec=/bin/false\n' \
     > "$home/data/dbus-1/services/org.freedesktop.portal.Documents.service"
 log=$out/log.txt
+# Settings from a file, except where Zorin's icons get switched on: their program writes the whole
+# file back from memory and undoes the switch. dconf, as on a real desktop, keeps each setting apart.
+backend=keyfile load=
+if [ -n "${PODS_EDIT:-}" ]; then
+    backend=dconf load='dconf load / < "$XDG_CONFIG_HOME/glib-2.0/settings/keyfile";'
+fi
 touch "$log"
 env -i HOME="$home" USER="$USER" PATH=/usr/bin:/bin TMPDIR="$tmp" XDG_RUNTIME_DIR="$tmp/run" \
-    XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" GSETTINGS_BACKEND=keyfile \
-    SHOT_OUT="$out" GOO_PODS_DEBUG=1 PODS_FILM="${PODS_FILM:-}" PODS_FIRST="${PODS_FIRST:-}" dbus-run-session -- timeout -k 5 280 \
+    XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" GSETTINGS_BACKEND="$backend" \
+    SHOT_OUT="$out" GOO_PODS_DEBUG=1 PODS_FILM="${PODS_FILM:-}" PODS_FIRST="${PODS_FIRST:-}" PODS_EDIT="${PODS_EDIT:-}" dbus-run-session -- bash -c "$load"' exec timeout -k 5 280 "$@"' pods \
     gnome-shell --headless --wayland --no-x11 --mode=user --virtual-monitor "${PODS_SIZE:-1280x800}" \
     > "$out/shell.log" 2>&1 || echo 'FAIL shell exit or timeout' >> "$log"
+if [ -n "${PODS_EDIT:-}" ]; then
+    # exactly these changes and no others, and the trashed bytes are in the throwaway Trash
+    was() { grep -hF "  $1" "$out/before" | cut -c1-64; }
+    manifest > "$out/after"
+    sed -e 's#Desktop/agenda\.txt#Desktop/minutes.png#; s#Desktop/Holiday#Desktop/Voyage#; s#Downloads/notes\.txt#Downloads/words.txt#' \
+        -e '/Desktop\/plans\.md$/d' "$out/before" | LC_ALL=C sort > "$out/expected"
+    LC_ALL=C sort "$out/after" | cmp - "$out/expected" && echo 'PASS only the asked changes on disk' >> "$log" ||
+        { echo 'FAIL files on disk'; diff "$out/expected" <(LC_ALL=C sort "$out/after"); } >> "$log"
+    trash=$home/data/Trash
+    if [ "$(ls "$trash/files")" = plans.md ] && [ "$(sha256sum < "$trash/files/plans.md" | cut -c1-64)" = "$(was Desktop/plans.md)" ] &&
+        grep -q "^Path=.*/Desktop/plans.md$" "$trash/info/plans.md.trashinfo" && [ "$(cat "$home/Locked/stuck.txt")" = stuck ]; then
+        echo 'PASS trashed file is whole, in the throwaway Trash' >> "$log"
+    else
+        echo 'FAIL throwaway Trash' >> "$log"; ls -lR "$trash" >> "$log" 2>&1 || true
+    fi
+    grep -q '^PASS edit done$' "$log" || echo 'FAIL edit did not finish' >> "$log"
+    cat "$log"; ! grep -q '^FAIL' "$log"; exit
+fi
 if manifest > "$out/after" && cmp -s "$out/before" "$out/after"; then
     echo 'PASS files untouched' >> "$log"
 else

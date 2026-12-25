@@ -2,6 +2,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {button, line} from './grid.js';
+import {connect, switchTo} from './icons.js';
 import {add, filters, isApp, isFile, pod} from './store.js';
 
 const box = () => new Gtk.Box({orientation: Gtk.Orientation.VERTICAL,
@@ -105,6 +106,21 @@ export function editor(edge, current, page = 'actions') {
         }
     }
 
+    // Zorin's (or another) desktop icons instead of all the pods.
+    function icons() {
+        const status = line('Turns every pod off and your desktop icons on. Files and pods are kept.');
+        const go = button('Use desktop icons', () => {
+            go.set_sensitive(false);
+            status.set_label('Switching…');
+            // when it works, this program is ended by it
+            switchTo('icons', connect(Gio, GLib)).catch(e => {
+                status.set_label(e.message);
+                go.set_sensitive(true);
+            });
+        });
+        screen('Use desktop icons?', status, line('Pods come back in Goo Shell settings, under Desktop.'), go);
+    }
+
     if (!current) return kind();
     if (page === 'name') return namePod(current);
     const i = edge.pods.indexOf(current);
@@ -117,7 +133,8 @@ export function editor(edge, current, page = 'actions') {
         button('Change contents', () => contents({...current}))), row(up, down),
     button('Remove pod', () => screen('Remove ' + (current.name || 'this pod') + '?',
         line('Your files stay where they are.'),
-        button('Remove pod', () => edge.deletePod(current)))));
+        button('Remove pod', () => edge.deletePod(current)))),
+    button('Use desktop icons instead', icons));
 }
 
 // The first run: the desktop has just been sorted. Keep it, or change it.

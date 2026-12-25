@@ -18,7 +18,9 @@ export function kindOf(name, directory) {
  * of a pod stays that way. Returns {pods, seen, changed}.
  */
 export function sortDesktop(pods, seen, entries, desktop) {
-    const inside = uri => uri.startsWith(desktop.replace(/\/?$/, '/'));
+    // directly on the desktop; what is deeper in a folder is not listed here
+    const top = desktop.replace(/\/?$/, '/');
+    const inside = uri => uri.startsWith(top) && !uri.slice(top.length).includes('/');
     const here = new Set(entries.map(e => e.uri));
     const known = new Set(seen);
     let changed = false;

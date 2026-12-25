@@ -5,6 +5,7 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {connect, look, switchTo} from './icons.js';
 
 export default class DeskPods extends Extension {
     enable() {
@@ -94,6 +95,9 @@ export default class DeskPods extends Extension {
                 this.client = Meta.WaylandClient.new(global.context, launcher);
                 this.proc = this.client.spawnv(global.display, args);
             }
+            // Our copy of the helper's connection. Left open, the window outlives the helper until the garbage
+            // collector closes it, where GNOME cannot clean up: a dead picture of the pods stays on the desktop.
+            launcher.close();
             this.proc.wait_async(null, (proc, result) => {
                 proc.wait_finish(result);
                 if (proc === this.proc) this.retry(started);
@@ -110,6 +114,7 @@ export default class DeskPods extends Extension {
         else this.failures++;
         if (this.failures >= 3) {
             console.error('Desk Pods stopped after three quick failures');
+            this.giveUp().catch(e => console.error(e));
             return;
         }
         this.timer = GLib.timeout_add(0, 500 * 2 ** Math.max(0, this.failures - 1), () => {
@@ -117,6 +122,16 @@ export default class DeskPods extends Extension {
             this.start();
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    // Pods that cannot start must not leave an empty desktop, or claim to be on.
+    async giveUp() {
+        const gnome = connect(Gio, GLib);
+        const now = look(await gnome.list(), gnome.off());
+        if (!now.icons || !now.podsOn) return;
+        await switchTo('icons', gnome);
+        Main.notify('Desk Pods could not start',
+            'Your desktop icons are on instead. Goo Shell settings can switch to pods again.');
     }
 
     disable() {

@@ -9,6 +9,8 @@ import {Source} from './sources.js';
 import {move} from './store.js';
 import {grid, line, fileTarget} from './grid.js';
 import {editor} from './menu.js';
+import {entryMenu} from './entries.js';
+import {open} from './sources.js';
 
 const later = (ms, fn) => GLib.timeout_add(0, ms, () => {
     fn();
@@ -40,11 +42,12 @@ export class Edge {
         this.controls(overlay);
         // A click elsewhere never reaches this window (its empty parts let clicks through): losing focus says so.
         // A list opened inside the pod takes focus too, so look again a moment later.
-        this.win.connect('notify::is-active', () => later(80, () => {
-            const inList = this.win.get_focus()?.get_ancestor(Gtk.Popover.$gtype);
+        this.focusChanged = () => later(80, () => {
+            const inList = this.menu || this.win.get_focus()?.get_ancestor(Gtk.Popover.$gtype);
             if (this.debug && !this.win.is_active) printerr('PODS focus lost, in list ' + !!inList);
             if (!inList && !this.win.is_active && !this.drag && !this.press && !this.exporting) this.dismiss();
-        }));
+        });
+        this.win.connect('notify::is-active', this.focusChanged);
         this.sync();
         this.activity();
         this.draw();
@@ -106,7 +109,9 @@ export class Edge {
         for (const p of this.pods) {
             if (this.sources.has(p.id)) continue;
             const src = new Source(p, () => {
-                if (this.active === p.id && !this.editing)
+                // the entry menu stays put; its pod is shown afresh when it closes
+                if (this.menu) this.stale = true;
+                else if (this.active === p.id && !this.editing)
                     this.content(grid(this, src));
                 this.draw();
             });
@@ -162,8 +167,66 @@ export class Edge {
         this.draw();
     }
 
+    launch(uri) {
+        const id = this.active;
+        open(uri).catch(e => this.say(id, e.message));
+    }
+
+    // A line under a pod's entries, for a minute: what happened to a file, and Undo.
+    say(id, text, undo) {
+        this.notice = {id, text, undo, until: Date.now() + 60000};
+        this.renew(id);
+    }
+
+    renew(id) {
+        this.sources.get(id)?.load();
+    }
+
+    showMenu(popover, at) {
+        this.menu?.popdown();
+        this.menu = popover;
+        popover.set_parent(this.win.get_child());
+        popover.set_pointing_to(at);
+        popover.connect('closed', () => {
+            // it may be closing because of a click on one of its buttons: let that finish first
+            later(0, () => popover.unparent());
+            if (this.menu !== popover) return;
+            this.menu = null;
+            if (this.stale && this.active && !this.editing)
+                this.content(grid(this, this.sources.get(this.active)));
+            this.stale = false;
+            this.focusChanged();
+        });
+        popover.popup();
+        if (this.debug) later(300, () => {
+            const p = popover.get_surface();
+            this.where(popover, p.get_position_x(), p.get_position_y());
+        });
+    }
+
+    // Tests ask where the buttons and entries are.
+    where(root, dx = 0, dy = 0) {
+        const visit = w => {
+            const name = w instanceof Gtk.Button ? w.get_label() : w instanceof Gtk.Entry ? 'entry' : w.entry?.item.name;
+            if (name) {
+                const [ok, b] = w.compute_bounds(root);
+                if (ok) printerr(`PODS at ${Math.round(dx + b.get_x() + b.get_width() / 2)} ${Math.round(dy + b.get_y() + b.get_height() / 2)} ${name}`);
+            }
+            for (let c = w.get_first_child(); c; c = c.get_next_sibling()) visit(c);
+        };
+        visit(root);
+    }
+
     content(widget) {
-        this.focus = null;
+        this.focus = this.back = null;
+        if (this.debug) {
+            stop(this.asked);
+            this.asked = later(900, () => {
+                this.asked = 0;
+                printerr('PODS places');
+                this.where(this.win.get_child());
+            });
+        }
         if (this.child) this.panel.remove(this.child);
         this.child = widget;
         widget.set_size_request(390, 258);
@@ -186,7 +249,7 @@ export class Edge {
         if (this.editing) editor(this, this.pods[this.index]);
         else {
             const source = this.sources.get(id);
-            if (source.pod.kind === 'collection') source.load();
+            if (source.pod.kind === 'collection' || source.error) source.load();
             this.content(grid(this, source));
         }
         this.draw();
@@ -198,7 +261,8 @@ export class Edge {
         const i = this.index;
         this.closing = this.active;
         if (this.debug) printerr('PODS closed');
-        this.active = this.hot = this.focus = null;
+        this.active = this.hot = this.focus = this.back = null;
+        this.menu?.popdown();
         this.editing = false;
         this.flinch = stop(this.flinch);
         this.showIndex(Math.min(i, this.pods.length - 1));
@@ -329,6 +393,11 @@ export class Edge {
         const keys = new Gtk.EventControllerKey();
         keys.connect('key-pressed', (_, key) => {
             if (key !== Gdk.KEY_Escape) return false;
+            // one step back: the menu, then a rename, then the pod
+            if (this.menu || this.back) {
+                this.menu ? this.menu.popdown() : this.back();
+                return true;
+            }
             this.press = null;
             this.endDrop();
             this.dismiss();
@@ -348,6 +417,16 @@ export class Edge {
         const menu = new Gtk.GestureClick({button: Gdk.BUTTON_SECONDARY});
         menu.connect('pressed', (_, n, x, y) => {
             const r = this.hit(x, y);
+            if (r && r.id === this.active) {
+                if (this.back) return; // the name field has its own menu
+                let w = this.editing ? null : widget.pick(x, y, Gtk.PickFlags.DEFAULT);
+                while (w && !w.entry) w = w.get_parent();
+                if (w) {
+                    w.entry.choose();
+                    entryMenu(this, this.pods[this.index], w.entry.item, x, y);
+                    return;
+                }
+            }
             if (r && !r.ridge && r.id !== '+') this.expand(r.id, true);
         });
         capture(menu);

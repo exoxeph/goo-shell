@@ -1,10 +1,11 @@
+import {ICONS, PODS, look, switchTo} from '../extensions/deskpods@local/icons.js';
 import {sortDesktop, kinds} from '../extensions/deskpods@local/sort.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Spring, Motion, FAST, SLOW, BURST, FLINCH, advance} from '../extensions/deskpods@local/springs.js';
 import {capacity, reveal, layout} from '../extensions/deskpods@local/folds.js';
 import {seed, outline, region, web, thread, threadRegion} from '../extensions/deskpods@local/outline.js';
-import {shorten, add, remove, move, defaults, decode, encode, pod, handler, isFile} from '../extensions/deskpods@local/store.js';
+import {shorten, add, remove, move, defaults, decode, encode, pod, handler, isFile, stem, badName, renamed, takeOut, putBack} from '../extensions/deskpods@local/store.js';
 
 test('rest stops exactly, independent of frame rate, including a delayed frame', () => {
     for (const config of [SLOW, FAST, BURST, FLINCH]) {
@@ -180,4 +181,93 @@ test('a long file name loses its middle and keeps its ending', () => {
     const cut = shorten('quarterly report for the whole team final v2.pdf');
     assert.equal([...cut.replace('\n', '')].length <= 24, true);
     assert.ok(cut.startsWith('quarterly') && cut.endsWith('final v2.pdf'.slice(-10)) && cut.includes('…'));
+});
+
+test('names: what a rename selects, and what it refuses', () => {
+    assert.equal(stem('photo.jpg'), 5);
+    assert.equal(stem('back.tar.gz'), 4);
+    assert.equal(stem('😀 é.txt'), 3);
+    assert.equal(stem('v1.2 notes'), 10);
+    assert.equal(stem('My.folder', true), 9);
+    for (const bad of ['', '  ', 'a/b', '.', '..', '.hidden', 'a\nb', 'a\0b', 'é'.repeat(128)])
+        assert.ok(badName(bad), JSON.stringify(bad));
+    for (const good of ['a', 'a b.txt', 'a..b', 'é'.repeat(127)])
+        assert.equal(badName(good), null);
+});
+
+test('a renamed file stays in its pod, also when its ending changes; a folder takes its insides along', () => {
+    const desk = 'file:///x/Desktop';
+    const e = (name, directory = false) => ({uri: desk + '/' + name, name, directory});
+    const first = sortDesktop([...base], [], [e('a.pdf'), e('b.pdf'), e('Trip', true), e('Tripod.jpg')], desk);
+    const kit = {...add(pod('kit', 'collection', 'Kit'), [desk + '/Trip/in.jpg', desk + '/Tripod.jpg', desk + '/a.pdf'])};
+    const inner = pod('inner', 'folder', 'Inner', desk + '/Trip/deep');
+    const before = [...first.pods, kit, inner];
+    const one = renamed(before, first.seen, desk + '/a.pdf', desk + '/a.png');
+    const by = (pods, k) => pods.find(p => p.takes === k || p.id === k);
+    assert.deepEqual(by(one.pods, 'documents').items, [desk + '/a.png', desk + '/b.pdf']);
+    assert.equal(by(one.pods, 'folders'), by(before, 'folders')); // unchanged pods stay the same object
+    const later = sortDesktop(one.pods, one.seen, [e('a.png'), e('b.pdf'), e('Trip', true), e('Tripod.jpg')], desk);
+    assert.equal(later.changed, false);
+    const two = renamed(one.pods, one.seen, desk + '/Trip', desk + '/Tour');
+    assert.deepEqual(by(two.pods, 'kit').items, [desk + '/Tour/in.jpg', desk + '/Tripod.jpg', desk + '/a.png']);
+    assert.equal(by(two.pods, 'inner').uri, desk + '/Tour/deep');
+    assert.equal(sortDesktop(two.pods, two.seen, [e('a.png'), e('b.pdf'), e('Tour', true), e('Tripod.jpg')], desk).changed, false);
+    assert.equal(renamed(before, undefined, desk + '/a.pdf', desk + '/z').seen, undefined);
+    decode(encode(two.pods, {seen: two.seen}));
+});
+
+test('trash takes a file out of every pod and Undo puts it back in the same places', () => {
+    const c = add(pod('c', 'collection', 'C'), ['file:///1', 'file:///2', 'file:///3']);
+    const d = add(pod('d', 'collection', 'D'), ['file:///2']);
+    const pods = [...base, c, d];
+    const out = takeOut(pods, 'file:///2');
+    assert.deepEqual(out.pods.slice(3).map(p => p.items), [['file:///1', 'file:///3'], []]);
+    assert.deepEqual(putBack(out.pods, out.spots, 'file:///2'), pods);
+    assert.equal(putBack(pods, out.spots, 'file:///2')[3], c);
+});
+
+// GNOME, reduced to its switches. `broken` ids never start.
+function gnome(states, {broken = [], off = []} = {}) {
+    const all = Object.fromEntries(Object.entries(states).map(([id, on]) =>
+        [id, {name: id, state: on ? 1 : 2, enabled: on}]));
+    const seen = [];
+    return {all, seen, off: () => off, list: async () => structuredClone(all), pause: async () => {},
+        set: async (id, on) => {
+            all[id].enabled = on;
+            all[id].state = on ? broken.includes(id) ? 3 : 1 : 2;
+            seen.push(Object.values(all).filter(x => x.state === 1).length);
+            return true;
+        }};
+}
+const [zorin, gtk4, ding] = ICONS;
+
+test('icons or pods: never neither, and a side that will not start changes nothing', async () => {
+    for (const icon of ICONS) {
+        const g = gnome({[icon]: false, [PODS]: true});
+        await switchTo('icons', g);
+        assert.deepEqual([g.all[icon].state, g.all[PODS].state], [1, 2]);
+        await switchTo('pods', g);
+        assert.deepEqual([g.all[icon].state, g.all[PODS].state], [2, 1]);
+        assert.ok(g.seen.every(n => n >= 1));
+    }
+    const b = gnome({[zorin]: false, [PODS]: true}, {broken: [zorin]});
+    await assert.rejects(switchTo('icons', b), /did not start/);
+    assert.deepEqual([b.all[zorin].enabled, b.all[PODS].state], [false, 1]);
+    const p = gnome({[zorin]: true, [PODS]: false}, {broken: [PODS]});
+    await assert.rejects(switchTo('pods', p), /did not start/);
+    assert.deepEqual([p.all[zorin].state, p.all[PODS].enabled], [1, false]);
+    const none = gnome({[PODS]: true});
+    await assert.rejects(switchTo('icons', none), /No desktop icons/);
+    assert.equal(none.all[PODS].state, 1);
+    await assert.rejects(switchTo('pods', gnome({[zorin]: true})), /not installed/);
+});
+
+test('the icons you last had come back, and every icons extension goes off for pods', async () => {
+    const g = gnome({[zorin]: false, [ding]: false, [PODS]: true}, {off: [zorin, 'x@y', ding]});
+    assert.equal(look(g.all, g.off()).icons, ding);
+    await switchTo('icons', g);
+    assert.equal(g.all[ding].state, 1);
+    const two = gnome({[zorin]: true, [gtk4]: true, [PODS]: false});
+    await switchTo('pods', two);
+    assert.deepEqual([two.all[zorin].state, two.all[gtk4].state, two.all[PODS].state], [2, 2, 1]);
 });

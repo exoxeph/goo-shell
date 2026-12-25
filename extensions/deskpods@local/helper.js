@@ -68,6 +68,16 @@ const pods = load();
 const app = new Gtk.Application({flags: Gio.ApplicationFlags.NON_UNIQUE});
 app.connect('activate', () => {
     const edge = new Edge(app, Number(ARGV[0]), pods, save, accent);
+    // A renamed, trashed or restored file: the pods and the sorted list change together,
+    // or the next look at the desktop would sort it as something new.
+    edge.follow = change => {
+        const before = extra.seen;
+        const next = change(edge.pods, before);
+        if (next.seen) extra.seen = next.seen;
+        if (edge.commit(next.pods)) return true;
+        if (before) extra.seen = before;
+        return false;
+    };
     const input = new Gio.DataInputStream({base_stream: new GioUnix.InputStream({fd: 0})});
     function listen() {
         input.read_line_async(0, null, (stream, res) => {
@@ -84,6 +94,11 @@ app.connect('activate', () => {
     if (extra.seen) {
         let timer = 0;
         const resort = () => {
+            // a rename or trash is under way: it settles its own references first
+            if (edge.working) {
+                timer = GLib.timeout_add(0, 300, resort);
+                return GLib.SOURCE_REMOVE;
+            }
             timer = 0;
             const sorted = sortDesktop(edge.pods, extra.seen, onDesktop(), desktop.get_uri());
             if (sorted.changed) {

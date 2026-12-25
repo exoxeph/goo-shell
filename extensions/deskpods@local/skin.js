@@ -28,6 +28,11 @@ export function style(win, accent) {
         .pods gridview child:hover { background: #1c1c20; }
         .pods gridview child:selected { background: #27272c; box-shadow: inset 0 0 0 1px ${accent}; }
         .pods popover > contents, .pods popover > arrow { background: #111114; color: white; border: none; }
+        .pods entry selection { background: ${accent}; color: black; }
+        .pods popover > contents { font-size: 13px; }
+        .pods popover button { background: transparent; }
+        .pods popover button:hover, .pods popover button:focus { background: #27272c; }
+        .pods popover separator { background: #333338; min-height: 1px; margin: 2px 8px; }
         .pods popover listview { background: transparent; color: white; }
         .pods popover row:hover, .pods popover row:selected { background: #27272c; color: white; }
         .pods button, .pods entry { background: #242429; color: white; border: none;

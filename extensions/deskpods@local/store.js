@@ -74,6 +74,48 @@ export function remove(p, uri) {
     return {...p, items: p.items.filter(x => x !== uri)};
 }
 
+// The part of a file name before its ending (what a rename selects), in characters.
+export function stem(name, directory) {
+    const end = directory ? -1 : name.search(/(\.tar)?\.[^.\s]+$/);
+    return [...end > 0 ? name.slice(0, end) : name].length;
+}
+
+// Why a typed file name cannot be used, or null.
+export function badName(name) {
+    if (!name.trim()) return 'Type a name first.';
+    if (/[/\0\r\n]/.test(name)) return 'A name cannot contain a slash or a line break.';
+    if (name.startsWith('.')) return 'A name starting with a dot would hide it.';
+    if (new TextEncoder().encode(name).length > 255) return 'That name is too long.';
+    return null;
+}
+
+// A file or folder got another name: everything pointing at it, or into it, follows.
+export function renamed(pods, seen, from, to) {
+    const follow = uri => uri === from ? to :
+        uri.startsWith(from + '/') ? to + uri.slice(from.length) : uri;
+    return {seen: seen?.map(follow), pods: pods.map(p => {
+        if (p.kind === 'folder')
+            return follow(p.uri) === p.uri ? p : {...p, uri: follow(p.uri)};
+        if (p.kind !== 'collection' || p.items.every(u => follow(u) === u)) return p;
+        return {...p, items: [...new Set(p.items.map(follow))]};
+    })};
+}
+
+// Take a trashed file out of every collection; `spots` remembers where it was for Undo.
+export function takeOut(pods, uri) {
+    const spots = pods.filter(p => p.kind === 'collection' && p.items.includes(uri))
+        .map(p => ({id: p.id, at: p.items.indexOf(uri)}));
+    return {spots, pods: pods.map(p => spots.some(s => s.id === p.id) ? remove(p, uri) : p)};
+}
+
+export function putBack(pods, spots, uri) {
+    return pods.map(p => {
+        const spot = spots.find(s => s.id === p.id);
+        return spot && p.kind === 'collection' && !p.items.includes(uri)
+            ? {...p, items: p.items.toSpliced(spot.at, 0, uri)} : p;
+    });
+}
+
 // No dispatch of arbitrary URI schemes or interpreting dropped desktop files
 // as application IDs. Only explicit installed-app selections get that role.
 export function handler(uri, type, executable) {

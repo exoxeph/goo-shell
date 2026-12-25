@@ -40,7 +40,9 @@ async function until(fn) {
 
 export default class Driver extends Extension {
     enable() {
-        if (!out) return;
+        // GNOME stops and starts later extensions when an earlier one goes off
+        if (!out || globalThis._podsTest) return;
+        globalThis._podsTest = true;
         this.run().catch(e => append(log, 'FAIL ' + e.message + '\n' + e.stack))
             .finally(() => global.context.terminate());
     }
@@ -57,6 +59,10 @@ export default class Driver extends Extension {
         const win = await until(() => find('Desk Pods'));
         await wait(1100);
         const k = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        if (GLib.getenv('PODS_EDIT')) {
+            const {edit} = await import('./edit.js');
+            return edit({win, k, out, wait, read, check, shot, note: text => append(log, text)});
+        }
         if (GLib.getenv('PODS_FIRST')) {
             const file = GLib.get_user_config_dir() + '/goo-shell/pods.json';
             const doc = () => JSON.parse(read(file));
@@ -273,7 +279,13 @@ export default class Driver extends Extension {
         await shot('edit-menu');
         // Remove pod, then confirm. Buttons measured from the edit menu at this size.
         const press = async (x, y) => { await click([x * k, y * k]); await wait(800); };
-        await press(212, (1100 + 644) / 2);
+        // where the helper last said a button is
+        const named = name => {
+            const [x, y] = read(out + '/shell.log').split('\n')
+                .findLast(l => l.startsWith('PODS at ') && l.endsWith(' ' + name)).split(' ').slice(2, 4).map(Number);
+            return [a.x / k + x, a.y / k + y];
+        };
+        await press(...named('Remove pod'));
         await shot('remove-ask');
         await press(212, (1100 + 530) / 2);
         check(config().length === 15, 'remove-pod');
@@ -284,7 +296,7 @@ export default class Driver extends Extension {
         await wait(50);
         pointer.notify_button(now(), Clutter.BUTTON_SECONDARY, Clutter.ButtonState.RELEASED);
         await wait(1300);
-        await press(311, (1100 + 484) / 2);
+        await press(...named('Change contents'));
         await shot('contents');
         const closed = () => read(out + '/shell.log').split('PODS closed').length;
         const n = closed();

@@ -3,7 +3,8 @@ import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
-import {open, thumbnail} from './sources.js';
+import {thumbnail} from './sources.js';
+import {renameEntry, trashEntry} from './entries.js';
 import {remove, add, pod, isFile, shorten} from './store.js';
 
 export function button(label, action) {
@@ -34,10 +35,11 @@ export function grid(edge, source) {
     title.append(status);
     header.append(title);
     box.append(header);
-    const launch = uri => open(uri).catch(e => status.set_label(e.message));
+    const launch = uri => edge.launch(uri);
     const model = Gtk.StringList.new(items.map(item => item.uri));
     const selection = new Gtk.SingleSelection({model, autoselect: false, can_unselect: true});
-    selection.unselect_all();
+    // nothing until you pick something: the Delete key acts on the selection
+    selection.set_selected(Gtk.INVALID_LIST_POSITION);
     const selected = () => items[selection.get_selected()];
     if (folder) header.append(button('Open folder', () => launch(pod.uri)));
     if (collection) {
@@ -79,6 +81,7 @@ export function grid(edge, source) {
     factory.connect('bind', (_, cell) => {
         const item = items[cell.get_position()];
         const tile = cell.get_child(), image = tile.get_first_child();
+        tile.entry = {item, choose: () => selection.set_selected(cell.get_position())};
         tile.set_opacity(item.missing ? .4 : 1);
         tile.get_last_child().set_label(shorten(item.name, 20));
         tile.set_tooltip_text(item.name + (item.missing ? ' · Unavailable' : ''));
@@ -97,6 +100,18 @@ export function grid(edge, source) {
     view.connect('activate', (_, i) => {
         if (items[i] && !items[i].missing) launch(items[i].uri);
     });
+    const keys = new Gtk.EventControllerKey();
+    keys.connect('key-pressed', (_, key, code, state) => {
+        const item = selected();
+        const held = Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK |
+            Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK;
+        if (!item || state & held) return false;
+        if (key === Gdk.KEY_F2) renameEntry(edge, pod, item);
+        else if (key === Gdk.KEY_Delete || key === Gdk.KEY_KP_Delete) trashEntry(edge, pod, item);
+        else return false;
+        return true;
+    });
+    view.add_controller(keys);
     if (items.length) {
         box.append(new Gtk.ScrolledWindow({child: view, vexpand: true,
             hscrollbar_policy: Gtk.PolicyType.NEVER}));
@@ -107,7 +122,24 @@ export function grid(edge, source) {
         empty.set_vexpand(true);
         box.append(empty);
     }
-    if (folder) box.append(line('Folder drops are off. Use a collection to keep references.'));
+    const notice = edge.notice;
+    if (notice?.id === pod.id && Date.now() < notice.until) {
+        const bar = new Gtk.Box({spacing: 8});
+        const text = line(notice.text);
+        text.set_tooltip_text(notice.text);
+        if (!notice.undo) {
+            // an error is read whole
+            text.set_single_line_mode(false);
+            text.set_wrap(true);
+            text.set_lines(3);
+        }
+        bar.append(text);
+        if (notice.undo) bar.append(button('Undo', () => {
+            edge.notice = null;
+            notice.undo();
+        }));
+        box.append(bar);
+    } else if (folder) box.append(line('Folder drops are off. Use a collection to keep references.'));
     return box;
 }
 

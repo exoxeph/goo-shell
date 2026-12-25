@@ -24,7 +24,7 @@ function describe(uri, info) {
         modified: info.get_attribute_uint64('time::modified'),
         thumbnail: info.get_attribute_boolean('thumbnail::is-valid') &&
             info.get_attribute_byte_string('thumbnail::path'),
-        missing: info.get_file_type() === Gio.FileType.SYMBOLIC_LINK};
+        exists: true, missing: info.get_file_type() === Gio.FileType.SYMBOLIC_LINK};
 }
 
 export async function thumbnail(path, cancel) {
@@ -82,7 +82,7 @@ async function reference(uri, cancel) {
     try {
         const item = describe(uri, await infoFor(uri, cancel));
         const app = launcher(uri);
-        if (app) Object.assign(item, {name: app.get_display_name(), icon: app.get_icon() ?? item.icon});
+        if (app) Object.assign(item, {launcher: true, name: app.get_display_name(), icon: app.get_icon() ?? item.icon});
         return item;
     } catch {
         return {uri, name: file(uri).get_basename() || uri, missing: true};
