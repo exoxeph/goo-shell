@@ -448,3 +448,21 @@ export async function catedge({note, wait}) {
     check(now !== shell && !now.tour._actor, 'not over the settings');
     Main.extensionManager.enableExtension('barstyles@local');
 }
+
+export async function catnap({note, wait, shot}) {
+    const {check} = await begin({note, wait}), board = Main.extensionManager.lookup('deskwidgets@local').stateObj.dashboard, {root} = board;
+    GLib.mkdir_with_parents(`${root}/boards`, 0o700);
+    const write = text => GLib.file_set_contents(`${root}/boards/cat-test.md`, `---\nkanban-plugin: board\n---\n\n${text}`);
+    GLib.file_set_contents(`${root}/boards/.last`, 'cat-test\n');
+    write('## Todo\n\n## Doing\n\n## Done\n');
+    board.open();
+    await wait(2500);
+    const all = a => [a, ...a.get_children().flatMap(all)];
+    const naps = () => all(global.stage).filter(a => a instanceof St.DrawingArea && a.mapped && a.get_parent().has_style_class_name?.('db-lane')).length;
+    check(naps() === 1, `an empty board: it naps there (${naps()})`);
+    await shot('cat-13-nap');
+    write('## Todo\n- [ ] One thing\n\n## Doing\n\n## Done\n');
+    await wait(2500);
+    check(naps() === 0, 'gone as soon as there is something to do');
+    board.close();
+}
