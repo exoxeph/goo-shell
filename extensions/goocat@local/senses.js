@@ -5,17 +5,16 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {diffBoards, reminders} from './boards.js';
 import {Builds} from './builds.js';
 import {Heat, degrees} from './heat.js';
 import {Signals} from './signals.js';
+import {Watch} from './watch.js';
 
 const AWAY = 4 * 60 * 1000;                     // ms without a key or the pointer
 const LONG = 90 * 60;                           // seconds at it without such a pause
 const LOW = 20;                                 // percent
 const LATE = [23.5, 5];                         // from, to, in hours
 const SETTLE = 6;                               // seconds a network may be gone before it counts
-const FRESH = 12 * 3600 * 1000;                 // a reminder older than this is not brought up any more
 
 const lookup = uuid => {
     const ext = Main.extensionManager.lookup(uuid);
@@ -29,15 +28,15 @@ export class Senses {
     _bound = new Map();
     _cancel = new Gio.Cancellable();
 
-    /** `set(state, why)` and `tell(event, {text, open, due})` are the mind's; `settings` has a switch per group. */
+    /** `set(state, why)` and `tell(event, {text, open})` are the mind's; `settings` has a switch per group. */
     constructor(settings, {set, tell}) {
         Object.assign(this, {_settings: settings, _set: set, _tell: tell});
         for (const start of [this._battery, this._network, this._quiet, this._away, this._clock, this._nap])
             this._try(() => start.call(this));
         this._others = [
-            ['barstats@local', 'laptop', ext => this._heat(ext)],
-            ['codepulse@local', 'coding', ext => this._builds(ext)],
-            ['deskwidgets@local', null, ext => this._boards(ext)],
+            ['barstats@local', ['laptop'], ext => this._heat(ext)],
+            ['codepulse@local', ['coding'], ext => this._builds(ext)],
+            ['deskwidgets@local', ['coding', 'reminders'], ext => this._boards(ext)],
         ];
         const bind = () => this._try(() => this._bind());
         this._signals.on(Main.extensionManager, 'extension-state-changed', (_, ext) => this._others.some(([uuid]) => uuid === ext.uuid) && bind());
@@ -86,8 +85,8 @@ export class Senses {
 
     // the other add-ons, as they come and go
     _bind() {
-        for (const [uuid, group, start] of this._others) {
-            const ext = !group || this._wants(group) ? lookup(uuid) : null, now = ext?.stateObj ?? null, old = this._bound.get(uuid);
+        for (const [uuid, groups, start] of this._others) {
+            const ext = groups.some(group => this._wants(group)) ? lookup(uuid) : null, now = ext?.stateObj ?? null, old = this._bound.get(uuid);
             if (now === (old?.object ?? null))
                 continue;
             this._try(() => old?.end?.());
@@ -95,6 +94,14 @@ export class Senses {
             if (now)
                 this._bound.set(uuid, {object: now, end: this._try(() => start(ext))});
         }
+    }
+
+    // let go of one and take it up afresh
+    _unbind(uuid) {
+        const old = this._bound.get(uuid);
+        this._bound.delete(uuid);
+        this._try(() => old?.end?.());
+        this._bind();
     }
 
     // ── the computer ────────────────────────────────────────────────────────
@@ -244,113 +251,45 @@ export class Senses {
         const engine = stateObj._engine;
         if (typeof engine?.connect !== 'function')
             return null;
-        const builds = new Builds();
-        let needs = null;
-        const look = () => this._try(() => {
-            if (!engine.everLoaded)
+        const builds = new Builds(), needs = new Map();
+        const count = slot => (engine.sections?.[slot] ?? []).filter(item => item.counts).length;
+        // each list arrives in its own time, and what it brings first is not new
+        const need = slot => {
+            const was = needs.get(slot), now = count(slot);
+            needs.set(slot, now);
+            if (was === undefined || now <= was)
                 return;
-            for (const {event, ...what} of builds.read(engine.sections?.actions ?? []))
-                this._tell(event, what);
-            // a failed build is in this number too, and has been told already
-            const now = (engine.sections?.inbox ?? []).concat(engine.sections?.pulls ?? []).filter(item => item.counts).length;
-            if (needs !== null && now > needs)
-                this._tell('needs', {text: now === 1 ? 'Something on GitHub needs you' : `${now} things on GitHub need you`, open: {code: true}});
-            needs = now;
+            const all = count('inbox') + count('pulls');
+            this._tell('needs', {text: all === 1 ? 'Something on GitHub needs you' : `${all} things on GitHub need you`, open: {code: true}});
+        };
+        const look = what => this._try(() => {
+            if (!engine.everLoaded)
+                return needs.clear();
+            ['inbox', 'pulls'].forEach(slot => (what === slot || what === 'all') && need(slot));
+            if (what === 'all' || what === 'badge')
+                builds.read(engine.sections?.actions ?? []).forEach(({event, ...of}) => this._tell(event, of));
         });
-        const id = engine.connect('changed', what => (what === 'all' || what === 'badge') && look());
-        look();
+        const id = engine.connect('changed', look);
+        ['inbox', 'pulls'].forEach(slot => count(slot) && needs.set(slot, count(slot)));
+        look('badge');
         return () => engine.disconnect(id);
     }
 
     _boards(ext) {
-        const root = ext.stateObj.dashboard?.root;
+        const {root, settings} = ext.stateObj.dashboard ?? {};
         if (!root)
             return null;
-        const folder = Gio.File.new_for_path(`${root}/boards`), known = new Map(), pending = new Set();
-        let monitor = null, kit = null, ended = false;
-        const read = name => {
-            try {
-                const [, bytes] = folder.get_child(name).load_contents(null);
-                return kit.parse(new TextDecoder().decode(bytes));
-            } catch {
-                return null;            // deleted, or halfway through being written
-            }
-        };
-        const good = name => name.endsWith('.md') && !name.startsWith('.');
-        const next = () => {
-            this._stop('due');
-            if (!this._wants('reminders'))
-                return;
-            const now = Date.now(), told = new Set(this._settings.get_strv('reminded'));
-            const all = [...known].flatMap(([name, board]) => reminders(board, kit).map(each => ({...each, board: name.slice(0, -3)})));
-            const ripe = all.filter(({key, at}) => at <= now && now - at < FRESH && !told.has(key));
-            if (ripe.length) {
-                // the list only has to hold what could still come up
-                this._settings.set_strv('reminded', [...[...told].filter(key => all.some(each => each.key === key)), ...ripe.map(each => each.key)]);
-                const [{title, board}] = ripe, more = ripe.length - 1;
-                this._tell('due', {text: `Due: ${title}${more ? ` and ${more} more` : ''}`, open: {board}, due: true});
-            }
-            const later = Math.min(...all.map(({at}) => +at).filter(at => at > now));
-            if (Number.isFinite(later))
-                this._after('due', (later - now) / 1000 + 1, next);
-        };
-        const changed = () => {
-            for (const name of [...pending]) {
-                pending.delete(name);
-                const before = known.get(name), after = read(name);
-                if (!after) {
-                    known.delete(name);
-                    continue;
-                }
-                known.set(name, after);
-                if (!before || !this._wants('coding'))
-                    continue;
-                const board = name.slice(0, -3);
-                for (const {kind, title} of diffBoards(before, after, kit).slice(0, 3)) {
-                    const text = {started: `Working on: ${title}`, finished: `Finished: ${title}`, cleared: `Everything on ${board} is done`}[kind];
-                    this._tell(kind, {text, open: {board}});
-                }
-            }
-            next();
-        };
-        this._again.push(next);
-        Promise.all(['board', 'agents'].map(part => import(`file://${ext.path}/${part}/model.js`))).then(parts => {
-            if (ended)
-                return;
-            kit = {...parts[0], ...parts[1]};
-            const names = () => {
-                const files = folder.query_exists(null) ? folder.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null) : null, found = [];
-                for (let info; (info = files?.next_file(null));)
-                    good(info.get_name()) && found.push(info.get_name());
-                files?.close(null);
-                return found;
-            };
-            for (const name of names()) {
-                const board = read(name);
-                if (board)
-                    known.set(name, board);
-            }
-            monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
-            this._monitor = monitor;
-            monitor.connect('changed', (_, file, other) => {
-                // it is made with the first board, seconds before that is noticed: then only the folder itself is reported
-                if (file.equal(folder))
-                    names().forEach(name => pending.add(name));
-                for (const each of [file, other]) {
-                    if (each && good(each.get_basename()))
-                        pending.add(each.get_basename());
-                }
-                if (pending.size)
-                    this._after('boards', 1, changed);
-            });
-            next();
-        }).catch(e => console.warn(`goocat: boards: ${e.message}`));
+        const watch = new Watch(ext, root, {settings: this._settings, tell: this._tell,
+            after: (...a) => this._after(...a), stop: name => this._stop(name)});
+        const again = () => watch.remind(), signals = new Signals();
+        this._again.push(again);
+        // another notes folder: the dashboard has changed over by the time this is heard
+        signals.on(settings, 'changed::notes-dir', () => this._after('folder', 1, () => this._unbind(ext.uuid)));
         return () => {
-            ended = true;
-            monitor?.cancel();
-            this._again = this._again.filter(look => look !== next);
-            this._stop('boards');
-            this._stop('due');
+            signals.clear();
+            watch.destroy();
+            this._stop('folder');
+            this._again = this._again.filter(look => look !== again);
         };
     }
 

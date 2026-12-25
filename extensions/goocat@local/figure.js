@@ -15,7 +15,7 @@ const BODY = [52, 47];                              // what the pointer can touc
 export function picture(pose, look, unit) {
     const area = new St.DrawingArea({width: Math.ceil(WIDE * unit), height: Math.ceil(HIGH * unit)});
     area.connect('repaint', () => {
-        const cr = area.get_context(), {sunk = 0, ...p} = pose();
+        const cr = area.get_context(), p = pose(), {sunk = 0} = p;
         cr.translate(WIDE / 2 * unit, FLOOR * unit);
         cr.scale(unit, unit * Math.max(0.02, 1 - sunk));
         if (sunk < 1)
@@ -36,7 +36,7 @@ export class Figure {
         this.perch = perch;
         const area = this._area = picture(() => {
             this.drawn++;
-            return {...this.perch.pose(), sunk: this.perch.sunk};
+            return Object.assign(this.perch.pose(), {sunk: this.perch.sunk});
         }, look, unit);
         // a drawing area lays nothing out, so what can be touched lies beside it in a plain box
         this.actor = new St.Widget({layout_manager: new Clutter.FixedLayout(), width: area.width, height: area.height});

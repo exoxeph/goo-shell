@@ -17,6 +17,11 @@ test('an agent takes a card and finishes it', () => {
     assert.deepEqual(diffBoards(b, c, kit), [{kind: 'finished', title: 'Fix login'}]);
     assert.deepEqual(diffBoards(b, b, kit), []);
 });
+test('finishing a card yourself counts too', () => {
+    const a = board(`## Todo\n- [ ] C\n${id(3)}\n- [ ] D\n${id(4)}\n## Done\n`);
+    const b = board(`## Todo\n- [ ] D\n${id(4)}\n## Done\n- [x] C\n${id(3)}\n`);
+    assert.deepEqual(diffBoards(a, b, kit), [{kind: 'finished', title: 'C'}]);
+});
 test('giving a card back is not finishing it', () => {
     const b = board(`## Todo\n## Doing\n- [/] Fix login ${doing}\n${id(1)}\n`);
     const c = board(`## Todo\n- [ ] Fix login\n${id(1)}\n## Doing\n`);

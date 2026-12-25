@@ -229,7 +229,7 @@ export async function catlock({note, wait, shot}) {
         await wait(250);
     T = globalThis.__goocatTest;
     note(`why ${[...T?.cat._why ?? []]} x ${T?.cat._x} held ${T?.cat.perch.held} on ${JSON.stringify([...T?._mind._on ?? []])} idle ${global.backend.get_core_idle_monitor().get_idletime()} gap ${T && inGap()} mapped ${T?.cat.hit?.mapped} trip ${!!T?.cat._trip}`);
-    check(T?.cat.available && inGap(), 'back after unlocking');
+    check(T?.cat.available && !T._mind.has('away') && inGap(), 'back after unlocking');
     check(Main.layoutManager.uiGroup.get_children().filter(a => a.name === 'gooCat').length === 1, 'and only one of it');
 
     // at rest
@@ -256,8 +256,6 @@ export async function catlock({note, wait, shot}) {
 export async function catwork({note, wait, shot}) {
     const {check} = await begin({note, wait}), T = globalThis.__goocatTest, {cat: c} = T;
     const ext = uuid => Main.extensionManager.lookup(uuid)?.stateObj;
-    const spikes = [], parasite = globalThis.__parasiteTest;
-    note(`info parasite test hook ${!!parasite}`);
 
     // builds
     const engine = ext('codepulse@local')._engine;
@@ -272,7 +270,7 @@ export async function catwork({note, wait, shot}) {
     check(!c.perch.move, 'the first look at the builds is old news');
     say([run(2, 'negative'), run(1, 'positive')]);
     check(c.perch.move === 'fall', `a failed build: it falls (${c.perch.move})`);
-    check(T.minds('coding'), 'and the island leaves that to the cat');
+    check(T.showed('failed') && !T.showed('fixed'), 'and the island leaves that to the cat');
     await wait(1700);
     await shot('cat-7-failed');
     await wait(5000);
@@ -292,7 +290,7 @@ export async function catwork({note, wait, shot}) {
     await wait(1800);
     check(c.perch.held === 'sleep' && c.perch.still, 'Do Not Disturb: it sleeps');
     say([run(4, 'negative')]);
-    check(!c.perch.move && T._mind.history.length === 3 && !T.minds('coding'), 'a failure then is only noted, and the island may show it');
+    check(!c.perch.move && T._mind.history.length === 3 && !T.showed('failed'), 'a failure then is only noted, and the island may show it');
     await shot('cat-9-sleeps');
     dnd.set_boolean('show-banners', true);
     await wait(1500);
@@ -361,6 +359,25 @@ export async function catdue({note, wait, shot}) {
     await wait(2500);
     check(!T._trip, 'told once, not twice');
 
+    // a card opens its own board; a link in the folder is not followed
+    const {dashboard} = Main.extensionManager.lookup('deskwidgets@local').stateObj;
+    const secret = `${GLib.get_tmp_dir()}/goo-secret-${GLib.random_int()}.md`;
+    GLib.file_set_contents(secret, '## Todo\n- [ ] Secret\n');
+    Gio.File.new_for_path(`${root}/boards/linked.md`).make_symbolic_link(secret, null);
+    await wait(2500);
+    GLib.file_set_contents(secret, '## Todo\n## Done\n- [x] Secret\n- [x] B\n- [x] C\n');
+    GLib.unlink(`${root}/boards/linked.md`);
+    Gio.File.new_for_path(`${root}/boards/linked.md`).make_symbolic_link(secret, null);
+    await wait(2500);
+    check(!JSON.stringify(T._mind.history).includes('linked'), 'a link among the boards is not read');
+    GLib.unlink(`${root}/boards/linked.md`);
+    GLib.unlink(secret);
+    T._go({board: 'cat-test'});
+    await wait(1500);
+    check(dashboard.active?.board?.name === 'cat-test', `its own board opened (${dashboard.active?.board?.name})`);
+    dashboard.close();
+    await wait(1000);
+
     // a shared and a recorded screen, by the same door real programs use
     T._settings.set_boolean('in-pictures', false);
     const bus = Gio.DBus.session, name = 'org.gnome.Mutter.RemoteDesktop';
@@ -375,6 +392,12 @@ export async function catdue({note, wait, shot}) {
     await call(path, `${name}.Session`, 'Start', null);
     await wait(700);
     check(!c.hit.mapped, 'not on a shared screen');
+    T._settings.set_boolean('in-pictures', true);
+    await wait(900);
+    check(c.hit.mapped, 'allowed in pictures meanwhile: there at once');
+    T._settings.set_boolean('in-pictures', false);
+    await wait(300);
+    check(!c.hit.mapped, 'and gone at once');
     await call(path, `${name}.Session`, 'Stop', null);
     await wait(1200);
     check(c.hit.mapped, 'back when that ends');
@@ -408,13 +431,13 @@ export async function catedge({note, wait}) {
 
     // away while a card falls due
     T._set('away', 'Nobody here');
-    T.tell('due', {text: 'Due now: Call Ana', due: true});
+    T.tell('due', {text: 'Due now: Call Ana'});
     await wait(800);
     check(!T._trip, 'nobody here: it waits');
     T._set('away', null);
     check(await until(() => T._trip), 'back: it brings the card');
     check(!x11 || ours().every(([w]) => w < 700 * scale) && ours().length === 1, `up there only the note takes clicks (${JSON.stringify(ours())})`);
-    T.tell('due', {text: 'Due now: second', due: true});
+    T.tell('due', {text: 'Due now: second'});
     await until(() => T._trip?.note.opacity === 255);
     T._trip?.end();
     check(await until(() => T._trip && T._trip.note.child.text.includes('second'), 80), 'and one that came meanwhile, after it');

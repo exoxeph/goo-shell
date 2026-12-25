@@ -52,20 +52,15 @@ test('it melts away when told, wherever it was', () => {
     run(guest, toy, 3);
     assert.ok(guest.gone && guest.x === x);
 });
-test('its picture never jumps', () => {
+test('it never turns with a jump', () => {
     const guest = new Guest(1000, 1000, S), toy = toyAt(1500, 1300);
     let was = null, worst = 0;
     run(guest, toy, 12, t => {
         if (t > 9)
             guest.leave();
         const p = guest.pose();
-        if (was) {
-            for (const k of ['yaw', 'bodyx', 'bodyy', 'lie', 'melt'])
-                if (Number.isFinite(p[k]) && Number.isFinite(was[k])) {
-                    const d = p[k] - was[k];
-                    worst = Math.max(worst, Math.abs(k === 'yaw' ? Math.atan2(Math.sin(d), Math.cos(d)) : 0));
-                }
-        }
+        if (was)
+            worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(p.yaw - was.yaw), Math.cos(p.yaw - was.yaw))));
         was = p;
     });
     assert.ok(worst < 0.6, `${worst}`);

@@ -32,7 +32,12 @@ export class TaskbarCat {
         this.actor = new St.Widget({name: 'gooCat', layout_manager: new Clutter.FixedLayout()});
         Main.layoutManager.addChrome(this.actor, {trackFullscreen: true, ...clicks(false)});
         this._home = new Home(() => this.sync());
-        this._hide = new Hide((why, on) => this.away(why, on && !settings.get_boolean('in-pictures')));
+        const taken = new Set(), hide = why => this.away(why, taken.has(why) && !settings.get_boolean('in-pictures'));
+        this._hide = new Hide((why, on) => {
+            taken[on ? 'add' : 'delete'](why);
+            hide(why);
+        });
+        this._signals.on(settings, 'changed::in-pictures', () => ['picture', 'recording', 'sharing'].forEach(hide));
         this._signals.on(Main.overview, 'showing', () => this.away('overview', true));
         this._signals.on(Main.overview, 'hidden', () => this.away('overview', false));
         this._signals.on(this.actor, 'notify::visible', () => this.available && this.onShown());
@@ -48,6 +53,11 @@ export class TaskbarCat {
 
     get hidden() {
         return this._why.size > 0 || !this.actor.visible;
+    }
+
+    /** Whether it has a place on a bar that can be seen, also while it is out. */
+    get there() {
+        return !this.hidden && this._x !== null;
     }
 
     get hit() {

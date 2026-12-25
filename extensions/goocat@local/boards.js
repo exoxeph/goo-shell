@@ -16,17 +16,20 @@ export const openCards = (board, kit) => all(board, kit).filter(({card, column})
 /** [{kind: 'started' | 'finished' | 'cleared', title}], in that order. */
 export function diffBoards(before, after, kit) {
     const was = new Map(all(before, kit).map(each => [each.key, each])), found = [];
+    const current = all(after, kit);
     let last = null;
-    for (const {card, column, key} of all(after, kit)) {
+    for (const {card, column, key} of current) {
         const old = was.get(key), now = !!kit.working(card), then = !!old && !!kit.working(old.card);
+        const done = !!old && !closed(old.card, old.column) && closed(card, column);
         if (now && !then)
             found.push({kind: 'started', title: title(card, kit)});
-        else if (then && !now && finished(card, column))
+        else if (done || (then && !now && finished(card, column)))
             found.push({kind: 'finished', title: title(card, kit)});
-        if (old && !closed(old.card, old.column) && closed(card, column))
+        if (done)
             last = title(card, kit);
     }
-    if (last && all(after, kit).length > 2 && !openCards(after, kit).length)
+    // one or two cards are no board to celebrate
+    if (last && current.length > 2 && current.every(({card, column}) => closed(card, column)))
         return [{kind: 'cleared', title: last}];
     return found;
 }

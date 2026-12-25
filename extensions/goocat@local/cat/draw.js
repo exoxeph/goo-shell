@@ -99,11 +99,6 @@ export function bones(p, look) {
     return {groups, depth, head, skull, frame, screen, pelvis, chest, flat};
 }
 
-function away(piece, x, y) {
-    const [x1, y1, r1, x2, y2, r2] = piece, dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy;
-    const t = l < 1e-6 ? 0 : max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / l));
-    return hypot(x - x1 - dx * t, y - y1 - dy * t) - r1 - (r2 - r1) * t;
-}
 const JOIN = 3;             // how far two pieces reach for each other
 const FAR = 1e3, CELL = 1.5;
 const join = (a, b) => {
@@ -126,12 +121,15 @@ function sample(groups, room) {
             continue;
         const v = new Float32Array(w * h).fill(FAR);
         for (const piece of groups[name]) {         // only near the piece: further out it changes nothing we draw
-            const [a, b, r, c, d, s] = piece, big = max(r, s) + reach;
+            const [a, b, r, c, d, s] = piece, big = max(r, s) + reach, dx = c - a, dy = d - b, l = dx * dx + dy * dy;
             const i0 = max(0, floor((min(a, c) - big - x0) / CELL)), i1 = min(w - 1, ceil((max(a, c) + big - x0) / CELL));
             const j0 = max(0, floor((min(b, d) - big - y0) / CELL)), j1 = min(h - 1, ceil((max(b, d) + big - y0) / CELL));
             for (let j = j0; j <= j1; j++) {
-                for (let i = i0; i <= i1; i++)
-                    v[j * w + i] = join(v[j * w + i], away(piece, x0 + i * CELL, y0 + j * CELL));
+                const y = y0 + j * CELL;
+                for (let i = i0; i <= i1; i++) {
+                    const x = x0 + i * CELL, t = l < 1e-6 ? 0 : max(0, min(1, ((x - a) * dx + (y - b) * dy) / l));
+                    v[j * w + i] = join(v[j * w + i], hypot(x - a - dx * t, y - b - dy * t) - r - (s - r) * t);
+                }
             }
         }
         fields[name] = {x0, y0, w, h, v};
@@ -162,19 +160,16 @@ export function outline({x0, y0, w, h, v}, level) {
             const a = v[j * w + i] < level, b = v[j * w + i + 1] < level, c = v[(j + 1) * w + i + 1] < level, d = v[(j + 1) * w + i] < level;
             if (a === b && b === c && c === d)
                 continue;
-            const top = () => cut(i, j, 0), right = () => cut(i + 1, j, 1), bottom = () => cut(i, j + 1, 0), left = () => cut(i, j, 1);
             // inside is always on the same hand, so every side is left once and entered once
             const out = [], into = [];
-            if (a !== b) (a ? out : into).push(top());
-            if (b !== c) (b ? out : into).push(right());
-            if (c !== d) (c ? out : into).push(bottom());
-            if (d !== a) (d ? out : into).push(left());
-            if (out.length === 1) {
-                next.set(into[0], out[0]);
-            } else {                        // a saddle: cut the two inside corners apart
-                next.set(a ? left() : top(), a ? top() : right());
-                next.set(a ? right() : bottom(), a ? bottom() : left());
-            }
+            if (a !== b) (a ? out : into).push(cut(i, j, 0));
+            if (b !== c) (b ? out : into).push(cut(i + 1, j, 1));
+            if (c !== d) (c ? out : into).push(cut(i, j + 1, 0));
+            if (d !== a) (d ? out : into).push(cut(i, j, 1));
+            if (out.length === 2 && a)      // a saddle: cut the two inside corners apart
+                into.reverse();
+            for (let k = 0; k < out.length; k++)
+                next.set(into[k], out[k]);
         }
     }
     const loops = [];

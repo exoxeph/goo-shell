@@ -13,8 +13,8 @@ export class Guest {
         this._cat = new Cat(x, y, scale);
         this._cat.move = 'sit';
         this._perch = new Perch('gone');
-        this._perch.hold('sit');
-        this._playing = this.gone = false;
+        this._perch.hold('sit');        // null while it plays
+        this.gone = false;
         this._yaw = 0;
         this._left = BATS;
     }
@@ -27,7 +27,7 @@ export class Guest {
 
     /** Settled beside the ball: the next frame would look the same. */
     get still() {
-        return this.gone || (this._playing && !!this._settled);
+        return this.gone || (!this._perch && !!this._settled);
     }
 
     /** The ball was thrown or picked up. */
@@ -40,7 +40,7 @@ export class Guest {
     leave() {
         if (this._leaving)
             return;
-        const from = this._playing ? this._cat._raw() : null;
+        const from = this._perch ? null : this._cat._raw();
         if (from) {
             this._perch = new Perch('sit');
             this._yaw = near(this._cat.yaw);
@@ -49,19 +49,17 @@ export class Guest {
         if (from)
             this._perch.take(from);
         this._leaving = true;
-        this._playing = false;
     }
 
     tick(dt, toy) {
         if (this.gone)
             return;
-        if (!this._playing) {
+        if (this._perch) {
             this._perch.tick(dt);
             this._yaw *= Math.max(0, 1 - dt * 6);
             if (this._leaving) {
                 this.gone = this._perch.still;
             } else if (this._perch.still) {
-                this._playing = true;
                 this._perch = null;
             }
             return;
@@ -90,9 +88,9 @@ export class Guest {
     }
 
     pose() {
-        if (this._playing)
+        if (!this._perch)
             return this._cat.pose();
-        const p = {...this._perch.pose()};
+        const p = this._perch.pose();
         p.yaw = (p.yaw ?? 0) + this._yaw;
         return p;
     }

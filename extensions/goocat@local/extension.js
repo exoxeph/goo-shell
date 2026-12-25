@@ -27,12 +27,13 @@ const waiting = [];
 
 export default class GooCat extends Extension {
     enable() {
-        this.disable();         // GNOME's rounds of restarts can overlap: on twice, or off twice
+        if (this.cat)           // GNOME's rounds of restarts can overlap: on twice, or off twice
+            return;
         this._settings = this.getSettings();
         this._mind = new Mind(this._settings.get_string('history'));
         this.cat = new TaskbarCat(this._settings, {menu: (source, low) => this._open(source, low)});
         this.cat.onShown = () => this._shown();
-        this.cat.onAway = hidden => hidden && (this._trip?.destroy(), this._recall());
+        this.cat.onAway = hidden => hidden && (this._trip?.destroy(), this.menu?.destroy(), this._recall());
         this._senses = new Senses(this._settings, {set: (...a) => this._set(...a), tell: (...a) => this.tell(...a)});
         this._eyes();
         // the wallpaper's colour is worked out a moment after the picture changed
@@ -62,7 +63,12 @@ export default class GooCat extends Extension {
     /** Whether the cat shows this kind of thing right now, so that nobody else has to: 'coding', 'laptop' or 'you'. */
     minds(kind) {
         const awake = !['asleep', 'offline', 'hot', 'quiet'].some(state => this._mind.has(state));
-        return awake && (kind === 'you' ? !this.cat.hidden : this.cat.available && this._settings.get_boolean(kind));
+        return awake && (kind === 'you' ? this.cat.there : this.cat.available && this._settings.get_boolean(kind));
+    }
+
+    /** Whether it has just played for `event`: for whoever would show it otherwise. */
+    showed(event) {
+        return this._played?.event === event && Date.now() - this._played.at < 2000;
     }
 
     /** Something is being looked up, until told it is over. */
@@ -100,16 +106,14 @@ export default class GooCat extends Extension {
     play(parent, toy, unit, done) {
         if (!St.Settings.get().enable_animations)
             return null;
-        const visit = {wake: () => visit.of?.wake(), end: () => (visit.over = true, visit.of ? visit.of.destroy() : this.giveBack())};
+        const visit = {wake: () => visit.of?.wake(), end: () => visit.of ? visit.of.destroy() : this.giveBack()};
         const finish = () => {
-            visit.over = true;
             this._visit = null;
             this.giveBack();
             done();
         };
         const came = this.lend(() => {
-            if (!visit.over)
-                visit.of = this._visit = new Visit(parent, toy, unit, () => this.cat?.look ?? LOOKS.ink, finish);
+            visit.of = this._visit = new Visit(parent, toy, unit, () => this.cat?.look ?? LOOKS.ink, finish);
         }, () => visit.of ? visit.of.destroy() : finish());
         return came ? visit : null;
     }
@@ -145,12 +149,12 @@ export default class GooCat extends Extension {
         const move = this._mind.tell(event, what);
         if (what.text)
             this._settings.set_string('history', JSON.stringify(this._mind.history));
-        if (move === 'due' || (what.due && !this._mind.has('quiet') && !this._mind.has('asleep')))
+        if (event === 'due')            // whatever else is going on: this was asked for
             this._bring(what);
         else if (move === 'load')
             this._begin();
-        else if (move)
-            this.cat.play(move);
+        else if (move && this.cat.play(move))
+            this._played = {event, at: Date.now()};
     }
 
     _begin() {
@@ -162,14 +166,26 @@ export default class GooCat extends Extension {
 
     // Up to the island with it; if that cannot be seen now (a film, a call, nobody here), when it can.
     _bring(what) {
+        if (this._mind.has('quiet') || this._mind.has('asleep') || !this._settings.get_boolean('reminders'))
+            return;
+        const wait = () => waiting.push({...what, at: what.at ?? Date.now()});
         const here = !this._mind.has('away') && this.cat.leave(() => {
-            this._trip = new Trip({look: () => this.cat.look, text: what.text, act: () => this._go(what.open), done: () => {
+            if (this.cat.hidden) {      // since it set out
+                wait();
+                return this.cat.home();
+            }
+            this._trip = new Trip({look: () => this.cat.look, text: this._private ? 'A card is due' : what.text, act: () => this._go(what.open), done: () => {
                 this._trip = null;
                 this.cat?.home();
             }});
         });
         if (!here)
-            waiting.push({...what, at: what.at ?? Date.now()});
+            wait();
+    }
+
+    // the dashboard hides its cards on a shared screen, and so does the cat, should it be shown there at all
+    get _private() {
+        return other('deskwidgets@local')?.dashboard?.hidden === true;
     }
 
     _shown() {
@@ -190,7 +206,14 @@ export default class GooCat extends Extension {
         else if (open?.code)
             other('codepulse@local')?._button?.menu.open();
         else if (open?.board)
-            other('deskwidgets@local')?.dashboard.open();
+            this._board(open.board);
+    }
+
+    _board(name) {
+        const dashboard = other('deskwidgets@local')?.dashboard;
+        dashboard?.open();
+        dashboard?.page(0);
+        dashboard?.active?.board?.select(name);
     }
 
     async _eyes() {
@@ -209,7 +232,7 @@ export default class GooCat extends Extension {
 
     _open(source, low) {
         const {history, why} = this._mind, now = Date.now(), asleep = this._mind.has('asleep');
-        const rows = history.slice(0, 5).map(({text, at, open}) => ({text: `${text}  ·  ${ago(at, now)}`, act: () => this._go(open)}));
+        const rows = history.slice(0, 5).map(({text, at, open}) => ({text: `${this._private ? 'Hidden on a shared screen' : text}  ·  ${ago(at, now)}`, act: () => this._go(open)}));
         this.menu?.destroy();
         this.menu = openMenu(source, low, [
             ...why ? [{text: why}] : [],

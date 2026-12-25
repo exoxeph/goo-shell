@@ -8,8 +8,6 @@ import {Guest} from './guest.js';
 const BORED = 12000;        // ms beside a ball that lies still
 
 export class Visit {
-    drawn = 0;
-
     /** `toy`: {x, y, r, held, still, room, push(vx, vy)} in `parent`'s pixels. `done()` once it is gone. */
     constructor(parent, toy, unit, look, done) {
         const {x, y, room} = toy, side = x - room.x > room.width / 2 ? -1 : 1;
@@ -19,10 +17,7 @@ export class Visit {
         const inside = (v, from, size, edge) => Math.max(from + edge, Math.min(from + size - edge, v));
         this.guest = new Guest(inside(x + side * 170 * unit, room.x, room.width, 50 * unit),
             inside(y + 20 * unit, room.y, room.height, 60 * unit), unit);
-        this.actor = picture(() => {
-            this.drawn++;
-            return {...this.guest.pose(), sunk: this.guest.sunk};
-        }, look, unit);
+        this.actor = picture(() => Object.assign(this.guest.pose(), {sunk: this.guest.sunk}), look, unit);
         this.actor.reactive = false;
         this.actor.name = 'gooCatGuest';
         parent.add_child(this.actor);
@@ -41,13 +36,6 @@ export class Visit {
         this._clock.start();
     }
 
-    leave() {
-        this._timer && GLib.source_remove(this._timer);
-        this._timer = 0;
-        this.guest.leave();
-        this._clock.start();
-    }
-
     _put() {
         this.actor.set_position(Math.round(this.guest.x - WIDE / 2 * this._unit), Math.round(this.guest.y - FLOOR * this._unit));
     }
@@ -62,7 +50,8 @@ export class Visit {
             this._clock.stop();
             this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BORED, () => {
                 this._timer = 0;
-                this.leave();
+                this.guest.leave();
+                this._clock.start();
                 return GLib.SOURCE_REMOVE;
             });
         }

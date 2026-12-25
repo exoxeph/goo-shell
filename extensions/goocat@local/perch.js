@@ -48,7 +48,6 @@ const OWN = {
     fall: {seconds: 2.9, at: fall},
     tap: {seconds: 1.4, at: tap},
     perk: {seconds: 1.3, at: perk},
-    load: {seconds: 2.6, loop: true, at: MOVES.load.at},
 };
 const moveOf = name => OWN[name] ?? MOVES[name] ?? null;
 const near = d => Math.atan2(Math.sin(d), Math.cos(d));
@@ -184,8 +183,8 @@ export class Perch {
     }
 
     _raw() {
-        const now = this.move ? {...moveOf(this.move).at(Math.min(1, this._t))}
-            : this.held === 'load' ? OWN.load.at(this._t) : HOLDS[this.held];
+        const now = this.move ? moveOf(this.move).at(Math.min(1, this._t))
+            : this.held === 'load' ? MOVES.load.at(this._t) : HOLDS[this.held];
         return this._blend < 1 ? mix(this._from, now, smooth(this._blend), true) : now;
     }
 
