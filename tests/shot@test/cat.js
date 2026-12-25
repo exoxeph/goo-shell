@@ -239,7 +239,7 @@ export async function catwork({note, wait, shot}) {
     await shot('cat-7-failed');
     await wait(2500);
     say([run(3, 'positive')]);
-    check(c.perch.move === 'purr' || c.perch.held === 'sit', 'fixed again');
+    check(['roll', 'perk'].includes(c.perch.move), `fixed again: it is pleased (${c.perch.move}, ${c.perch.held})`);
     await wait(4000);
     T._open(c.hit, true);
     await wait(700);

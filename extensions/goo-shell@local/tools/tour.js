@@ -1,6 +1,7 @@
 // The first look round: the screen dims except for one real thing, and a card says what it is for. The cat, if it is on,
 // stands on the card and points, until it is its own turn to be shown.
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -136,9 +137,10 @@ export class Tour {
             this.close();
     }
 
-    _show(at) {
+    _show(at, tries = 4) {
         if (at < 0 || !this._actor)
             return;
+        this._forget();
         this._at = at;
         const step = this._steps[at], s = this._scale, {x: ox, y: oy, width, height} = this._monitor;
         if (step.id === 'cat' && this._lent)
@@ -148,6 +150,14 @@ export class Tour {
             found = step.find();
         } catch {
             // gone since: told without showing it
+        }
+        // it may be on its way home from this very card
+        if (!found && step.id === 'cat' && tries) {
+            this._wait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+                this._wait = 0;
+                this._show(at, tries - 1);
+                return GLib.SOURCE_REMOVE;
+            });
         }
         this._title.text = step.title;
         this._text.text = step.text;
@@ -181,6 +191,12 @@ export class Tour {
         }
         this._point();
         this._next.grab_key_focus();
+    }
+
+    _forget() {
+        if (this._wait)
+            GLib.source_remove(this._wait);
+        this._wait = 0;
     }
 
     _lay(t) {
@@ -243,6 +259,7 @@ export class Tour {
         if (!actor)
             return;
         this._actor = null;
+        this._forget();
         this._clock.stop();
         this._clock = null;
         Main.layoutManager.disconnect(this._monitors);

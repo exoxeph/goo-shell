@@ -53,6 +53,10 @@ export async function guidenew({note, wait, shot}) {
     await wait(2500);
     const tour = T.tour, stage = [0, 0, global.stage.width, global.stage.height], seen = [];
     for (let i = 0; i < 12 && tour._actor; i++) {
+        if (tour._steps[tour._at].id === 'cat') {
+            await until(wait, () => tour._hole, 10);
+            await wait(500);
+        }
         const step = tour._steps[tour._at], card = rectOf(tour._card), hole = tour._hole;
         const inside = card[0] >= 0 && card[1] >= 0 && card[2] <= stage[2] && card[3] <= stage[3];
         check(inside && (!hole || apart(card, hole)), `${step.id}: the card is on screen and beside it (${hole ? 'shown' : 'told'}; ${card.map(Math.round)} / ${hole})`);
