@@ -160,24 +160,24 @@ export async function catroom({note, wait, shot}) {
     const dark = async () => {
         const stream = Gio.MemoryOutputStream.new_resizable();
         let seen = false;
-        const look = global.stage.connect('before-paint', () => (seen ||= T.cat._stage.mapped));
+        const look = global.stage.connect('before-paint', () => (seen ||= T.cat.hit.mapped));
         await new Promise(done => new Shell.Screenshot().screenshot(false, stream, () => done()));
-        seen ||= T.cat._stage.mapped;
+        seen ||= T.cat.hit.mapped;
         global.stage.disconnect(look);
         return seen;
     };
     check(await dark() === false, 'not there while a program takes a picture');
     await wait(1000);
-    check(T.cat._stage.mapped, 'back a moment later');
+    check(T.cat.hit.mapped, 'back a moment later');
     let during = true;
     const real = Main.screenshotUI._shooter?.constructor;
     Main.screenshotUI.open().catch(e => note('ui ' + e));
-    during = T.cat._stage.mapped;
+    during = T.cat.hit.mapped;
     await wait(1500);
-    check(!T.cat._stage.mapped, `not there in GNOME’s screenshot tool (${during}, ${real?.name})`);
+    check(!T.cat.hit.mapped, `not there in GNOME’s screenshot tool (${during}, ${real?.name})`);
     Main.screenshotUI.close(true);
     await wait(1500);
-    check(T.cat._stage.mapped, 'back when the tool is closed');
+    check(T.cat.hit.mapped, 'back when the tool is closed');
     T._settings.set_boolean('in-pictures', true);
 
 }
@@ -202,9 +202,9 @@ export async function catlock({note, wait, shot}) {
     await wait(3000);
     GLib.source_remove(T.cat._blink);
     T.cat._blink = 0;
-    const before = T.cat.drawn;
+    const before = T.cat.figure.drawn;
     await wait(15000);
-    check(T.cat.drawn === before && !T.cat._ticker, `nothing drawn in 15 s of sitting (${T.cat.drawn - before})`);
+    check(T.cat.figure.drawn === before && !T.cat.figure.busy, `nothing drawn in 15 s of sitting (${T.cat.figure.drawn - before})`);
     const ext = Main.extensionManager;
     ext.disableExtension('goocat@local');
     await wait(1200);
@@ -214,3 +214,139 @@ export async function catlock({note, wait, shot}) {
     check(globalThis.__goocatTest?.cat.available, 'switched on again');
 }
 
+// What it notices, with the real add-ons and made-up numbers in them.
+export async function catwork({note, wait, shot}) {
+    const {check} = await begin({note, wait}), T = globalThis.__goocatTest, {cat: c} = T;
+    const ext = uuid => Main.extensionManager.lookup(uuid)?.stateObj;
+    const spikes = [], parasite = globalThis.__parasiteTest;
+    note(`info parasite test hook ${!!parasite}`);
+
+    // builds
+    const engine = ext('codepulse@local')._engine;
+    const run = (id, tone) => ({id: `r${id}`, runId: id, tone, repo: 'me/shop', title: 'tests', detail: 'main', yours: true, counts: tone === 'negative',
+        updatedAt: `2026-12-25T10:0${id}:00Z`, url: 'https://example.com/run', kind: 'run'});
+    const say = actions => {
+        engine.everLoaded = true;
+        engine.sections = {...engine.sections, actions};
+        engine._emit('changed', 'all');
+    };
+    say([run(1, 'positive')]);
+    check(!c.perch.move, 'the first look at the builds is old news');
+    say([run(2, 'negative'), run(1, 'positive')]);
+    check(c.perch.move === 'fall', `a failed build: it falls (${c.perch.move})`);
+    check(T.minds('coding'), 'and the island leaves that to the cat');
+    await wait(1700);
+    await shot('cat-7-failed');
+    await wait(2500);
+    say([run(3, 'positive')]);
+    check(c.perch.move === 'purr' || c.perch.held === 'sit', 'fixed again');
+    await wait(4000);
+    T._open(c.hit, true);
+    await wait(700);
+    await shot('cat-8-what-happened');
+    check(T._mind.history.map(h => h.text).join('|') === 'Fixed in shop: tests|Build failed in shop: tests', `the menu knows why (${T._mind.history.map(h => h.text)})`);
+    T.menu.close();
+    await wait(1000);
+
+    // Do Not Disturb, for real
+    const dnd = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
+    dnd.set_boolean('show-banners', false);
+    await wait(1800);
+    check(c.perch.held === 'sleep' && c.perch.still, 'Do Not Disturb: it sleeps');
+    say([run(4, 'negative')]);
+    check(!c.perch.move && T._mind.history.length === 3 && !T.minds('coding'), 'a failure then is only noted, and the island may show it');
+    await shot('cat-9-sleeps');
+    dnd.set_boolean('show-banners', true);
+    await wait(1500);
+
+    // sleeping for the day, through its setting
+    T._settings.set_int64('asleep-until', Math.floor(Date.now() / 1000) + 3);
+    await wait(500);
+    check(c.perch.held === 'sleep', 'asleep for today');
+    await wait(5500);
+    check(c.perch.held !== 'sleep', 'and it wakes when that is over');
+
+    // heat: the real add-on's listeners, made-up degrees
+    const stats = ext('barstats@local');
+    GLib.source_remove(stats._timer);
+    const feed = async (temperature, seconds) => {
+        for (let s = 0; s < seconds; s += 2) {
+            for (const tell of stats._listeners)
+                tell({temperature});
+            await wait(2000);
+        }
+    };
+    await feed('97°C', 24);
+    check(c.perch.held === 'puddle', `hot: a puddle (${c.perch.held})`);
+    await wait(500);
+    await shot('cat-10-hot');
+    await feed('70°C', 14);
+    check(!['puddle', 'flat'].includes(c.perch.held), `cooled down (${c.perch.held})`);
+    stats._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => GLib.SOURCE_CONTINUE);
+}
+
+// Cards on a real board file, a reminder up at the island, a shared and a recorded screen.
+export async function catdue({note, wait, shot}) {
+    const {check} = await begin({note, wait}), T = globalThis.__goocatTest, {cat: c} = T;
+    const root = Main.extensionManager.lookup('deskwidgets@local').stateObj.dashboard.root;
+    const write = text => GLib.file_set_contents(`${root}/boards/cat-test.md`, `---\nkanban-plugin: board\n---\n\n${text}`);
+    GLib.mkdir_with_parents(`${root}/boards`, 0o700);
+    const id = n => `  <!-- card: 00000000-0000-0000-0000-00000000000${n} -->\n`;
+    const old = `- [x] A\n${id(8)}- [x] B\n${id(9)}`, stamp = GLib.DateTime.new_now_local().format('%Y-%m-%dT%H:%M');
+    write(`## Todo\n- [ ] Fix login\n${id(1)}\n## Doing\n\n## Done\n${old}`);
+    await wait(2500);
+    write(`## Todo\n\n## Doing\n- [/] Fix login @working(Claude ${stamp})\n${id(1)}\n## Done\n${old}`);
+    await wait(1800);
+    check(c.perch.held === 'load', `an agent takes a card (${c.perch.held})`);
+    await shot('cat-11-working');
+    await wait(4500);
+    check(c.perch.held !== 'load', 'only briefly');
+    write(`## Todo\n\n## Doing\n\n## Done\n${old}- [x] Fix login\n${id(1)}`);
+    for (let i = 0; i < 12 && !c.perch.move; i++)
+        await wait(250);
+    check(T._mind.history[0]?.text === 'Everything on cat-test is done' && !!c.perch.move, `the last card: a happy roll (${c.perch.move}, ${T._mind.history[0]?.text})`);
+    await wait(3000);
+
+    // due in a moment
+    const minute = GLib.DateTime.new_now_local().format('%Y-%m-%d} @@{%H:%M');
+    write(`## Todo\n- [ ] Call Ana @{${minute}}\n${id(2)}\n## Done\n${old}`);
+    await wait(2800);
+    check(!c.available && !!T._trip, 'a card falls due: it left the bar');
+    await wait(1800);
+    const [x, y] = T._trip.note.get_transformed_position(), w = T._trip.note.width, m = Main.layoutManager.primaryMonitor;
+    check(Math.abs(x + w / 2 - m.width / 2) < 4 && y < m.height / 4, `it is under the island (${Math.round(x)}, ${Math.round(y)})`);
+    await shot('cat-12-due');
+    await wait(10000);
+    check(!T._trip && c.available, 'said its piece and went home');
+    write(`## Todo\n- [ ] Call Ana @{${minute}}\n${id(2)}- [ ] New one\n${id(3)}\n## Done\n${old}`);
+    await wait(2500);
+    check(!T._trip, 'told once, not twice');
+
+    // a shared and a recorded screen, by the same door real programs use
+    T._settings.set_boolean('in-pictures', false);
+    const bus = Gio.DBus.session, name = 'org.gnome.Mutter.RemoteDesktop';
+    const call = (path, face, method, args) => new Promise((done, fail) => bus.call(name, path, face, method, args, null, 0, 5000, null, (_, r) => {
+        try {
+            done(bus.call_finish(r).recursiveUnpack());
+        } catch (e) {
+            fail(e);
+        }
+    }));
+    const [path] = await call('/org/gnome/Mutter/RemoteDesktop', name, 'CreateSession', null);
+    await call(path, `${name}.Session`, 'Start', null);
+    await wait(700);
+    check(!c.hit.mapped, 'not on a shared screen');
+    await call(path, `${name}.Session`, 'Stop', null);
+    await wait(1200);
+    check(c.hit.mapped, 'back when that ends');
+    // the test desktop has no PipeWire to record with: GNOME's own flag for it
+    const ui = Main.screenshotUI;
+    ui._screencastInProgress = true;
+    ui.notify('screencast-in-progress');
+    await wait(300);
+    check(!c.hit.mapped, 'not in a recording');
+    ui._screencastInProgress = false;
+    ui.notify('screencast-in-progress');
+    await wait(900);
+    check(c.hit.mapped, 'back when that ends');
+}

@@ -1,37 +1,207 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {TaskbarCat} from './cat.js';
+import {Figure, picture} from './figure.js';
 import {openMenu} from './menu.js';
+import {Mind, ago} from './mind.js';
+import {HOLDS} from './perch.js';
+import {Senses} from './senses.js';
+import {Trip} from './trip.js';
+
+const BRIEFLY = 4;      // seconds it shows that something has begun
+const other = uuid => {
+    const ext = Main.extensionManager.lookup(uuid);
+    return ext?.state === 1 ? ext.stateObj : null;
+};
+
+// The lock screen turns this off. Turning on again afterwards is then known to be an unlock.
+let wasLocked = false;
 
 export default class GooCat extends Extension {
     enable() {
         this._settings = this.getSettings();
+        this._mind = new Mind(this._settings.get_string('history'));
+        this._waiting = null;
         this.cat = new TaskbarCat(this._settings, {menu: (source, low) => this._open(source, low)});
+        this.cat.onShown = () => this._shown();
+        this.cat.onAway = hidden => hidden && (this._trip?.destroy(), this._guest?.());
+        this._senses = new Senses(this._settings, {set: (...a) => this._set(...a), tell: (...a) => this.tell(...a)});
+        this._eyes();
+        this._changed = [this._settings.connect('changed::wallpaper-eyes', () => this._eyes())];
+        if (wasLocked) {
+            wasLocked = false;
+            // asleep as you left it, until it has seen you
+            this._set('away', 'Nobody here');
+            this._after('wake', 3000, () => {
+                this._set('away', null);
+                this.tell('back');
+            });
+        }
         if (GLib.getenv('SHOT_OUT'))
             globalThis.__goocatTest = this;
     }
 
+    // ── what others may ask of it ───────────────────────────────────────────
+
+    /** Whether the cat shows this kind of thing right now, so that nobody else has to: 'coding', 'laptop' or 'you'. */
+    minds(kind) {
+        const awake = !['asleep', 'offline', 'hot', 'quiet'].some(state => this._mind.has(state));
+        return awake && (kind === 'you' ? !this.cat.hidden : this.cat.available && this._settings.get_boolean(kind));
+    }
+
+    /** Something is being looked up, until told it is over. */
+    busy(on) {
+        this._set('busy', on ? 'Looking…' : null);
+        if (on)
+            this._after('busy', 12000, () => this.busy(false));
+    }
+
+    /** A cat of your own to stand somewhere. Yours to destroy. */
+    make(unit, held = 'gone') {
+        const figure = new Figure(unit, () => this.cat?.look);
+        figure.hold(held);
+        return figure;
+    }
+
+    /** A still picture of it asleep. */
+    napping(unit) {
+        const {look} = this.cat;
+        return picture(() => ({...HOLDS.sleep, yaw: -0.35}), () => look, unit);
+    }
+
+    /** It leaves the bar; `then` runs once it is gone. `recall` is called should it have to stop. False when it cannot come. */
+    lend(then, recall) {
+        if (!['sit', 'alert', 'flat', 'drowsy'].includes(this._mind.hold) || !this.cat.leave(then))
+            return false;
+        this._guest = recall;
+        return true;
+    }
+
+    giveBack() {
+        this._guest = null;
+        this.cat?.home();
+    }
+
+    // ── what it makes of things ─────────────────────────────────────────────
+
+    _set(state, why) {
+        if (!this._mind.set(state, why))
+            return;
+        this.cat.hold(this._mind.hold);
+        if (['asleep', 'offline', 'hot', 'quiet'].includes(state) && why)
+            this._guest?.();
+    }
+
+    tell(event, what = {}) {
+        const move = this._mind.tell(event, what);
+        if (what.text)
+            this._settings.set_string('history', JSON.stringify(this._mind.history));
+        if (move === 'due' || (what.due && !this._mind.has('quiet') && !this._mind.has('asleep')))
+            this._bring(what);
+        else if (move === 'load')
+            this._begin();
+        else if (move)
+            this.cat.play(move);
+    }
+
+    _begin() {
+        if (!this.cat.available)
+            return;
+        this._set('busy', 'Something has begun');
+        this._after('busy', BRIEFLY * 1000, () => this.busy(false));
+    }
+
+    // Up to the island with it; if that cannot be seen now (a film, a call, nobody here), when it can.
+    _bring(what) {
+        const here = !this._mind.has('away') && this.cat.leave(() => {
+            this._trip = new Trip({look: () => this.cat.look, text: what.text, act: () => this._go(what.open), done: () => {
+                this._trip = null;
+                this.cat?.home();
+            }});
+        });
+        this._waiting = here ? null : {...what, at: Date.now()};
+    }
+
+    _shown() {
+        const what = this._waiting;
+        if (!what || this._mind.has('away'))
+            return;
+        this._waiting = null;
+        if (Date.now() - what.at < 2 * 3600 * 1000)
+            this._after('bring', 1500, () => this._bring(what));
+    }
+
+    _go(open) {
+        if (open?.url)
+            Gio.AppInfo.launch_default_for_uri(open.url, global.create_app_launch_context(0, -1));
+        else if (open?.code)
+            other('codepulse@local')?._button?.menu.open();
+        else if (open?.board)
+            other('deskwidgets@local')?.dashboard.open();
+    }
+
+    async _eyes() {
+        const looks = this._settings.get_boolean('wallpaper-eyes') ? other('deskwidgets@local')?.looks : null;
+        const color = await looks?.accent?.().catch(() => null);
+        if (!this.cat)
+            return;
+        if (/^#[0-9a-f]{6}$/i.test(color ?? ''))
+            this.cat.look.eye = color;
+        else
+            this.cat.look.eye = '#f7f7f2';
+        this.cat.figure?.redraw();
+    }
+
+    // ── its menu ────────────────────────────────────────────────────────────
+
     _open(source, low) {
+        const {history, why} = this._mind, now = Date.now(), asleep = this._mind.has('asleep');
+        const rows = history.slice(0, 5).map(({text, at, open}) => ({text: `${text}  ·  ${ago(at, now)}`, act: () => this._go(open)}));
         this.menu?.destroy();
         this.menu = openMenu(source, low, [
-            {text: 'Nothing happened yet'},
+            ...why ? [{text: why}] : [],
+            {text: rows.length ? 'What happened?' : 'Nothing happened yet'},
+            ...rows,
             null,
-            {text: 'Sleep for today', act: () => this.cat.hold('sleep')},
-            {text: 'Cat settings…', act: () => this._openSettings()},
+            {text: asleep ? 'Wake up' : 'Sleep for today', act: () => this._settings.set_int64('asleep-until', asleep ? 0 : tomorrow())},
+            {text: 'Cat settings…', act: () => other('goo-shell@local')?.tools?.openSettings('home')},
         ], () => (this.menu = null));
     }
 
-    _openSettings() {
-        Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools?.openSettings('home');
+    _after(name, ms, fn) {
+        this._timers ??= new Map();
+        this._timers.has(name) && GLib.source_remove(this._timers.get(name));
+        this._timers.set(name, GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            this._timers.delete(name);
+            fn();
+            return GLib.SOURCE_REMOVE;
+        }));
     }
 
     disable() {
+        // the user session only: at the lock screen it is turned off, which leaves no way to be seen there
+        wasLocked = Main.sessionMode.isLocked;
         delete globalThis.__goocatTest;
+        for (const id of this._timers?.values() ?? [])
+            GLib.source_remove(id);
+        this._timers = null;
+        this._changed.forEach(id => this._settings.disconnect(id));
+        this._senses.destroy();
+        this._guest?.();
+        const cat = this.cat;
+        cat.onAway = null;
         this.menu?.destroy();
-        this.cat.destroy(!Main.sessionMode.isLocked);
+        this._trip?.destroy();
         this.cat = null;
-        this._settings = null;
+        cat.destroy(!wasLocked);
+        this._senses = this._mind = this._settings = this._waiting = null;
     }
 }
+
+const tomorrow = () => {
+    const now = new Date();
+    return Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 4) / 1000);
+};

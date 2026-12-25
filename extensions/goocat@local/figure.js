@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A cat you can see and touch, standing on one spot. It draws itself only while it moves, thirty times a second.
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+import {shapes} from './cat/draw.js';
+import {paint} from './cat/paint-cairo.js';
+import {Perch} from './perch.js';
+
+const FRAME = 33;                                   // ms
+export const WIDE = 100, HIGH = 84, FLOOR = 76;     // the picture, in the cat's units; it sits 45 high in the middle
+const BODY = [52, 47];                              // what the pointer can touch
+
+/** A picture of `pose()` (its `sunk` presses it into the floor) at `unit` pixels a unit. */
+export function picture(pose, look, unit) {
+    const area = new St.DrawingArea({width: Math.ceil(WIDE * unit), height: Math.ceil(HIGH * unit)});
+    area.connect('repaint', () => {
+        const cr = area.get_context(), {sunk = 0, ...p} = pose();
+        cr.translate(WIDE / 2 * unit, FLOOR * unit);
+        cr.scale(unit, unit * Math.max(0.02, 1 - sunk));
+        if (sunk < 1)
+            paint(cr, shapes(p, look()));
+        cr.$dispose();
+    });
+    return area;
+}
+
+export class Figure {
+    _ticker = 0;
+    drawn = 0;
+    /** Called each time it comes to rest. */
+    onRest = () => {};
+
+    constructor(unit, look, perch = new Perch('gone')) {
+        this.unit = unit;
+        this.perch = perch;
+        const area = this._area = picture(() => {
+            this.drawn++;
+            return {...this.perch.pose(), sunk: this.perch.sunk};
+        }, look, unit);
+        // a drawing area lays nothing out, so what can be touched lies beside it in a plain box
+        this.actor = new St.Widget({layout_manager: new Clutter.FixedLayout(), width: area.width, height: area.height});
+        this.hit = new St.Widget({reactive: true, accessible_name: 'Cat', x: (WIDE - BODY[0]) / 2 * unit, y: (FLOOR - BODY[1]) * unit,
+            width: BODY[0] * unit, height: BODY[1] * unit});
+        this.actor.add_child(area);
+        this.actor.add_child(this.hit);
+        area.connect('notify::mapped', () => this.go());
+        this.actor.connect('destroy', () => this._stop());
+        this._touch();
+    }
+
+    /** Stands it at (x, y), its feet's middle, in its parent's pixels. */
+    put(x, y) {
+        [this.x, this.y] = [x, y];
+        this.actor.set_position(Math.round(x - WIDE / 2 * this.unit), Math.round(y - FLOOR * this.unit));
+    }
+
+    hold(name) {
+        this.perch.hold(name);
+        this.go();
+    }
+
+    play(move) {
+        this.perch.play(move);
+        this.go();
+    }
+
+    /** Turns to a point on the stage; null looks ahead again. */
+    face(point) {
+        if (point) {
+            const [ax, ay] = this.actor.get_transformed_position();
+            this.perch.look((point[0] - ax - WIDE / 2 * this.unit) / (24 * this.unit), (point[1] - ay - (FLOOR - 32) * this.unit) / (20 * this.unit));
+        } else {
+            this.perch.look(0, 0);
+        }
+        this.go();
+    }
+
+    /** `menu(event)` for a right click. */
+    onMenu = null;
+
+    _touch() {
+        const on = (name, act, stop = true) => this.hit.connect(name, (_, event) => {
+            act(event);
+            this.go();
+            return stop ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        });
+        on('motion-event', event => this.face(event.get_coords()), false);
+        on('leave-event', () => this.face(null), false);
+        on('button-press-event', event => {
+            if (event.get_button() === Clutter.BUTTON_SECONDARY)
+                this.onMenu?.();
+            else
+                this.perch.press();
+        });
+        on('button-release-event', () => this.perch.release());
+        on('scroll-event', () => this.perch.scroll());
+    }
+
+    go() {
+        if (this._ticker || !this._area.mapped || this.perch.still)
+            return;
+        if (!St.Settings.get().enable_animations) {
+            for (let i = 0; i < 60 && !this.perch.still; i++)
+                this.perch.tick(0.1);
+            this._area.queue_repaint();
+            // not from inside whatever asked for it
+            this._ticker = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._ticker = 0;
+                this.onRest();
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
+        let last = GLib.get_monotonic_time();
+        this._ticker = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRAME, () => {
+            const now = GLib.get_monotonic_time();
+            if (this._area.mapped) {
+                this.perch.tick((now - last) / 1e6);
+                this._area.queue_repaint();
+            }
+            last = now;
+            if (this._area.mapped && !this.perch.still)
+                return GLib.SOURCE_CONTINUE;
+            this._ticker = 0;
+            if (this._area.mapped)
+                this.onRest();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    redraw() {
+        this._area.queue_repaint();
+    }
+
+    get busy() {
+        return this._ticker !== 0;
+    }
+
+    _stop() {
+        if (this._ticker)
+            GLib.source_remove(this._ticker);
+        this._ticker = 0;
+    }
+
+    destroy() {
+        this.actor.destroy();
+    }
+}

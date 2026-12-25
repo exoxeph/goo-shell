@@ -24,6 +24,16 @@ const LOW = 20;                 // percent
 const cut = v => Math.max(0, Math.min(1, v));
 const ease = t => (t = cut(t), t * t * (3 - 2 * t));
 
+// The cat on the taskbar shows some of this itself: one reaction to one thing. It says so only while it can be seen.
+function catMinds(kind) {
+    const cat = Main.extensionManager.lookup('goocat@local');
+    try {
+        return cat?.state === 1 && cat.stateObj?.minds?.(kind) === true;
+    } catch {
+        return false;
+    }
+}
+
 // Set when the lock screen turns this off, so that turning back on afterwards is known to be an unlock.
 let wasLocked = false;
 
@@ -355,6 +365,8 @@ export class Reactions extends Part {
             return;
         let tries = 0;
         const go = () => {
+            if (catMinds('you'))
+                return;
             if (this._stage)
                 this._swell('wake', t => t > 1.3 ? null : {half: 60 - 26 * ease(t / 0.5),
                     depth: (12 + 16 * mood.power) * (t < 0.28 ? ease(t / 0.28) : Math.exp(-(t - 0.28) * 4.5) * Math.cos((t - 0.28) * 7) *
@@ -368,7 +380,7 @@ export class Reactions extends Part {
     _hookIdle() {
         const monitor = global.backend.get_core_idle_monitor();
         // GNOME calls it once each time the keyboard and pointer have been still that long
-        const id = monitor.add_idle_watch(LONELY, () => this._try(() => this._breathe()));
+        const id = monitor.add_idle_watch(LONELY, () => this._try(() => catMinds('you') || this._breathe()));
         this._undo.push(() => monitor.remove_watch(id));
     }
 
@@ -390,7 +402,7 @@ export class Reactions extends Part {
                 return;
             engine = now;
             id = now.connect('arrived', items => this._try(() => {
-                if (Array.isArray(items) && items.some(item => item.runId && item.tone === 'negative'))
+                if (Array.isArray(items) && items.some(item => item.runId && item.tone === 'negative') && !catMinds('coding'))
                     this._spike();
             }));
         };
@@ -435,7 +447,7 @@ export class Reactions extends Part {
             return;
         this._tired = tired;
         setTired(tired);
-        if (tired)
+        if (tired && !catMinds('laptop'))
             this._sag();
     }
 
