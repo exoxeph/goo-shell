@@ -1,0 +1,38 @@
+// The symbiote's strength lives in Parasite's settings; its folder sits beside this one. Without Parasite (or with one
+// from before the setting) it is subtle.
+import Gio from 'gi://Gio';
+
+const POWER = {off: 0, subtle: 0.6, full: 1};
+
+export class Strength {
+    /** `dir`: this extension's folder. `gate`: a switch in the same settings that also turns it off. */
+    constructor(dir, gate, onChange = null) {
+        this._gate = gate;
+        try {
+            const folder = dir.get_parent().get_child('parasite@local').get_child('schemas');
+            const schema = Gio.SettingsSchemaSource.new_from_directory(folder.get_path(),
+                Gio.SettingsSchemaSource.get_default(), false).lookup('org.gnome.shell.extensions.parasite', false);
+            if (schema?.has_key('strength') && (!gate || schema.has_key(gate)))
+                this._settings = new Gio.Settings({settings_schema: schema});
+        } catch {
+            // not installed: the default stands
+        }
+        if (this._settings && onChange) {
+            this._ids = ['strength', gate].filter(Boolean)
+                .map(key => this._settings.connect(`changed::${key}`, () => onChange()));
+        }
+    }
+
+    get power() {
+        if (this._gate && this._settings && !this._settings.get_boolean(this._gate))
+            return 0;
+        return POWER[this._settings?.get_string('strength') ?? 'subtle'] ?? 0.6;
+    }
+
+    destroy() {
+        for (const id of this._ids ?? [])
+            this._settings.disconnect(id);
+        this._ids = [];
+        this._settings = null;
+    }
+}

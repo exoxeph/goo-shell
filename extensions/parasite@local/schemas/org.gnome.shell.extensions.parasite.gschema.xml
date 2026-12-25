@@ -20,5 +20,23 @@
       <default>true</default>
       <summary>Island drips</summary>
     </key>
+    <key name="reactions" type="b">
+      <default>true</default>
+      <summary>Symbiote reactions</summary>
+    </key>
+    <key name="taskbar" type="b">
+      <default>true</default>
+      <summary>Living taskbar</summary>
+      <description>Read by the taskbar goo add-on (blobbar)</description>
+    </key>
+    <key name="strength" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="subtle"/>
+        <choice value="full"/>
+      </choices>
+      <default>'subtle'</default>
+      <summary>How lively the symbiote is: reactions, lock screen and taskbar</summary>
+    </key>
   </schema>
 </schemalist>

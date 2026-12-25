@@ -7,6 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Scene, NOTCH} from './goo.js';
+import {Strength} from './strength.js';
 import {Column, NotchContent, Weather, askingCard, greetingCard, namePill, padlock, placePill, scaleFactor,
     smallLock} from './dress.js';
 
@@ -29,6 +30,7 @@ function rectOf(actor) {
 export default class LockRice extends Extension {
     enable() {
         this._weather = new Weather(w => this._column?.weather(w), 'lockrice');
+        this._strength = new Strength(this.dir, 'reactions');
         this._parts = [];
         this._greetId = 0;
         this._failed = false;
@@ -72,6 +74,13 @@ export default class LockRice extends Extension {
         this._endGreeting();
         this._detach();
         this._lastBody = null;
+        this._strength.destroy();
+        this._strength = null;
+    }
+
+    // How lively the reactions are now; 0: not at all.
+    get _power() {
+        return St.Settings.get().enable_animations ? this._strength?.power ?? 0 : 0;
     }
 
     _detach() {
@@ -250,6 +259,13 @@ export default class LockRice extends Extension {
                 this._failedAt = GLib.get_monotonic_time();
                 this._watcher?.bot.setForm('error');
                 this._watcher?.bot.gesture('shake');
+                // it recoils too: only the shape behind the password box, which stays where it is and keeps the keys
+                try {
+                    if (this._power > 0)
+                        this._scene?.recoil(this._power);
+                } catch (e) {
+                    console.log(`lockrice: ${e.message}`);
+                }
             });
         }
         if (this._failedAt && GLib.get_monotonic_time() - this._failedAt < 2.5e6)
@@ -423,6 +439,13 @@ export default class LockRice extends Extension {
             }
         } else {
             steps = [[150, open], [5500, close], [600, fade]];
+        }
+        // awake: a stretch just before it settles back into the island
+        const settle = steps.findIndex(([, step]) => step === close);
+        if (unlocked && this._power > 0 && settle >= 0) {
+            const reach = this._power;
+            steps.splice(settle, 1, [steps[settle][0] - 300, () => scene.setNotch(GREETING.width * (1 - 0.2 * reach),
+                GREETING.height * (1 + 0.22 * reach))], [300, close]);
         }
         const run = () => {
             const step = steps.shift();

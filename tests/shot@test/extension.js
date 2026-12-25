@@ -991,12 +991,20 @@ async function run() {
         const {github} = await import('./github.js');
         return github({wait, note, shot});
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'desktop-switch') {
+        const {desktop} = await import('./desktop.js');
+        return desktop({wait, note, shot});
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'tools') {
         const {tools} = await import('./tools.js');
         return tools({wait, note, shot});
     }
     states('start');
     await shot('1-desktop');
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('identity-')) {
+        const {identity} = await import('./identity.js');
+        return identity(GLib.getenv('SHOT_SCENARIO').slice(9), {note, wait, shot});
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'pods-beside') {
         // desktop pods live on the same layer as the widgets and Zorin's icons
         const desk = GLib.build_filenamev([GLib.get_home_dir(), 'Desktop']);

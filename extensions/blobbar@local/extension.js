@@ -6,45 +6,16 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {shaderEffect, effectPoint} from './shader.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const ISLAND = {stiffness: 155, damping: 18};   // Isle's size spring: a little overshoot
-const GENTLE = {stiffness: 155, damping: 25};   // Isle's radius spring: none
-const SLOW = {stiffness: 60, damping: 11};      // the tendrils: lazier, so they lag and stretch
+import {shaderEffect, effectPoint} from './shader.js';
+import {ISLAND, GENTLE, SLOW, Spring} from './spring.js';
+import {Drains, Life, dropCode, dropFunctions, dropUniforms} from './life.js';
+import {Strength} from './strength.js';
+
 const GAP = 2, PAD = 10, LIFT = 7, RAISE = 34;  // CSS px: pill inset, pill padding, hover swell, preview lift
 
-class Spring {
-    constructor(value = 0, config = ISLAND) {
-        this.value = this.target = value;
-        this.speed = 0;
-        this.config = config;
-    }
-
-    reset(value) {
-        this.value = this.target = value;
-        this.speed = 0;
-    }
-
-    get settled() {
-        return Math.abs(this.value - this.target) < 0.25 && Math.abs(this.speed) < 2;
-    }
-
-    step(dt) {
-        for (let left = Math.min(dt, 0.1); left > 0 && !this.settled; left -= 1 / 240) {
-            const h = Math.min(left, 1 / 240);
-            const {stiffness, damping} = this.config;
-            this.speed += (-stiffness * (this.value - this.target) - damping * this.speed) * h;
-            this.value += this.speed * h;
-        }
-        if (this.settled) {
-            this.value = this.target;
-            this.speed = 0;
-        }
-        return this.settled;
-    }
-}
-
-const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev: 4, anchor: 4, goo: 4}, `
+const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev: 4, anchor: 4, goo: 4, ...dropUniforms}, `
     vec2 p = ${effectPoint('frame')};
     float s = goo.w;
     float d = 1e5;
@@ -68,6 +39,7 @@ const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev:
         }
         d = smin(d, dp, goo.x);
     }
+    ${dropCode}
     float fill = clamp(0.5 - d, 0.0, 1.0);
     // Isle's hairline: a pill stands apart from what is behind it
     float rim = fill - clamp(0.5 - (d + 1.2 * s), 0.0, 1.0);
@@ -95,12 +67,17 @@ const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev:
         float dy = max(p.y - a.y, b.y - p.y);
         return max(dx, dy);
     }
+    ${dropFunctions}
 `);
 
 const goal_both = pills => pills.every(Boolean);
 
-export default class BlobBar {
+export default class BlobBar extends Extension {
     enable() {
+        this._strength = new Strength(this.dir, 'taskbar', () => {
+            for (const bar of this._bars?.values() ?? [])
+                bar.crew?.refresh();
+        });
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
             if (extension.uuid === 'zorin-taskbar@zorinos.com')
@@ -112,6 +89,8 @@ export default class BlobBar {
     disable() {
         Main.extensionManager.disconnect(this._changed);
         this._stop();
+        this._strength.destroy();
+        this._strength = null;
     }
 
     _sync() {
@@ -121,6 +100,7 @@ export default class BlobBar {
             return;
         this._bars = new Map();
         this._time = 0;
+        this._drains = new Drains(() => this._bars?.values() ?? [], this._strength);
         this._watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
             try {
                 this._poll();
@@ -145,6 +125,8 @@ export default class BlobBar {
             return;
         GLib.source_remove(this._watch);
         this._watch = 0;
+        this._drains.destroy();
+        this._drains = null;
         this._clock.stop();
         this._clock = null;
         for (const bar of [...this._bars.values()])
@@ -190,7 +172,7 @@ export default class BlobBar {
             bump: {x1: new Spring(0, GENTLE), x2: new Spring(0, GENTLE), lift: new Spring(0, ISLAND)},
             prev: ['x1', 'y1', 'x2', 'y2'].map(() => new Spring(0, ISLAND)),
             life: new Spring(0, SLOW),
-            open: false, shown: false, anchor: null, fresh: true,
+            open: false, shown: false, anchor: null, fresh: true, scale,
         };
 
         // the bar's padding round the edges goes: the corner button sits in the very corner
@@ -230,6 +212,11 @@ export default class BlobBar {
         // `live`: this panel is still the taskbar's own. A panel it has replaced (after a lid close, a screen change)
         // shares its bar container with the new one, so it must not lay that container out again.
         const box = panel.panelBox;
+        try {
+            bar.crew = new Life(bar, this._strength, () => this._wake());
+        } catch (e) {
+            console.log(`blobbar: Zorin's taskbar changed: icons stay as they are (${e.message})`);
+        }
         const destroyed = box.connect('destroy', () => (box._blobbarGone = true));
         bar.undo = (live = true) => {
             if (!box._blobbarGone)
@@ -237,6 +224,8 @@ export default class BlobBar {
             delete panel._setPanelBoxStyle;
             delete menu._updateClip;
             delete menu._animateOpenOrClose;
+            bar.crew?.destroy();
+            bar.crew = null;
             const alive = live && panel.panelBox && !panel.panelBox._blobbarGone && panel.panelBox.get_stage();
             for (const step of [() => alive && panel._resetGeometry(), () => alive && menu._updateClip(),
                 () => alive && menu.menu?.set_opacity(255), () => !canvas._gone && canvas.destroy()]) {
@@ -314,6 +303,17 @@ export default class BlobBar {
         }
     }
 
+    // Zorin restacks its bar when it rebuilds it (a layout switch): the black goo must not end up over the icons.
+    _underneath(bar) {
+        const group = Main.layoutManager.uiGroup, clip = bar.panel.clipContainer;
+        const order = group.get_children();
+        if (clip.get_parent() !== group || order.indexOf(bar.canvas) < order.indexOf(clip))
+            return;
+        group.set_child_below_sibling(bar.canvas, clip);
+        if (bar.crew?.layer?.get_parent() === group)
+            group.set_child_above_sibling(bar.crew.layer, bar.canvas);
+    }
+
     // cheap look between frames: start drawing when something changed or the mouse is near the bar
     _poll() {
         const panels = global.zorinTaskbar?.panels ?? [];
@@ -337,6 +337,7 @@ export default class BlobBar {
                 this._build(panel);
         }
         for (const bar of this._bars.values()) {
+            this._underneath(bar);
             const before = JSON.stringify(bar.goal);
             this._measure(bar);
             const [, py] = global.get_pointer();
@@ -370,6 +371,9 @@ export default class BlobBar {
         this._ends(panel.statusArea?.activities?.container, right);
         const gap = GAP * scale, pad = PAD * scale;
         const y1 = row[1] + gap, y2 = row[3] - gap;
+        bar.scale = scale;
+        // what is sinking keeps its goo until it is under
+        left[1] = Math.max(left[1], Math.min(bar.crew?.reach ?? -Infinity, monitor.x + monitor.width) - pad);
         const pill = ([a, b], low, high) => b > a
             ? [Math.max(low, a - pad), y1, Math.min(high, b + pad), y2] : null;
         const edgeL = monitor.x + gap, edgeR = monitor.x + monitor.width - gap;
@@ -507,7 +511,10 @@ export default class BlobBar {
         const speed = bar.prev.reduce((sum, spring) => sum + Math.abs(spring.speed), 0);
         // gooey only while the pills reach for each other; once they overlap the join is drawn flat
         const gap = p1[0] - p0[2];
+        const drops = {};
+        moving = bar.crew?.step(dt, drops, bar.origin) || moving;
         bar.effect.setUniforms({
+            ...drops,
             frame: bar.canvas.get_size(),
             melt: 14 * scale * Math.max(0, Math.min(1, gap / (30 * scale))),
             p0, p1,

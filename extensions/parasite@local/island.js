@@ -5,6 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ISLAND, SLOW, Spring} from './goo.js';
+import {mood} from './mood.js';
 import {Part} from './part.js';
 import {effectPoint, shaderEffect} from './shader.js';
 
@@ -69,7 +70,7 @@ const Drips = shaderEffect('Island', {frame: 2, body: 4, motion: 4}, `
     }
 `);
 
-function geometry(actor) {
+export function geometry(actor) {
     const {_width: w, _height: h, _islandFraction: offset} = actor;
     if (typeof actor._box !== 'function' || typeof w?.settled !== 'boolean' ||
         typeof h?.settled !== 'boolean' ||
@@ -152,7 +153,7 @@ export class Island extends Part {
         }
         state.box = box;
         if (!actor.mapped || actor.opacity !== 255 || !this._settings.get_boolean('enable-animations') ||
-            box.width <= 1 || box.height <= 1) {
+            box.width <= 1 || box.height <= 1 || mood.swallowing) {
             this._hide(state);
             return;
         }
@@ -181,7 +182,7 @@ export class Island extends Part {
             this._remove(state);
             return false;
         }
-        state.t = this._frozen ?? Math.min(1, state.t + dt / DURATION);
+        state.t = this._frozen ?? Math.min(1, state.t + dt * mood.pace / DURATION);
         const t = state.t;
         const carry = Math.max(0, 1 - 4 * t) ** 2;
         const [amount, phase, direction] = state.start ?? [0, 0, state.direction];

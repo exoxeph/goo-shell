@@ -8,16 +8,23 @@ import {Switcher} from './switcher.js';
 import {Dialogs} from './dialogs.js';
 import {Windows} from './windows.js';
 import {Island} from './island.js';
+import {Reactions} from './reactions.js';
+import {setStrength} from './mood.js';
 
 export default class Parasite extends Extension {
     enable() {
         this._parts = [];
         this._settings = this.getSettings();
         this._signals = [];
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island]) {
+        const strength = () => setStrength(this._settings.get_string('strength'));
+        strength();
+        this._signals.push(this._settings.connect('changed::strength', strength));
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
             this._signals.push(this._settings.connect('changed::' + key, sync));
+            if (Part === Reactions)
+                this._signals.push(this._settings.connect('changed::strength', sync));
             sync();
         }
         // the headless test driver (it sets SHOT_OUT) steers the animation frame by frame
@@ -38,7 +45,7 @@ export default class Parasite extends Extension {
 
     _sync(Part, key) {
         const active = this._parts.find(part => part.name === key);
-        if (!this._settings.get_boolean(key)) {
+        if (!this._settings.get_boolean(key) || (Part === Reactions && this._settings.get_string('strength') === 'off')) {
             if (active)
                 this._drop(active);
             return;

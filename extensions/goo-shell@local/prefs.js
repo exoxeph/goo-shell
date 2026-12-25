@@ -6,6 +6,7 @@ import {readable} from './colours.js';
 import {MODES, plan} from './modes.js';
 import {PARTS, pagesOf} from './pages/parts.js';
 import {setAddon} from './pages/addons.js';
+import {iconsRow} from './pages/desktop.js';
 import {sharePage} from './pages/share.js';
 import {shortcutsPage} from './pages/shortcuts.js';
 import {settingsFor} from './tools/keys.js';
@@ -35,6 +36,9 @@ const GROUPS = [
             ['dialogs', 'Dialogs', 'Hang prompts from the island', 'dialog-question'],
             ['windows', 'Windows', 'Show goo as windows open and close', 'window-new'],
             ['island', 'Island drips', 'Drip goo as the island changes size', 'weather-showers'],
+            ['reactions', 'Reactions', 'Reach, swallow and recoil as things happen', 'face-surprise'],
+            ['taskbar', 'Living taskbar', 'Apps bud out of the taskbar and sink back in', 'view-app-grid'],
+            ['strength', 'Strength', 'For Reactions and Living taskbar', 'preferences-other', ['off', 'subtle', 'full']],
         ]],
     ]],
     ['Lock screen', [
@@ -109,6 +113,8 @@ class Controller {
         for (const [title, features] of GROUPS) {
             const group = new Adw.PreferencesGroup({title: GLib.markup_escape_text(title, -1)});
             page.add(group);
+            if (title === 'Desktop')
+                this.desktop = group;
             for (const feature of features)
                 this.addFeature(group, ...feature);
         }
@@ -165,13 +171,27 @@ class Controller {
         });
         row.add_suffix(gear);
         group.add(row);
-        const children = parts.map(([key, label, hint, symbol]) => {
+        const children = parts.filter(part => !part[4]).map(([key, label, hint, symbol]) => {
             const child = switchRow(label, hint, symbol);
             child.margin_start = 32;
             group.add(child);
             return {key, label, hint, row: child};
         });
-        const entry = {uuid, title, subtitle, row, gear, children, revision: 0};
+        // a choice of a few words, not a switch
+        const choices = parts.filter(part => part[4]).map(([key, label, hint, symbol, values]) => {
+            const choice = new Adw.ComboRow({title: label, subtitle: hint, sensitive: false, margin_start: 32,
+                model: Gtk.StringList.new(values.map(v => v[0].toUpperCase() + v.slice(1)))});
+            choice.add_prefix(new Gtk.Image({icon_name: symbol + '-symbolic'}));
+            group.add(choice);
+            const part = {key, values, row: choice, settings: null};
+            choice.connect('notify::selected', () => {
+                const value = values[choice.selected];
+                if (part.settings && value && part.settings.get_string(key) !== value)
+                    part.settings.set_string(key, value);
+            });
+            return part;
+        });
+        const entry = {uuid, title, subtitle, row, gear, children, choices, revision: 0};
         this.entries.set(uuid, entry);
         row.connect('notify::active', () => {
             if (!entry.syncing && row.sensitive && row.active !== entry.active)
@@ -215,6 +235,15 @@ class Controller {
         if (path !== entry.path || !entry.settings) {
             entry.path = path;
             entry.settings = loadSettings(entry.uuid, path);
+            for (const choice of entry.choices) {
+                choice.settings = null;
+                if (!entry.settings?.settings_schema.has_key(choice.key))
+                    continue;
+                const show = () => (choice.row.selected = choice.values.indexOf(entry.settings.get_string(choice.key)));
+                show();
+                choice.settings = entry.settings;
+                entry.settings.connect(`changed::${choice.key}`, show);
+            }
             for (const child of entry.children) {
                 if (child.bound)
                     Gio.Settings.unbind(child.row, 'active');
@@ -228,6 +257,8 @@ class Controller {
                 }
             }
         }
+        for (const choice of entry.choices)
+            choice.row.sensitive = installed && info.state === ACTIVE && !!choice.settings;
         for (const child of entry.children) {
             child.row.sensitive = installed && info.state === ACTIVE && !entry.busy && child.bound &&
                 entry.settings.is_writable(child.key);
@@ -429,6 +460,13 @@ export default class GooPreferences extends ExtensionPreferences {
         me => [modeGroup(me, settings), coloursGroup(window, settings)]);
         // GNOME's add-on windows come with search switched off
         window.search_enabled = true;
+        try {
+            const row = await iconsRow(window, message => controller.toast(message));
+            if (row)
+                controller.desktop.add(row);
+        } catch (error) {
+            console.warn(`goo-shell: no desktop icons switch: ${error.message}`);
+        }
         window.add(shortcutsPage(window));
         for (const [uuid, name, title, icon] of PARTS) {
             try {

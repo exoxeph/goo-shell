@@ -171,6 +171,15 @@ export class Scene {
         }
     }
 
+    /** Flinches: a sudden pull up and in, and the springs bring it back. `power` 0 to 1. */
+    recoil(power) {
+        const s = this.scale * power;
+        [420, -520, -420, -760].forEach((speed, i) => (this._body[i].speed += speed * s));
+        this._notch[0].speed -= 620 * s;
+        this._notch[1].speed -= 380 * s;
+        this._life.speed += 3 * power;
+    }
+
     get bodyRect() {
         return this._hasBody ? this._body.map(spring => spring.target) : null;
     }
