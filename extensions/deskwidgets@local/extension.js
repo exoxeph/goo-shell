@@ -19,6 +19,7 @@ export default class DesktopWidgets extends Extension {
         // wallpaper and feel: Isle's wallpaper button, the grid menu and Isle Home's card use it (stateObj.looks)
         this.looks = new Looks(this._settings, () => this.openPreferences());
         this.widgets = new Widgets(this, this._grid, this._settings);
+        this.looks.outline = path => this.widgets?.outline(path) ?? [];
         this._tips = new Tips();
         if (GLib.getenv('SHOT_OUT')) {
             globalThis.__deskwidgetsTest = {

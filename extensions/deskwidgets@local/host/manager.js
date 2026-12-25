@@ -8,6 +8,7 @@ import {Signals} from '../signals.js';
 import {readPositions} from '../positions.js';
 import {discover, describe, widths} from './catalog.js';
 import {textCard} from './text.js';
+import {switchSet, unchanged} from './sets.js';
 import {Gallery} from './gallery.js';
 
 // GJS caches ESM by URI for the session. Never claim a changed file is the loaded version.
@@ -33,6 +34,8 @@ export class Widgets {
         this.preferences = preferences;
         this.root = extension.dir.get_child('widgets');
         this.catalog = discover(this.root);
+        // the wallpaper may have changed while we were off: bring its set on screen before anything is read
+        this.reconcile();
         const state = readPositions(preferences.get_string('widget-state'));
         this.approvals = new Map(Object.entries(state.approvals ?? {}));
         this.items = new Map();
@@ -53,6 +56,8 @@ export class Widgets {
             if (!entry.legacy)
                 continue;
             const sync = () => {
+                if (this.swapping)
+                    return;
                 if (preferences.get_boolean(entry.legacy.key)) {
                     if (!this.items.has(entry.id))
                         this.items.set(entry.id, this.make(entry, entry.id, 'large'));
@@ -89,7 +94,11 @@ export class Widgets {
             });
         }
         this.ready = true;
-        this.unwatch = extension.looks.watch(() => this.updateAccent());
+        this.unwatch = extension.looks.watch(() => {
+            this.updateAccent();
+            this.queueSwitch();
+        });
+        this.signals.on(preferences, 'changed::widgets-everywhere', () => this.queueSwitch());
         this.updateAccent();
     }
 
@@ -103,6 +112,136 @@ export class Widgets {
             if (this.catalog.get(slot.item.type)?.builtin)
                 slot.card?.setAccent?.(accent);
         }
+    }
+
+    queueSwitch() {
+        // both picture keys change one after the other: act once they have settled
+        this.switching ||= GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this.switching = 0;
+            try {
+                this.reconcile();
+            } catch (e) {
+                console.error('deskwidgets sets: ' + (e.stack ?? e));
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    sets() {
+        // the picker asks once per thumbnail: only read the text again when it has changed
+        const stored = this.preferences.get_string('wallpaper-widgets');
+        if (stored !== this.storedText) {
+            this.storedText = stored;
+            this.storedSets = readPositions(stored);
+        }
+        return this.storedSets;
+    }
+
+    /** The set on screen, as it would be stored. */
+    snapshot() {
+        const prefs = this.preferences;
+        const saved = readPositions(prefs.get_string('positions'));
+        const list = this.complete(readPositions(prefs.get_string('widget-state')).items);
+        const positions = Object.fromEntries(list.filter(i => saved[i.id]).map(i => [i.id, saved[i.id]]));
+        const owner = prefs.get_string('widgets-owner');
+        // before the cards exist, the outline stored last time is still the right one
+        const drawn = this.ready ? this.grid.outline() : [];
+        const boxes = this.ready && !this.building && drawn.length === this.live.size ? drawn : this.sets()[owner]?.boxes ?? [];
+        return {items: list, positions, wifi: prefs.get_boolean('wifi-enabled'),
+            updates: prefs.get_boolean('updates-enabled'), boxes};
+    }
+
+    /** `items` with Wi-Fi and Updates in it: a card only ever switched on by its setting is not saved there yet. */
+    complete(items) {
+        const list = (Array.isArray(items) ? items : [])
+            .filter(i => typeof i?.id === 'string' && typeof i.type === 'string' && i.settings);
+        for (const entry of this.catalog.values()) {
+            if (entry.legacy && !list.some(i => i.id === entry.id))
+                list.push(this.make(entry, entry.id, 'large'));
+        }
+        return list;
+    }
+
+    /** Where `path`'s widgets sit, as fractions of the screen, for the wallpaper picker. */
+    outline(path) {
+        if (this.preferences.get_boolean('widgets-everywhere') || path === this.preferences.get_string('widgets-owner'))
+            return this.grid.outline();
+        return this.sets()[path]?.boxes ?? [];
+    }
+
+    /** Makes the set on screen the one belonging to the wallpaper now showing. */
+    reconcile() {
+        const prefs = this.preferences;
+        const plan = () => switchSet({owner: prefs.get_string('widgets-owner'), target: this.extension.looks.current,
+            everywhere: prefs.get_boolean('widgets-everywhere'), sets: this.sets(), live: this.snapshot()});
+        let next = plan();
+        if (!next)
+            return;
+        if (this.ready && next.load) {
+            // an open gallery or a widget being dragged belongs to the wallpaper we are leaving
+            this.gallery.close(true);
+            this.grid.edit(false);
+            next = plan();
+        }
+        prefs.set_string('wallpaper-widgets', JSON.stringify(next.sets));
+        if (next.load)
+            this.put(next.load);
+        prefs.set_string('widgets-owner', next.owner);
+        // an open picker redraws its little widgets once the new cards are in place
+        if (this.ready && next.load) {
+            this.repaint ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1100, () => {
+                this.repaint = 0;
+                this.extension.looks.changed();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    put(set) {
+        const prefs = this.preferences;
+        const items = this.complete(set.items);
+        const legacy = [...this.catalog.values()].filter(e => e.legacy);
+        const on = item => {
+            const entry = this.catalog.get(item.id);
+            return !entry?.legacy || set[item.id] !== false;
+        };
+        this.stopBuilding();
+        const stay = this.ready ? unchanged(this.snapshot(), {items, positions: set.positions}) : new Set();
+        for (const id of [...this.live.keys()]) {
+            if (!stay.has(id) || !items.some(i => i.id === id && on(i)))
+                this.unmount(id, true);
+        }
+        this.swapping = true;
+        try {
+            // the cards still on screen are gone by now, so none of them can claim a place in the new set
+            prefs.set_string('positions', JSON.stringify(set.positions));
+            prefs.set_string('widget-state', JSON.stringify({approvals: this.approvals
+                ? Object.fromEntries(this.approvals) : readPositions(prefs.get_string('widget-state')).approvals ?? {}, items}));
+            for (const entry of legacy)
+                prefs.set_boolean(entry.legacy.key, set[entry.id] === true);
+        } finally {
+            this.swapping = false;
+        }
+        if (!this.ready)
+            return;
+        this.items = new Map(items.map(i => [i.id, i]));
+        // One card at a time: building them all in one go holds up a frame. The first waits until the old cards have
+        // left and Open Bar has read the new picture, which freezes the desktop from about 0.2 s after the change.
+        const waiting = [...this.items.values()].filter(item => on(item) && !this.live.has(item.id));
+        const next = () => {
+            const item = waiting.shift();
+            if (item && this.items.get(item.id) === item && !this.live.has(item.id))
+                this.mount(item, 'swap');
+            this.building = waiting.length ? GLib.timeout_add(GLib.PRIORITY_DEFAULT, 45, next) : 0;
+            return GLib.SOURCE_REMOVE;
+        };
+        this.building = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 320, next);
+    }
+
+    stopBuilding() {
+        if (this.building)
+            GLib.Source.remove(this.building);
+        this.building = 0;
     }
 
     pause(idle) {
@@ -217,12 +356,15 @@ export class Widgets {
         }
     }
 
-    unmount(id) {
+    unmount(id, leaving = false) {
         const slot = this.live.get(id);
         this.live.delete(id);
         if (slot?.source)
             GLib.Source.remove(slot.source);
-        this.grid.remove(id);
+        if (leaving)
+            this.grid.leave(id);
+        else
+            this.grid.remove(id);
     }
 
     mount(item, animate) {
@@ -274,6 +416,17 @@ export class Widgets {
     }
 
     destroy() {
+        // so that whatever changes while we are off finds this wallpaper's set stored as it was left
+        const owner = this.preferences.get_string('widgets-owner');
+        if (owner)
+            this.preferences.set_string('wallpaper-widgets', JSON.stringify({...this.sets(), [owner]: this.snapshot()}));
+        if (this.switching)
+            GLib.Source.remove(this.switching);
+        this.switching = 0;
+        if (this.repaint)
+            GLib.Source.remove(this.repaint);
+        this.repaint = 0;
+        this.stopBuilding();
         this.ready = false;
         this.unwatch();
         this.signals.clear();

@@ -132,6 +132,12 @@ export class Picker {
         this.tabs = tabs;
         const shuffle = button('⟳  Shuffle', 'lk-chip', () => this.guard(() => this.looks.shuffle()));
         tabs.add_child(new St.Widget({x_expand: true}));
+        this.everywhere = button('Same widgets everywhere', 'lk-chip', () => this.guard(() => {
+            const settings = this.looks.settings;
+            settings.set_boolean('widgets-everywhere', !settings.get_boolean('widgets-everywhere'));
+            this.paint();
+        }));
+        tabs.add_child(this.everywhere);
         tabs.add_child(shuffle);
 
         this.strip = new St.BoxLayout({style_class: 'lk-strip'});
@@ -232,11 +238,14 @@ export class Picker {
         line.add_child(dot);
         corner.add_child(line);
         const inside = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
+        // this wallpaper's widgets, drawn small over its preview
+        const widgets = new St.Widget({layout_manager: new Clutter.FixedLayout()});
         inside.add_child(image);
+        inside.add_child(widgets);
         inside.add_child(corner);
         const actor = new St.Button({style_class: 'lk-card', can_focus: true, child: inside,
             accessible_name: GLib.path_get_basename(entry.path)});
-        const card = {...entry, actor, image, dot, accent: null};
+        const card = {...entry, actor, image, widgets, dot, accent: null};
         actor.connect('clicked', () => this.guard(() => {
             this.cursor = this.visible().indexOf(card);
             this.looks.apply(card.path);
@@ -260,6 +269,21 @@ export class Picker {
             return;
         const feel = this.looks.lookFor(card.path).feel;
         card.dot.style = `background-color: ${feel === 'auto' ? card.accent : feel};`;
+    }
+
+    widgetsOn(card) {
+        const boxes = this.looks.outline?.(card.path) ?? [];
+        const drawn = JSON.stringify(boxes);
+        if (card.drawn === drawn)
+            return;
+        card.drawn = drawn;
+        const [width, height] = [122 * this.scale, 74 * this.scale];
+        card.widgets.destroy_all_children();
+        for (const [x, y, w, h] of boxes) {
+            card.widgets.add_child(new St.Widget({style_class: 'lk-widget', x: Math.round(x * width),
+                y: Math.round(y * height), width: Math.max(3, Math.round(w * width)),
+                height: Math.max(3, Math.round(h * height))}));
+        }
     }
 
     visible() {
@@ -287,8 +311,12 @@ export class Picker {
             return;
         const current = this.looks.current;
         const shown = this.visible();
+        const shared = this.looks.settings.get_boolean('widgets-everywhere');
+        this.everywhere.style_class = 'lk-chip' + (shared ? ' lk-on' : '');
+        this.everywhere.style = shared ? `background-color: ${accent}; color: #04131a;` : '';
         for (const card of this.cards) {
             this.dot(card);
+            this.widgetsOn(card);
             const on = card.path === current;
             const here = shown[this.cursor] === card;
             card.actor.style_class = 'lk-card' + (on ? ' lk-on' : '') + (here ? ' lk-cursor' : '');

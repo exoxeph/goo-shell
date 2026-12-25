@@ -3,7 +3,7 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {appear} from './host/anchor.js';
+import {appear, arrive, depart} from './host/anchor.js';
 import {fitted, freeSpot, position, readPositions} from './positions.js';
 import {Signals} from './signals.js';
 
@@ -21,6 +21,7 @@ const closeMenu = menu => menu.close(menu._getPopupAnimationFromParams ? {animat
 
 export class Grid {
     _items = new Map();
+    _leaving = new Set();
     _signals = new Signals();
     editing = false;
 
@@ -252,7 +253,7 @@ export class Grid {
                 item.stop = null;
                 closeMenu(item.menu);
             } else if (item.animate) {
-                item.stop = appear(a);
+                item.stop = item.animate === 'swap' ? arrive(a) : appear(a);
             }
             item.animate = false;
             item.card.setActive(active);
@@ -261,6 +262,39 @@ export class Grid {
 
     positions() {
         return Object.fromEntries([...this._items].map(([id, item]) => [id, item.pos]));
+    }
+
+    /** Where the cards sit, as fractions of the screen. */
+    outline() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor || !this._area)
+            return [];
+        const scale = this._theme.scale_factor;
+        const share = v => Math.round(v * 1000) / 1000;
+        return [...this._items.values()].filter(i => i.pos).map(({pos, actor}) => [
+            share((this._area.x - monitor.x + pos.x * scale) / monitor.width),
+            share((this._area.y - monitor.y + pos.y * scale) / monitor.height),
+            share(actor.width / monitor.width), share(actor.height / monitor.height)]);
+    }
+
+    /** Like remove(), but a card on screen is first drawn back towards the island. */
+    leave(id) {
+        const item = this._items.get(id);
+        if (!item || !item.actor.mapped || this._dock || !St.Settings.get().enable_animations)
+            return this.remove(id);
+        this._release();
+        item.stop?.();
+        this._items.delete(id);
+        closeMenu(item.menu);
+        item.menu.destroy();
+        item.card.setActive(false);
+        item.actor.reactive = false;
+        const finish = () => {
+            if (this._leaving.delete(finish))
+                item.card.destroy();
+        };
+        this._leaving.add(finish);
+        depart(item.actor, finish);
     }
 
     remove(id) {
@@ -281,5 +315,7 @@ export class Grid {
         this._signals.clear();
         for (const id of this._items.keys())
             this.remove(id);
+        for (const finish of this._leaving)
+            finish();
     }
 }

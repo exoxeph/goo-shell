@@ -150,6 +150,7 @@
 .lk-card { width: 128px; height: 80px; border-radius: 16px; border: 3px solid transparent; background-color: #15161c; padding: 0; }
 .lk-card:hover { border-color: rgba(255,255,255,0.35); }
 .lk-image { border-radius: 13px; background-size: cover; background-color: #1c1d24; }
+.lk-widget { background-color: rgba(0,0,0,0.88); border: 1px solid rgba(255,255,255,0.45); border-radius: 3px; }
 .lk-dot { width: 12px; height: 12px; border-radius: 99px; border: 2px solid black; margin: 0 6px 6px 0; }
 .lk-swatch { width: 20px; height: 20px; border-radius: 99px; border: 2px solid black; }
 .lk-swatch:hover, .lk-swatch:focus { border-color: rgba(255,255,255,0.6); }

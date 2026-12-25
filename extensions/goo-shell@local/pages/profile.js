@@ -132,6 +132,13 @@ export function changes(file, states, setAddon, names) {
             }});
         }
     }
+    // Widgets from the file belong to the wallpaper from the file, not to the one being left.
+    const widgetKeys = ['widget-state', 'positions', 'wifi-enabled', 'updates-enabled'];
+    if (desk?.settings_schema.has_key('widgets-owner') && desk.get_string('widgets-owner') !== '*' &&
+        list.some(c => c.wallpaper) && list.some(c => c.key && widgetKeys.includes(c.key))) {
+        list.push({text: 'Keep these widgets with that wallpaper', schema: 'deskwidgets', key: 'widgets-owner',
+            restart: DESK, apply: () => desk.set_string('widgets-owner', picture)});
+    }
     const looks = json(desk?.get_string('wallpaper-looks') ?? '', {});
     if (desk && file.colour && picture && (looks[picture]?.feel ?? 'auto') !== file.colour) {
         list.push({text: `Accent colour: ${file.colour === 'auto' ? 'from the wallpaper' : file.colour}`,

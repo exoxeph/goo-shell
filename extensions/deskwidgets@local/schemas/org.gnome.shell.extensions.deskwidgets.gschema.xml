@@ -32,6 +32,18 @@
       <default>'{}'</default>
       <summary>Each wallpaper's own feel and bar style, as JSON: {"/path": {"feel": "auto" or "#rrggbb", "bar": "grouped"}, "default": {"bar": ...}}</summary>
     </key>
+    <key name="wallpaper-widgets" type="s">
+      <default>'{}'</default>
+      <summary>Each wallpaper's own widget set, stored when you leave that wallpaper</summary>
+    </key>
+    <key name="widgets-owner" type="s">
+      <default>''</default>
+      <summary>Whose widget set is on screen: a wallpaper's path, or * for the same set everywhere</summary>
+    </key>
+    <key name="widgets-everywhere" type="b">
+      <default>false</default>
+      <summary>Use the same widgets on every wallpaper</summary>
+    </key>
     <key name="hidden-widgets" type="as">
       <default>[]</default>
       <summary>Widget kinds that are switched off (Everyday mode); their saved state is kept</summary>

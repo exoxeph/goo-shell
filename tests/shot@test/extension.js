@@ -1031,6 +1031,10 @@ async function run() {
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
+    if (GLib.getenv('SHOT_SCENARIO') === 'widget-sets') {
+        const {sets} = await import('./sets.js');
+        return sets({note, wait, shot});
+    }
     if (['starters', 'widget-views', 'widget-cost', 'widget-tab', 'widget-film'].includes(GLib.getenv('SHOT_SCENARIO'))) {
         const {starters} = await import('./starters.js');
         return starters(GLib.getenv('SHOT_SCENARIO'), {note, wait, shot});
