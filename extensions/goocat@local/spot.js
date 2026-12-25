@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where the cat sits: numbers only. All in screen pixels.
 
-/** The free room it can use between `from` and `to`, where `taken` is a list of [left, right]: beside the last group if
+/** The free room of at least `need` it can use between `from` and `to`, where `taken` is a list of [left, right]: beside the last group if
  *  that is wide enough to matter, else the widest. */
-export function gapOf(taken, from, to) {
+export function gapOf(taken, from, to, need = 0) {
     const gaps = [];
     let at = from;
     for (const [a, b] of [...taken].sort((m, n) => m[0] - n[0])) {
@@ -15,7 +15,7 @@ export function gapOf(taken, from, to) {
         return [from, to];
     const wide = ([a, b]) => b - a;
     const widest = gaps.reduce((best, gap) => !best || wide(gap) > wide(best) ? gap : best, null);
-    const last = gaps.findLast(gap => gap[1] < to) ?? null;
+    const last = gaps.findLast(gap => gap[1] < to && wide(gap) >= need) ?? null;
     return last && wide(last) >= wide(widest) * 0.25 ? last : widest;
 }
 
@@ -26,7 +26,8 @@ export function place(gap, width, margin, current) {
     const [a, b] = gap, room = b - a - 2 * margin, half = width / 2;
     if (room < width * (current === null ? 1.35 : 1))
         return null;
-    if (current !== null && current - half >= a + margin && current + half <= b - margin)
+    // numbers in the bar grow and shrink a little all the time
+    if (current !== null && current - half >= a + margin * 0.4 && current + half <= b - margin * 0.4)
         return current;
     return b - margin - half;
 }

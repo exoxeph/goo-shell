@@ -22,15 +22,16 @@ const other = uuid => {
 
 // The lock screen turns this off. Turning on again afterwards is then known to be an unlock.
 let wasLocked = false;
+// Reminders nobody could have seen yet. They outlive the lock screen.
+const waiting = [];
 
 export default class GooCat extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._mind = new Mind(this._settings.get_string('history'));
-        this._waiting = null;
         this.cat = new TaskbarCat(this._settings, {menu: (source, low) => this._open(source, low)});
         this.cat.onShown = () => this._shown();
-        this.cat.onAway = hidden => hidden && (this._trip?.destroy(), this._guest?.());
+        this.cat.onAway = hidden => hidden && (this._trip?.destroy(), this._recall());
         this._senses = new Senses(this._settings, {set: (...a) => this._set(...a), tell: (...a) => this.tell(...a)});
         this._eyes();
         // the wallpaper's colour is worked out a moment after the picture changed
@@ -112,6 +113,16 @@ export default class GooCat extends Extension {
         return came ? visit : null;
     }
 
+    // whoever has it lets go, and it is home again whether they say so or not
+    _recall() {
+        const recall = this._guest;
+        if (!recall)
+            return;
+        this._guest = null;
+        recall();
+        this.cat?.home();
+    }
+
     giveBack() {
         this._guest = null;
         this.cat?.home();
@@ -124,7 +135,9 @@ export default class GooCat extends Extension {
             return;
         this.cat.hold(this._mind.hold);
         if (['asleep', 'offline', 'hot', 'quiet'].includes(state) && why)
-            this._guest?.();
+            this._recall();
+        if (state === 'away' && !why)
+            this._shown();
     }
 
     tell(event, what = {}) {
@@ -154,16 +167,20 @@ export default class GooCat extends Extension {
                 this.cat?.home();
             }});
         });
-        this._waiting = here ? null : {...what, at: Date.now()};
+        if (!here)
+            waiting.push({...what, at: what.at ?? Date.now()});
     }
 
     _shown() {
-        const what = this._waiting;
-        if (!what || this._mind.has('away'))
+        if (!waiting.length || this._mind.has('away'))
             return;
-        this._waiting = null;
-        if (Date.now() - what.at < 2 * 3600 * 1000)
-            this._after('bring', 1500, () => this._bring(what));
+        this._after('bring', 1500, () => {
+            const what = waiting.shift();
+            if (what && Date.now() - what.at < 2 * 3600 * 1000)
+                this._bring(what);
+            else if (what)
+                this._shown();
+        });
     }
 
     _go(open) {
@@ -223,14 +240,14 @@ export default class GooCat extends Extension {
         this._changed.forEach(([source, id]) => source.disconnect(id));
         this._changed = this._wallpaper = null;
         this._senses.destroy();
-        this._guest?.();
+        this._recall();
         const cat = this.cat;
         cat.onAway = null;
         this.menu?.destroy();
         this._trip?.destroy();
         this.cat = null;
         cat.destroy(!wasLocked);
-        this._senses = this._mind = this._settings = this._waiting = null;
+        this._senses = this._mind = this._settings = null;
     }
 }
 

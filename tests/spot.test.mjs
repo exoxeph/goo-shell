@@ -43,3 +43,13 @@ test('no room: it goes, and returns only when there is room to spare', () => {
     assert.equal(place([1395, 1500], 60, 20, null), null, 'but does not come back into that');
     assert.equal(place([1360, 1500], 60, 20, null), 1450);
 });
+
+test('a few pixels closer is no reason to move', () => {
+    const x = place([400, 1500], 60, 20, null);
+    assert.equal(place([400, 1490], 60, 20, x), x);
+    assert.notEqual(place([400, 1484], 60, 20, x), x);
+});
+
+test('a gap too narrow for it is passed over', () => {
+    assert.deepEqual(gapOf([[0, 100], [400, 500], [580, 1000]], 0, 1000, 120), [100, 400]);
+});

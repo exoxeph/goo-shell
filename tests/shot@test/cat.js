@@ -382,3 +382,69 @@ export async function catdue({note, wait, shot}) {
     await wait(900);
     check(c.hit.mapped, 'back when that ends');
 }
+
+// What the last review found: things that are only seen at the wrong moment.
+export async function catedge({note, wait}) {
+    const {check} = await begin({note, wait}), T = globalThis.__goocatTest, {cat: c} = T;
+    const shell = Main.extensionManager.lookup('goo-shell@local').stateObj.tools;
+    const until = async (ok, tries = 60) => {
+        for (let i = 0; i < tries && !ok(); i++)
+            await wait(150);
+        return ok();
+    };
+    const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    // on X11 everything the shell tracks for input takes the clicks of the windows under it
+    const ours = () => Main.layoutManager._trackedActors.filter(({actor, affectsInputRegion}) => affectsInputRegion && actor.mapped &&
+        [c.actor, c.hit, T._trip?.actor, T._trip?.note].includes(actor)).map(({actor}) => actor.get_transformed_size());
+    check(ours().length && ours().every(([w, h]) => w < 60 * scale && h < 60 * scale), `it takes clicks only where it is (${JSON.stringify(ours())})`);
+
+    // away while a card falls due
+    T._set('away', 'Nobody here');
+    T.tell('due', {text: 'Due now: Call Ana', due: true});
+    await wait(800);
+    check(!T._trip, 'nobody here: it waits');
+    T._set('away', null);
+    check(await until(() => T._trip), 'back: it brings the card');
+    check(ours().every(([w]) => w < 700 * scale) && ours().length === 1, `up there only the note takes clicks (${JSON.stringify(ours())})`);
+    T.tell('due', {text: 'Due now: second', due: true});
+    await until(() => T._trip?.note.opacity === 255);
+    T._trip?.end();
+    check(await until(() => T._trip && T._trip.note.child.text.includes('second'), 80), 'and one that came meanwhile, after it');
+    T._trip?.end();
+    await until(() => c.available);
+
+    // no room
+    const measure = c._home.measure;
+    c._home.measure = function () {
+        const bar = measure.call(this);
+        return bar && {...bar, taken: [[bar.from, bar.to]]};
+    };
+    c.sync();
+    await wait(2000);
+    check(!c.available && !c.hit.mapped, 'no room: gone, and nothing left there to click on');
+    c._home.measure = measure;
+    c.sync();
+    check(await until(() => c.available && c.hit.mapped), 'room again: back');
+
+    // called back out of the tour
+    shell.tour.open();
+    check(await until(() => shell.tour._figure), 'it stands on the tour');
+    T._set('offline', 'No connection');
+    await wait(1200);
+    check(!shell.tour._figure, 'something matters more');
+    T._set('offline', null);
+    shell.tour.close();
+    check(await until(() => c.available), 'and it is home after that');
+
+    // you chose to choose for yourself; switching an add-on starts later ones again
+    const {_settings: S} = shell;
+    S.set_boolean('first-run', true);
+    shell.welcome.open();
+    shell.welcome._finish(() => {}, false);
+    check(S.get_boolean('tour-due'), 'the tour is kept for later');
+    Main.extensionManager.disableExtension('barstyles@local');
+    await wait(11000);
+    const now = Main.extensionManager.lookup('goo-shell@local').stateObj.tools;
+    check(now !== shell && !now.tour._actor, 'not over the settings');
+    Main.extensionManager.enableExtension('barstyles@local');
+}

@@ -37,9 +37,10 @@ export class Tour {
         for (const actor of [...this._sides, ...this._corners, this._ring, this._card])
             root.add_child(actor);
         root.connect('captured-event', (_, event) => this._key(event));
-        this._monitors = Main.layoutManager.connect('monitors-changed', () => this.close());
+        this._monitors = Main.layoutManager.connect('monitors-changed', () => this.destroy());
         Main.layoutManager.addTopChrome(root);
         this._grab = Main.pushModal(root);
+        global.focus_manager.add_group(this._card);
         this._clock = new Clutter.Timeline({actor: root, duration: MOVE});
         this._clock.connect('new-frame', () => this._lay(this._clock.get_progress()));
         this._clock.connect('completed', () => this._lay(1));

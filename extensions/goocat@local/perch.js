@@ -124,6 +124,11 @@ export class Perch {
         this._hold = -1;
     }
 
+    /** The button went up where nobody could tell it. */
+    drop() {
+        this._hold = -1;
+    }
+
     scroll() {
         if (this.move !== 'roll')
             this.play('roll');

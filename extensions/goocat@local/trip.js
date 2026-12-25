@@ -18,7 +18,7 @@ export class Trip {
         const under = island ? island.get_transformed_position()[1] + island.get_transformed_size()[1]
             : Main.layoutManager.panelBox.mapped ? monitor.y + Main.layoutManager.panelBox.height : monitor.y;
         this.actor = new St.Widget({name: 'gooCatTrip', layout_manager: new Clutter.FixedLayout()});
-        Main.layoutManager.addChrome(this.actor);
+        Main.layoutManager.addChrome(this.actor, {trackFullscreen: true, affectsInputRegion: false});
         const unit = 1.05 * scale, x = monitor.x + monitor.width / 2, floor = under + 62 * unit;
         this.figure = new Figure(unit, look);
         this.figure.hit.set_width(0);           // the note takes the click
@@ -32,6 +32,7 @@ export class Trip {
             this.end();
         });
         this.actor.add_child(this.note);
+        Main.layoutManager.trackChrome(this.note, {affectsInputRegion: true});
         const [, width] = this.note.get_preferred_width(-1);
         this.note.set_position(Math.round(x - width / 2), Math.round(floor + 8 * scale));
         this.figure.onRest = () => this._ending && this.destroy();

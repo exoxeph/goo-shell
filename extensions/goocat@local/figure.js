@@ -40,11 +40,15 @@ export class Figure {
         }, look, unit);
         // a drawing area lays nothing out, so what can be touched lies beside it in a plain box
         this.actor = new St.Widget({layout_manager: new Clutter.FixedLayout(), width: area.width, height: area.height});
-        this.hit = new St.Widget({reactive: true, accessible_name: 'Cat', x: (WIDE - BODY[0]) / 2 * unit, y: (FLOOR - BODY[1]) * unit,
+        this.hit = new St.Widget({reactive: true, visible: perch.held !== 'gone', accessible_name: 'Cat', x: (WIDE - BODY[0]) / 2 * unit, y: (FLOOR - BODY[1]) * unit,
             width: BODY[0] * unit, height: BODY[1] * unit});
         this.actor.add_child(area);
         this.actor.add_child(this.hit);
-        area.connect('notify::mapped', () => this.go());
+        area.connect('notify::mapped', () => {
+            if (!area.mapped)
+                this.perch.drop();
+            this.go();
+        });
         this.actor.connect('destroy', () => this._stop());
         this._touch();
     }
@@ -57,6 +61,7 @@ export class Figure {
 
     hold(name) {
         this.perch.hold(name);
+        this.hit.visible = name !== 'gone';     // nothing left behind to click on
         this.go();
     }
 

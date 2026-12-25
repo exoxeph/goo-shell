@@ -19,6 +19,8 @@ import {isNewer} from '../versions.js';
 
 // The lock screen switches add-ons off and on again: only the first time is a login.
 let login = true;
+// You asked to choose the parts yourself: no tour over the settings until the next login.
+let choosing = false;
 
 export class Tools {
     constructor(extension, settings) {
@@ -58,8 +60,9 @@ export class Tools {
     // At most one thing by itself, and not at once: the desktop should have settled first.
     _arrive() {
         const settings = this._settings, running = this._extension.metadata['version-name'], seen = settings.get_string('seen-version');
-        const next = arrival({firstRun: settings.get_boolean('first-run'), tourDue: settings.get_boolean('tour-due'), login, seen, running,
+        const next = arrival({firstRun: settings.get_boolean('first-run'), tourDue: settings.get_boolean('tour-due') && !choosing, login, seen, running,
             sheetSeen: settings.get_boolean('cheatsheet-seen')});
+        const first = login;
         login = false;
         const note = () => settings.set_string('seen-version', running);
         if (next === 'welcome') {
@@ -69,7 +72,7 @@ export class Tools {
         } else if (next === 'news') {
             this._in(8, () => this.news.open(seen, running) && note());
         } else {
-            if (isNewer(running, seen) && next !== 'sheet')
+            if (first && isNewer(running, seen) && next !== 'sheet')
                 note();
             if (next === 'sheet')
                 this._in(12, () => this.sheet.open() && settings.set_boolean('cheatsheet-seen', true));
@@ -83,8 +86,10 @@ export class Tools {
         settings.set_boolean('tour-due', true);
         if (chosen)
             this._in(4, () => this.tour.open());
-        else
+        else {
+            choosing = true;
             this.openSettings('home');
+        }
     }
 
     _in(seconds, work) {
@@ -92,7 +97,11 @@ export class Tools {
             GLib.source_remove(this._first);
         this._first = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, seconds, () => {
             this._first = 0;
-            work();
+            // something is open already: after that
+            if (Main.modalCount > 0)
+                this._in(5, work);
+            else
+                work();
             return GLib.SOURCE_REMOVE;
         });
     }

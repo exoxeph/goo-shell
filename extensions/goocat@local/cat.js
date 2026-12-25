@@ -29,7 +29,7 @@ export class TaskbarCat {
         this.perch = new Perch('gone');
         // GNOME shows and hides the outer one for full-screen windows, the inner one is ours
         this.actor = new St.Widget({name: 'gooCat', layout_manager: new Clutter.FixedLayout()});
-        Main.layoutManager.addChrome(this.actor, {trackFullscreen: true});
+        Main.layoutManager.addChrome(this.actor, {trackFullscreen: true, affectsInputRegion: false});
         this._home = new Home(() => this.sync());
         this._hide = new Hide((why, on) => this.away(why, on && !settings.get_boolean('in-pictures')));
         this._signals.on(Main.overview, 'showing', () => this.away('overview', true));
@@ -111,7 +111,7 @@ export class TaskbarCat {
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const unit = Math.max(0.46, Math.min(0.72, (bar.bottom - bar.top) / scale * 0.0142)) * scale;
         const here = this._x !== null && this.perch.held !== 'gone';
-        this._want = place(gapOf(bar.taken, bar.from, bar.to), 56 * unit, 16 * scale, here ? this._x : null);
+        this._want = place(gapOf(bar.taken, bar.from, bar.to, 56 * unit * 1.35 + 32 * scale), 56 * unit, 16 * scale, here ? this._x : null);
         this._bar = bar;
         this.floor = Math.round(bar.bottom - 6 * scale);
         this._dress(unit);
@@ -119,7 +119,7 @@ export class TaskbarCat {
             return this._put();
         if (here)
             this.figure.hold('gone');       // it melts where it is and pours out where there is room
-        else if (this.perch.still || !this.figure.hit.mapped)
+        else if (this.perch.still || !this.figure.actor.mapped)
             this._arrive();
     }
 
@@ -131,6 +131,8 @@ export class TaskbarCat {
             this.figure.onMenu = () => this._menu(this.hit, this._bar.low);
             old?.destroy();
             this.actor.add_child(this.figure.actor);
+            // on X11 a tracked actor takes the clicks of all it covers: only the cat's own spot, then
+            Main.layoutManager.trackChrome(this.figure.hit, {affectsInputRegion: true});
         }
         this.figure.actor.visible = !this._why.size;
     }
@@ -156,6 +158,8 @@ export class TaskbarCat {
             return;
         this._put();
         this.figure.hold(this.rest);
+        if (this.available)
+            this.onShown();
     }
 
     // now and then, with its eyes open and nothing else going on

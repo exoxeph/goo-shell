@@ -70,6 +70,7 @@ export class News {
         Main.layoutManager.addTopChrome(shade);
         this._measure();
         this._grab = Main.pushModal(shade);
+        global.focus_manager.add_group(panel);
         ok.grab_key_focus();
         shade.opacity = 0;
         shade.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
