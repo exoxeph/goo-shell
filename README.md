@@ -263,6 +263,7 @@ Measured once each, so anything within half a percent of zero, up or down, is no
 | Island home (`islehome`) | −0.5% | +0.9% | 2 MB |
 | Island launcher (`notchlaunch`) | −0.2% | +0.8% | 1 MB |
 | Settings (`goo-shell`) | −0.2% | +0.8% | −2 MB |
+| Cat (`goocat`) | +0.1% | −0.1% | 6 MB |
 | Desk pods, the part inside GNOME (`deskpods`) | 0.0% | −0.2% | −3 MB |
 
 </details>
