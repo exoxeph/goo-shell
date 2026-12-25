@@ -1,3 +1,61 @@
+/* Open Bar's look with the settings in config/dconf, for GNOME versions it does not load on (pills.js).
+ * The bezel rules below win over these. */
+#panelBox.barstyles-pills,
+#panel.barstyles-pills {
+    background-color: transparent !important;
+    background-gradient-direction: none;
+    box-shadow: none !important;
+}
+
+#panel.barstyles-pills {
+    height: 34px !important;
+    color: #fafafa !important;
+}
+
+#panel.barstyles-pills #panelLeft { margin-left: 3px; }
+#panel.barstyles-pills #panelRight { margin-right: 3px; }
+#panel.barstyles-pills StLabel { font-weight: 400; }
+
+#panel.barstyles-pills #panelLeft > StBin,
+#panel.barstyles-pills #panelCenter > StBin,
+#panel.barstyles-pills #panelRight > StBin {
+    padding: 3px 1px;
+}
+
+#panel.barstyles-pills .panel-button {
+    margin: 0;
+    border: 0 solid transparent;
+    border-radius: 30px !important;
+    background-color: #1f1f1f !important;
+    box-shadow: none !important;
+    color: #fafafa !important;
+}
+
+#panel.barstyles-pills .panel-button:hover,
+#panel.barstyles-pills .panel-button:focus,
+#panel.barstyles-pills .panel-button:active,
+#panel.barstyles-pills .panel-button:checked {
+    background-color: #5b5b5b !important;
+    color: white !important;
+}
+
+#panel.barstyles-pills .panel-button.clock-display .clock {
+    padding: 0 6px;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+#panel.barstyles-pills .workspace-dot { background-color: #fafafa !important; }
+
+#panel.barstyles-pills:overview .panel-button { background-color: transparent !important; }
+#panel.barstyles-pills:overview .panel-button:hover,
+#panel.barstyles-pills:overview .panel-button:focus,
+#panel.barstyles-pills:overview .panel-button:checked { background-color: rgba(180, 180, 180, 0.5) !important; }
+
+/* sharing and recording keep their warning colours */
+#panel.barstyles-pills .panel-button.screen-recording-indicator { background-color: rgba(191, 28, 40, 0.8) !important; }
+#panel.barstyles-pills .panel-button.screen-sharing-indicator { background-color: rgba(217, 119, 41, 0.9) !important; }
+
 /* Fill the whole panel allocation, including Open Bar's outer margins.
  * Keep the panel's bottom and the start of Isle's shoulders on the same row. */
 #panelBox.barstyles-bezel.openbar,

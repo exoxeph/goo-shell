@@ -8,6 +8,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Bezel} from './bezel.js';
+import {Pills} from './pills.js';
 import {restore} from './settings.js';
 
 const VERTICAL = 'orientation' in St.BoxLayout.prototype
@@ -92,6 +93,7 @@ export default class BarStyles extends Extension {
 
         this._warned = false;
         this._bezel = null;
+        this._pills = null;
         this._middle = this._lastIsland = null;
         this._dead = new WeakSet();
         this._moved = new Map();
@@ -147,6 +149,8 @@ export default class BarStyles extends Extension {
             };
         }
 
+        this._pills = new Pills();
+
         // icons come and go and the island changes width, so keep the layout current: soon after the bar asks to be laid
         // out again, and once a second in case something moved without saying so
         this._soon = false;
@@ -186,6 +190,8 @@ export default class BarStyles extends Extension {
         if (this._gesture)
             this._gesture.enabled = this._dragEnabled;
         this._gesture = null;
+        this._pills?.destroy();
+        this._pills = null;
         this._leaveBezel();
         this._watch(null);
         this._uncover(new Set());
@@ -578,6 +584,7 @@ export default class BarStyles extends Extension {
         // would push Zorin's own buttons on top of each other. Leave it alone until a top bar is back.
         const merged = Boolean(global.zorinTaskbar?.panels?.some(p => p.panel === panel));
         this._tuck(merged);
+        this._pills.aside = merged;
         if (merged) {
             this._standAside();
             return;

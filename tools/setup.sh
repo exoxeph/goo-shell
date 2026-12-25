@@ -132,6 +132,8 @@ dependencies() {
         echo
         if ask "Install $name from extensions.gnome.org?" Y; then
             if ! from_ego "$uuid"; then echo "  $name did not install. It may not support your GNOME version yet."
+            elif [ "$uuid" = openbar@neuromorph ] && [ "$(shell_major)" -ge 50 ]; then
+                echo "  $name has no version for GNOME $(shell_major) yet. Until it does, goo-shell draws the same bar itself."
             elif ! tr -d ' \n' < "$exts/$uuid/metadata.json" | grep -q "\"shell-version\":\[[^]]*\"$(shell_major)\""; then
                 echo "  $name does not list GNOME $(shell_major) yet, so GNOME will not load it. goo-shell works without it."
             fi

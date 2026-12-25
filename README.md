@@ -335,8 +335,8 @@ the third-party add-ons.
 - **Zorin OS 18** (GNOME Shell 46, Wayland), where everything works and where it is used every day.
 - **Ubuntu 24.04** (GNOME 46) and **GNOME Shell 47 to 51** on Fedora 41 to 45. These are tested on clean hidden desktops, not in daily use. The
   bottom taskbar goo and its stats need Zorin's taskbar, so they stay off. Isle closes GNOME's calendar as soon as it
-  opens. Open Bar does not support GNOME 51 yet, so its bar styling is missing. The login screen (`greeter/`) is for
-  Zorin only.
+  opens. Open Bar does not support GNOME 50 and 51 yet, so there goo-shell draws the bar's pills itself.
+  The login screen (`greeter/`) is for Zorin only.
 - **Isle 1.9.1** (or 1.8.6). The control centre stays off on other versions, so a newer Isle may need a goo-shell update
   first.
 

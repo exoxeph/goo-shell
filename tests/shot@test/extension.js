@@ -1130,6 +1130,12 @@ async function run() {
         states('end');
         return;
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'pills') {
+        const {pills} = await import('./pills.js');
+        await pills({note, wait, shot}).catch(e => note(`FAIL pills ${e} ${e.stack}`));
+        states('end');
+        return;
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'realkeys') {
         const {realkeys} = await import('./realkeys.js');
         await realkeys({note, wait, shot, out: OUT}).catch(e => note(`FAIL realkeys ${e} ${e.stack}`));
