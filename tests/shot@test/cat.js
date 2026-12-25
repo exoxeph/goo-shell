@@ -7,6 +7,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
 export const rectOf = actor => {
     const [x, y] = actor.get_transformed_position(), [w, h] = actor.get_transformed_size();
@@ -394,9 +395,10 @@ export async function catedge({note, wait}) {
     };
     const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
     // on X11 everything the shell tracks for input takes the clicks of the windows under it
+    const x11 = parseInt(PACKAGE_VERSION) < 50;
     const ours = () => Main.layoutManager._trackedActors.filter(({actor, affectsInputRegion}) => affectsInputRegion && actor.mapped &&
         [c.actor, c.hit, T._trip?.actor, T._trip?.note].includes(actor)).map(({actor}) => actor.get_transformed_size());
-    check(ours().length && ours().every(([w, h]) => w < 60 * scale && h < 60 * scale), `it takes clicks only where it is (${JSON.stringify(ours())})`);
+    check(!x11 || ours().length && ours().every(([w, h]) => w < 60 * scale && h < 60 * scale), `it takes clicks only where it is (${JSON.stringify(ours())})`);
 
     // away while a card falls due
     T._set('away', 'Nobody here');
@@ -405,7 +407,7 @@ export async function catedge({note, wait}) {
     check(!T._trip, 'nobody here: it waits');
     T._set('away', null);
     check(await until(() => T._trip), 'back: it brings the card');
-    check(ours().every(([w]) => w < 700 * scale) && ours().length === 1, `up there only the note takes clicks (${JSON.stringify(ours())})`);
+    check(!x11 || ours().every(([w]) => w < 700 * scale) && ours().length === 1, `up there only the note takes clicks (${JSON.stringify(ours())})`);
     T.tell('due', {text: 'Due now: second', due: true});
     await until(() => T._trip?.note.opacity === 255);
     T._trip?.end();

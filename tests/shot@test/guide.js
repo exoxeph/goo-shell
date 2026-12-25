@@ -49,6 +49,11 @@ export async function guidenew({note, wait, shot}) {
     await click(choice);
     check(await until(wait, () => goo()?.tools?.tour._actor), 'then the tour');
     T = goo().tools;
+    await wait(1500);
+    const broken = ['codepulse', 'barstats', 'goocat', 'notchlaunch', 'deskwidgets', 'islehome', 'parasite', 'barstyles', 'blobbar', 'lockrice']
+        .map(n => Main.extensionManager.lookup(`${n}@local`)).filter(e => e?.state === 3 || e?.error).map(e => `${e.uuid} ${e.error}`);
+    check(!broken.length, `no add-on broke over the choice (${broken})`);
+    check(Main.extensionManager.lookup('codepulse@local')?.state !== 1, 'the developer parts are off');
     check(S.get_string('seen-version') === T._extension.metadata['version-name'], 'news is not for a new person');
     await wait(2500);
     const tour = T.tour, stage = [0, 0, global.stage.width, global.stage.height], seen = [];

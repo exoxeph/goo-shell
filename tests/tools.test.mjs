@@ -36,7 +36,7 @@ test('every shortcut row runs a command that exists', () => {
 
 const share = await import('../extensions/goo-shell@local/share.js');
 const colours = await import('../extensions/goo-shell@local/colours.js');
-const {plan} = await import('../extensions/goo-shell@local/modes.js');
+const {plan, switches} = await import('../extensions/goo-shell@local/modes.js');
 
 test('a hostile settings file gives up only known, checked values', () => {
     const out = share.clean(JSON.stringify({format: share.FORMAT, version: 1,
@@ -95,4 +95,17 @@ test('everyday switches developer parts off and developer brings them back', () 
     assert.ok(plan('developer').on.includes('codepulse@local'));
     assert.deepEqual(plan('developer').off, []);
     assert.throws(() => plan('toString'));
+});
+
+test('a mode is switched in one step: only the last write changes what runs', () => {
+    const runs = ({enabled, disabled}) => enabled.filter(u => !disabled.includes(u)).sort();
+    const now = {enabled: ['mine', 'a', 'b', 'c'], disabled: ['d', 'old']}, steps = switches(now, {on: ['a', 'd', 'new'], off: ['b', 'c']});
+    let at = now;
+    const seen = steps.map(([key, list]) => runs(at = {...at, [key]: list}));
+    assert.deepEqual(seen.pop(), ['a', 'd', 'mine', 'new']);
+    for (const between of seen)
+        assert.deepEqual(between, runs(now));
+    assert.ok(at.disabled.includes('old') && at.enabled.every((u, i) => at.enabled.indexOf(u) === i));
+    assert.deepEqual(switches({enabled: ['a', 'b'], disabled: []}, {on: ['a'], off: ['b']}), [['disabled', ['b']]]);
+    assert.deepEqual(switches({enabled: ['a'], disabled: ['b']}, {on: ['a'], off: ['b']}), []);
 });

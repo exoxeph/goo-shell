@@ -27,6 +27,7 @@ const waiting = [];
 
 export default class GooCat extends Extension {
     enable() {
+        this.disable();         // GNOME's rounds of restarts can overlap: on twice, or off twice
         this._settings = this.getSettings();
         this._mind = new Mind(this._settings.get_string('history'));
         this.cat = new TaskbarCat(this._settings, {menu: (source, low) => this._open(source, low)});
@@ -231,6 +232,8 @@ export default class GooCat extends Extension {
     }
 
     disable() {
+        if (!this.cat)
+            return;
         // the user session only: at the lock screen it is turned off, which leaves no way to be seen there
         wasLocked = Main.sessionMode.isLocked;
         delete globalThis.__goocatTest;

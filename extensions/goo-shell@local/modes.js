@@ -22,3 +22,18 @@ export function plan(mode) {
         hidden: developer ? [] : [...DEVELOPER_WIDGETS],
     };
 }
+
+/** The writes that switch add-ons on and off. GNOME starts a round of restarts at every change of what runs, and rounds that
+ * overlap turn an add-on off twice: so only the last write changes anything, and 'disabled' has the last word. */
+export function switches({enabled, disabled}, {on, off}) {
+    const missing = on.filter(uuid => !enabled.includes(uuid)), steps = [];
+    const held = [...disabled, ...missing.filter(uuid => !disabled.includes(uuid))];
+    if (held.length > disabled.length)
+        steps.push(['disabled', held]);
+    if (missing.length)
+        steps.push(['enabled', [...enabled, ...missing]]);
+    const wanted = [...held.filter(uuid => !on.includes(uuid)), ...off.filter(uuid => !held.includes(uuid))];
+    if (wanted.join() !== held.join())
+        steps.push(['disabled', wanted]);
+    return steps;
+}

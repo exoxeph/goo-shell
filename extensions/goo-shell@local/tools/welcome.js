@@ -5,7 +5,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {VERTICAL} from './vertical.js';
-import {MODES, plan} from '../modes.js';
+import {MODES, plan, switches} from '../modes.js';
 import {settingsFor} from './keys.js';
 
 /** Switches the parts a mode names. Nothing of yours is deleted. */
@@ -14,14 +14,9 @@ export function applyMode(mode, settings) {
     const desk = settingsFor('org.gnome.shell.extensions.deskwidgets');
     desk?.set_strv('hidden-widgets', hidden);
     settings.set_string('mode', mode);
-    for (const uuid of off) {
-        if (Main.extensionManager.lookup(uuid))
-            Main.extensionManager.disableExtension(uuid);
-    }
-    for (const uuid of on) {
-        if (Main.extensionManager.lookup(uuid))
-            Main.extensionManager.enableExtension(uuid);
-    }
+    const here = uuid => Main.extensionManager.lookup(uuid), list = name => global.settings.get_strv(`${name}-extensions`);
+    for (const [name, uuids] of switches({enabled: list('enabled'), disabled: list('disabled')}, {on: on.filter(here), off: off.filter(here)}))
+        global.settings.set_strv(`${name}-extensions`, uuids);
 }
 
 // A little drawing of each desktop: the island, then what sits on it.

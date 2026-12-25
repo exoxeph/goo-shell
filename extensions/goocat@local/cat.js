@@ -5,6 +5,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {LOOKS} from './cat/draw.js';
+import {clicks} from './clicks.js';
 import {FLOOR, Figure, HIGH} from './figure.js';
 import {Hide} from './hide.js';
 import {Home} from './home.js';
@@ -29,7 +30,7 @@ export class TaskbarCat {
         this.perch = new Perch('gone');
         // GNOME shows and hides the outer one for full-screen windows, the inner one is ours
         this.actor = new St.Widget({name: 'gooCat', layout_manager: new Clutter.FixedLayout()});
-        Main.layoutManager.addChrome(this.actor, {trackFullscreen: true, affectsInputRegion: false});
+        Main.layoutManager.addChrome(this.actor, {trackFullscreen: true, ...clicks(false)});
         this._home = new Home(() => this.sync());
         this._hide = new Hide((why, on) => this.away(why, on && !settings.get_boolean('in-pictures')));
         this._signals.on(Main.overview, 'showing', () => this.away('overview', true));
@@ -132,7 +133,7 @@ export class TaskbarCat {
             old?.destroy();
             this.actor.add_child(this.figure.actor);
             // on X11 a tracked actor takes the clicks of all it covers: only the cat's own spot, then
-            Main.layoutManager.trackChrome(this.figure.hit, {affectsInputRegion: true});
+            Main.layoutManager.trackChrome(this.figure.hit, clicks(true));
         }
         this.figure.actor.visible = !this._why.size;
     }

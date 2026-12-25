@@ -95,6 +95,7 @@ const Goo = shaderEffect('Goo', {frame: 2, isl: 4, body: 4, goo: 4}, `
 
 export default class NotchLaunch {
     enable() {
+        this.disable();         // GNOME's rounds of restarts can overlap: on twice, or off twice
         this._blocked = [];
         this._time = 0;
         this._strength = new Strength(Gio.File.new_for_uri(import.meta.url).get_parent());
@@ -125,6 +126,8 @@ export default class NotchLaunch {
     }
 
     disable() {
+        if (!this._clock)
+            return;
         this._strength?.destroy();
         this._strength = null;
         if (this._claim)
