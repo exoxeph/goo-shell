@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {LOOKS} from './cat/draw.js';
 import {TaskbarCat} from './cat.js';
 import {Figure, picture} from './figure.js';
 import {openMenu} from './menu.js';
@@ -10,6 +12,7 @@ import {Mind, ago} from './mind.js';
 import {HOLDS} from './perch.js';
 import {Senses} from './senses.js';
 import {Trip} from './trip.js';
+import {Visit} from './visit.js';
 
 const BRIEFLY = 4;      // seconds it shows that something has begun
 const other = uuid => {
@@ -41,7 +44,7 @@ export default class GooCat extends Extension {
             });
         }
         if (GLib.getenv('SHOT_OUT'))
-            globalThis.__goocatTest = this;
+            Object.assign(globalThis.__goocatTest = this, {_visitTest: () => this._visit?.guest});
     }
 
     // ── what others may ask of it ───────────────────────────────────────────
@@ -78,6 +81,27 @@ export default class GooCat extends Extension {
             return false;
         this._guest = recall;
         return true;
+    }
+
+    /**
+     * Comes out to play with a ball lying in `parent`: {x, y, r, held, still, room, push(vx, vy)}. Returns the visit, whose
+     * wake() says that the ball was thrown or taken, or null when the cat has something else to do.
+     */
+    play(parent, toy, unit, done) {
+        if (!St.Settings.get().enable_animations)
+            return null;
+        const visit = {wake: () => visit.of?.wake(), end: () => (visit.over = true, visit.of ? visit.of.destroy() : this.giveBack())};
+        const finish = () => {
+            visit.over = true;
+            this._visit = null;
+            this.giveBack();
+            done();
+        };
+        const came = this.lend(() => {
+            if (!visit.over)
+                visit.of = this._visit = new Visit(parent, toy, unit, () => this.cat?.look ?? LOOKS.ink, finish);
+        }, () => visit.of ? visit.of.destroy() : finish());
+        return came ? visit : null;
     }
 
     giveBack() {

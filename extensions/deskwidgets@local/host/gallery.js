@@ -231,7 +231,7 @@ export class Gallery {
         }
         kept?.destroy_all_children();
         list.accent = this.accent;
-        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'github', 'system', 'wifi', 'updates'];
+        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'yarn', 'github', 'system', 'wifi', 'updates'];
         const rank = e => order.includes(e.id) ? order.indexOf(e.id) : order.length;
         for (const entry of this.choices ? [] : [...host.catalog.values()]
             .filter(e => !host.preferences.get_strv('hidden-widgets').includes(e.id))

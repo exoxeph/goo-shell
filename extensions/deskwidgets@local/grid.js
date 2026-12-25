@@ -28,6 +28,8 @@ export class Grid {
     _leaving = new Set();
     _signals = new Signals();
     editing = false;
+    /** Called each time the cards were laid out or one was dragged along. */
+    laid = new Set();
 
     constructor(extension, settings, layer) {
         this._extension = extension;
@@ -119,6 +121,7 @@ export class Grid {
                 const scale = this._theme.scale_factor;
                 this._place(item, {x: (x - this._drag.dx - this._area.x) / scale,
                     y: (y - this._drag.dy - this._area.y) / scale}, true);
+                this.laid.forEach(fn => fn());
             } else if (type === Clutter.EventType.BUTTON_RELEASE) {
                 this._release();
                 const saved = this._saved();
@@ -239,6 +242,7 @@ export class Grid {
         if (this._dock) {
             for (const {card} of this._items.values())
                 card.setActive(!this._sharing && !this._paused && this._dock.mapped);
+            this.laid.forEach(fn => fn());
             return;
         }
         visible &&= this._settings.get_string('widgets-place') !== 'dashboard';
@@ -267,6 +271,17 @@ export class Grid {
             item.animate = false;
             item.card.setActive(active);
         }
+        this.laid.forEach(fn => fn());
+    }
+
+    /** Where something may roll about and what stands in its way, in stage pixels; null when there is no desktop to roll on. */
+    walls() {
+        if (this._dock || !this._area)
+            return null;
+        const {x, y, width, height} = this._area;
+        const left = Main.extensionManager.lookup(PODS)?.state === 1 ? PODS_WIDTH * this._theme.scale_factor : 0;
+        return {room: {x: x + left, y, width: width - left, height}, scale: this._theme.scale_factor, parent: this._layer.actor,
+            walls: [...this._items.values()].filter(({actor}) => actor.visible).map(({actor: a}) => ({x: a.x, y: a.y, width: a.width, height: a.height}))};
     }
 
     positions() {

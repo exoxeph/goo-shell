@@ -311,6 +311,7 @@ export class Widgets {
             context.preferences = this.preferences;
             context.dashboard = this.extension.dashboard;
             context.entry = entry;
+            context.grid = this.grid;
             // a card changing its own setting remounts it, so let the click finish first
             context.save = patch => GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                 const current = this.items.get(item.id);

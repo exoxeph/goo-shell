@@ -5,10 +5,10 @@
 export const FORMAT = 'goo-shell settings';
 
 export const ADDONS = ['barstyles@local', 'blobbar@local', 'barstats@local', 'notchlaunch@local', 'islehome@local',
-    'parasite@local', 'lockrice@local', 'deskwidgets@local', 'codepulse@local', 'isle@zickrian.github.io'];
+    'parasite@local', 'lockrice@local', 'deskwidgets@local', 'codepulse@local', 'goocat@local', 'isle@zickrian.github.io'];
 
 export const BARS = ['spread', 'grouped', 'capsule', 'bezel'];
-export const WIDGETS = ['calendar', 'clock', 'github', 'music', 'sticky', 'system', 'today', 'updates', 'weather', 'wifi'];
+export const WIDGETS = ['calendar', 'clock', 'github', 'music', 'sticky', 'system', 'today', 'updates', 'weather', 'wifi', 'yarn'];
 
 const bool = v => typeof v === 'boolean';
 const clock = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);

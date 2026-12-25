@@ -83,6 +83,11 @@ export class Perch {
             this.move = this._next = null;
     }
 
+    /** Goes on from this picture instead of from its own. */
+    take(from) {
+        this._from = from;
+    }
+
     play(name) {
         if (name === 'happy') {
             this.play('roll');
