@@ -565,6 +565,28 @@ async function island(t) {
         global.display.disconnect(id);
         check(acts() === 'reach', `a real drag: it reaches (${acts()}, window at ${win.get_frame_rect().y}, top ${work.y})`);
         await shot('reach');
+        // Zorin's layout panel is open now, right where the strands go: they must reach it, and it must not cover them
+        const strip = Main.layoutManager.uiGroup.get_children().map(a => a.get_first_child())
+            .find(a => a?.has_style_class_name?.('snap-assistant'));
+        if (strip) {
+            const top = strip.get_transformed_position()[1], out = [...reactions()._acts][0], canvas = out.limbs.canvas;
+            const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            const tips = out.tips.map(t => Math.round(t.y.value)), order = Main.layoutManager.uiGroup.get_children();
+            check(strip.showing && canvas.visible && out.out.value > 0.7 && tips.every(y => y + 9 * scale > top + 6 * scale) &&
+                order.indexOf(canvas) > order.indexOf(strip.get_parent()), `the strands show over Zorin's panel (${tips}, top ${Math.round(top)})`);
+            check(tips.every(y => y + 9 * scale <= top + strip.get_first_child().y), 'and cover none of its layouts');
+            // out of the panel's reach and back: the lip draws in over some frames instead of vanishing
+            const lips = [];
+            move(from[0] + 2, from[1] + work.y + 500 - g.y);
+            for (let i = 0; i < 60; i++) {
+                await wait(16);
+                lips.push(out.lip.value);
+            }
+            check(lips.filter(v => v > 0.05 && v < 0.95).length > 3 && lips.at(-1) < 0.05 && !canvas.visible,
+                `and lets go smoothly (${lips.filter((_, i) => i % 6 === 0).map(v => v.toFixed(2))})`);
+            move(from[0] + 2, from[1] + work.y + 60 - g.y);
+            await wait(400);
+        }
         press(false);
         await wait(330);
         await shot('snap');
@@ -584,7 +606,12 @@ async function island(t) {
         const tiles = [];
         for (const strength of ['off', 'subtle']) {
             t.parasite.set_string('strength', strength);
-            delete win.assignedTile;
+            // a fresh window each time: one that has been on a tile is not dragged the same way twice
+            const seen = app('org.gnome.Calculator').get_windows();
+            open('org.gnome.Calculator');
+            const win = await until(() => app('org.gnome.Calculator').get_windows().find(w => !seen.includes(w)), 15000);
+            await wait(2000);
+            win.activate(global.get_current_time());
             win.move_resize_frame(true, g.x, g.y, g.width, g.height);
             await wait(700);
             await travel(work.y + 60);

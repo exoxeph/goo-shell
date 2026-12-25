@@ -96,6 +96,8 @@ export class Limbs {
     constructor(island, over = false) {
         this.canvas = new St.Widget({reactive: false, visible: false, name: 'parasiteReaction',
             style: 'background-color: black;'});
+        this.island = island;
+        this._over = null;
         this.effect = new Limb();
         this.canvas.add_effect(this.effect);
         this.canvas.connect('destroy', () => (this.gone = true));
@@ -123,6 +125,18 @@ export class Limbs {
             tip0: move(v.tip0), tip1: move(v.tip1), tip2: move(v.tip2), tone: v.tone,
         });
         this.canvas.show();
+    }
+
+    /** Draws just above `actor` (another child of uiGroup), or with null back under the island. */
+    above(actor) {
+        if (this.gone || actor === this._over || !this.island.get_parent())
+            return;
+        this._over = actor;
+        const group = Main.layoutManager.uiGroup;
+        if (actor?.get_parent() === group)
+            group.set_child_above_sibling(this.canvas, actor);
+        else
+            group.set_child_below_sibling(this.canvas, this.island);
     }
 
     destroy() {

@@ -63,14 +63,27 @@ class Swell {
     }
 }
 
+/** Zorin's panel of window layouts, which drops in under the island during a drag; null on desktops without it. */
+function layoutPanel() {
+    for (const group of [Main.layoutManager.uiGroup, global.window_group]) {
+        for (const child of group.get_children()) {
+            const panel = child.get_first_child();
+            if (panel?.has_style_class_name?.('snap-assistant'))
+                return panel;
+        }
+    }
+    return null;
+}
+
 // Strands reaching for the window being dragged; they let go as it touches the island, leaves, or is let go.
 class Reach {
-    constructor(island, win) {
-        Object.assign(this, {island, win, name: 'reach', time: 0, held: true});
+    constructor(island, win, panel) {
+        Object.assign(this, {island, win, panel, name: 'reach', time: 0, held: true});
         this.limbs = new Limbs(island);
         this.tips = [0, 1, 2].map(i => ({x: new Spring(0, {...ISLAND, stiffness: 155 - 25 * i}),
             y: new Spring(0, {...ISLAND, stiffness: 155 - 25 * i})}));
         this.out = new Spring(0, {...GENTLE, eps: 0.004});
+        this.lip = new Spring(0, {...GENTLE, eps: 0.004});   // the island's own bulge over the layout panel
         this.fresh = true;
     }
 
@@ -89,11 +102,20 @@ class Reach {
             this.near = want > 0;
         }
         this.out.target = want * (0.5 + 0.5 * mood.power);
-        const goalY = want ? frame.y + 3 * s : edge.y - 6 * s;
+        // the layout panel drops in right under the island and would cover the strands: they hook over its top instead
+        const panel = this.held ? this._panelBox(edge, s) : null, target = panel ?? frame;
+        this.limbs.above(panel ? this.panel.get_parent() : null);
+        if (panel) {
+            want = 1;
+            this.out.target = 0.5 + 0.5 * mood.power;
+        }
+        const goalY = panel ? panel.grip : want ? frame.y + 3 * s : edge.y - 6 * s;
+        this.lip.target = panel ? 1 : 0;
         let moving = !this.out.step(dt);
+        moving = !this.lip.step(dt) || moving;
         this.tips.forEach((tip, i) => {
-            const spread = want ? (i - 1) * Math.min(56 * s, frame.width * 0.2) : (i - 1) * 16 * s;
-            const mid = want ? Math.max(frame.x + 60 * s, Math.min(frame.x + frame.width - 60 * s, edge.x)) : edge.x;
+            const spread = panel ? (i - 1) * 26 * s : want ? (i - 1) * Math.min(56 * s, target.width * 0.2) : (i - 1) * 16 * s;
+            const mid = want ? Math.max(target.x + 60 * s, Math.min(target.x + target.width - 60 * s, edge.x)) : edge.x;
             if (this.fresh) {
                 tip.x.reset(edge.x + (i - 1) * 16 * s);
                 tip.y.reset(edge.y - 6 * s);
@@ -105,7 +127,7 @@ class Reach {
         });
         this.fresh = false;
         const out = this.out.value;
-        if (out < 0.02 && !want) {
+        if (out < 0.02 && !want && this.lip.value < 0.02) {
             this.limbs.canvas.hide();
             // still being dragged somewhere else: rest until it comes near
             return this.held ? 'rest' : false;
@@ -115,8 +137,20 @@ class Reach {
         const xs = this.tips.map(t => t.x.value), ys = this.tips.map(t => t.y.value), pad = 26 * s;
         this.limbs.draw([Math.min(edge.root[0], ...xs) - pad, edge.y - 8 * s, Math.max(edge.root[2], ...xs) + pad,
             Math.max(edge.y, ...ys) + pad], edge.root, s,
-        {tip0: tip(0), tip1: tip(1), tip2: tip(2), tone: [1, this.time, Math.min(1, Math.abs(out)) * (moving ? 1 : 0.4), 1]});
+        {swell: [edge.x, Math.min(60 * s, edge.width / 2 - 2 * s), 7 * s * cut(this.lip.value), 0],
+            tip0: tip(0), tip1: tip(1), tip2: tip(2), tone: [1, this.time, Math.min(1, Math.abs(out)) * (moving ? 1 : 0.4), 1]});
         return moving || 'rest';
+    }
+
+    /** The layout panel once it is out, and how far down its rim a strand may end without covering a layout. */
+    _panelBox(edge, s) {
+        const panel = this.panel;
+        if (!panel?.mapped || !panel.showing)
+            return null;
+        const [x, y] = panel.get_transformed_position(), [width] = panel.get_transformed_size();
+        const grip = y + (panel.get_first_child()?.y ?? 0) - 11 * s;   // the thickest end is 9 wide
+        return y > edge.y - 12 * s && grip > edge.y - 6 * s && x < edge.root[2] && x + width > edge.root[0]
+            ? {x, y, width, grip} : null;
     }
 
     destroy() {
@@ -422,11 +456,19 @@ export class Reactions extends Part {
         const free = Meta.GrabOp.WINDOW_FLAG_UNCONSTRAINED ?? 0x400;
         if (!island || !win || ![Meta.GrabOp.MOVING, Meta.GrabOp.KEYBOARD_MOVING].includes(op & ~free))
             return;
-        const act = this._play(new Reach(island, win));
+        const panel = layoutPanel();
+        const act = this._play(new Reach(island, win, panel));
+        // it slides in and out on its own, also while the window is held still
+        const slide = panel?.connect('notify::y', () => this._wake());
+        const lost = panel?.connect('destroy', () => {
+            act.panel = null;
+            if (this._drag?.act === act)
+                this._drag.panel = null;
+        });
         const id = win.connect('position-changed', () => this._wake());
         const gone = win.connect('unmanaging', () => this._letGo(null));
         const {width, height} = win.get_frame_rect();
-        this._drag = {act, win, ids: [id, gone], size: [width, height]};
+        this._drag = {act, win, panel, slides: [slide, lost], ids: [id, gone], size: [width, height]};
     }
 
     _letGo(win) {
@@ -436,6 +478,8 @@ export class Reactions extends Part {
         this._drag = null;
         for (const id of drag.ids)
             this._try(() => drag.win.disconnect(id));
+        for (const id of drag.panel ? drag.slides : [])
+            this._try(() => drag.panel.disconnect(id));
         const near = drag.act.near;
         drag.act.held = false;
         this._wake();
