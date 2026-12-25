@@ -19,7 +19,8 @@ if [ "$1" = inside ]; then
     if [ "$2" = here ]; then dbus-run-session -- sh -c 'cat /dist/get.sh | GOO_URL=file:///dist GOO_YES=1 sh'
     else dbus-run-session -- sh -c "curl -fsSL https://github.com/exoxeph/goo-shell/releases/download/$2/get.sh | GOO_URL=https://github.com/exoxeph/goo-shell/releases/download/$2 GOO_YES=1 sh"; fi
     cp -r /stranger/update@test ~/.local/share/gnome-shell/extensions/
-    for ROUND in update again; do
+    export FROM=$2
+    for ROUND in update again later; do
         export ROUND
         dbus-run-session -- bash -c '
             list=$(gsettings get org.gnome.shell enabled-extensions)
@@ -31,8 +32,8 @@ if [ "$1" = inside ]; then
 fi
 here=$(dirname "$(realpath "$0")"); repo=$(realpath "$here/../.."); out=$(realpath -m "$1")
 mkdir -p "$out"; dist=$(mktemp -d); cp -a "$repo/dist/." "$dist/"; chmod 755 "$dist"; chmod 777 "$out"
-timeout 560 docker run --rm -v "$dist:/dist:ro" -v "$here:/stranger:ro" -v "$out:/out" --device /dev/dri/renderD128 --shm-size 512m \
+timeout 800 docker run --rm -v "$dist:/dist:ro" -v "$here:/stranger:ro" -v "$out:/out" --device /dev/dri/renderD128 --shm-size 512m \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "goo-stranger-$2" bash /stranger/update.sh inside "${3:-0.0.2}" > "$out/install.log" 2>&1 || true
-for round in update again; do grep -qx "DONE $round" "$out/log.txt" || echo "FAIL $round: did not finish"; done
+for round in update again later; do grep -qx "DONE $round" "$out/log.txt" || echo "FAIL $round: did not finish"; done
 grep -E "PASS|FAIL|version" "$out/log.txt"

@@ -326,9 +326,9 @@ export async function catdue({note, wait, shot}) {
     const id = n => `  <!-- card: 00000000-0000-0000-0000-00000000000${n} -->\n`;
     const old = `- [x] A\n${id(8)}- [x] B\n${id(9)}`, stamp = GLib.DateTime.new_now_local().format('%Y-%m-%dT%H:%M');
     write(`## Todo\n- [ ] Fix login\n${id(1)}\n## Doing\n\n## Done\n${old}`);
-    await wait(2500);
+    await wait(7500);         // the first board of all: GNOME takes up to 4 s to notice its folder, and a file settles for 2
     write(`## Todo\n\n## Doing\n- [/] Fix login @working(Claude ${stamp})\n${id(1)}\n## Done\n${old}`);
-    for (let i = 0; i < 40 && c.perch.held !== 'load'; i++)
+    for (let i = 0; i < 60 && c.perch.held !== 'load'; i++)
         await wait(100);
     check(c.perch.held === 'load', `an agent takes a card (${c.perch.held})`);
     await shot('cat-11-working');

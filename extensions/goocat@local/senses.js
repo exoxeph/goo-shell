@@ -318,17 +318,24 @@ export class Senses {
             if (ended)
                 return;
             kit = {...parts[0], ...parts[1]};
-            // it is made with the first board, so it may not be there yet; it is waited for all the same
-            const files = folder.query_exists(null) ? folder.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null) : null;
-            for (let info; (info = files?.next_file(null));) {
-                const board = good(info.get_name()) && read(info.get_name());
+            const names = () => {
+                const files = folder.query_exists(null) ? folder.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null) : null, found = [];
+                for (let info; (info = files?.next_file(null));)
+                    good(info.get_name()) && found.push(info.get_name());
+                files?.close(null);
+                return found;
+            };
+            for (const name of names()) {
+                const board = read(name);
                 if (board)
-                    known.set(info.get_name(), board);
+                    known.set(name, board);
             }
-            files?.close(null);
             monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
             this._monitor = monitor;
             monitor.connect('changed', (_, file, other) => {
+                // it is made with the first board, seconds before that is noticed: then only the folder itself is reported
+                if (file.equal(folder))
+                    names().forEach(name => pending.add(name));
                 for (const each of [file, other]) {
                     if (each && good(each.get_basename()))
                         pending.add(each.get_basename());

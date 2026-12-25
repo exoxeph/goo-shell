@@ -31,8 +31,32 @@ const errors = when => {
     check(!list.length, `no add-on is broken ${when}${list.length ? ' - ' + list.join('; ') : ''}`);
 };
 
+// Coming from 0.0.2, which never wrote down a number: the news once, at the first login after the update, and no question.
+async function news() {
+    const tools = Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools, first = ROUND === 'again';
+    check(!!tools?.news?._actor === first, first ? 'what is new comes by itself' : 'and not a second time');
+    check(!tools?.welcome?._actor && !tools?.tour?._actor, 'no question and no tour');
+    const cat = () => Main.extensionManager.lookup('goocat@local')?.state === 1;
+    if (first) {
+        check(!cat(), 'the cat is off until asked for');
+        await shot('0-news');
+        const all = a => [a, ...a.get_children().flatMap(all)];
+        all(tools.news._actor).find(a => a.label === 'Turn on')?.emit('clicked', 1);
+        for (let i = 0; i < 30 && !cat(); i++)
+            await wait(300);
+        check(cat(), 'one click brings the cat');
+        tools.news._actor && tools.news.destroy();
+        await wait(1500);
+        errors('after bringing the cat');
+    } else {
+        check(cat(), 'the cat is still there');
+    }
+}
+
 async function story() {
     await wait(14000);
+    if (GLib.getenv('FROM') !== 'here' && ROUND !== 'update')
+        await news();
     errors('after logging in');
     await shot('1-desktop');
     if (ROUND === 'update') {
@@ -76,6 +100,8 @@ async function story() {
     check(!Main.screenShield.locked, 'it unlocks');
     await shot('4-unlocked');
     errors('after unlocking');
+    if (GLib.getenv('FROM') !== 'here' && ROUND !== 'update')
+        check(!Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools?.news?._actor, 'no news after unlocking');
     note(`version ${Main.extensionManager.lookup('goo-shell@local')?.metadata['version-name']}`);
 }
 
