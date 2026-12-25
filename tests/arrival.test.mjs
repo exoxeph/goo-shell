@@ -41,6 +41,11 @@ test('the version in this tree has news, and it names add-ons that are here', ()
         assert.ok(!turnOn || existsSync(new URL(`../extensions/${turnOn}`, import.meta.url)), turnOn);
     }
 });
+test('a step the news names is in the tour', () => {
+    const tour = readFileSync(new URL('../extensions/goo-shell@local/tools/steps.js', import.meta.url), 'utf8');
+    for (const {step} of Object.values(NEWS).flat())
+        assert.ok(!step || tour.includes(`{id: '${step}'`), step);
+});
 test('versions compare as numbers', () => {
     assert.ok(isNewer('0.0.10', '0.0.9') && !isNewer('0.0.3', '0.0.3') && !isNewer('x', '0.0.3'));
 });

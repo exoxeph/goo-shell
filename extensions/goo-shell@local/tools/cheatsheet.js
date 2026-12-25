@@ -47,8 +47,16 @@ export class CheatSheet {
             scroll.add_actor(body);
         scroll.style = `max-height: ${Math.round(monitor.height / St.ThemeContext.get_for_stage(global.stage).scale_factor * 0.72)}px;`;
         panel.add_child(scroll);
-        panel.add_child(new St.Label({style_class: 'goo-hint',
+        const foot = new St.BoxLayout({style_class: 'goo-buttons'});
+        foot.add_child(new St.Label({style_class: 'goo-hint', x_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER,
             text: 'Click a row to do it · click its keys to change them · Esc closes'}));
+        const tour = new St.Button({style_class: 'goo-button', label: 'Show me round', can_focus: true});
+        tour.connect('clicked', () => {
+            this.close();
+            this._after(() => this._run('tour'));
+        });
+        foot.add_child(tour);
+        panel.add_child(foot);
         shade.add_child(panel);
         this._fill(body);
         search.clutter_text.connect('text-changed', () => this._filter(search.text));

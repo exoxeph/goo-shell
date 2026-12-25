@@ -106,7 +106,9 @@ export async function cat({note, wait, shot}) {
     const [x1, y1, x2, y2] = rectOf(start);
     await click((x1 + x2) / 2, (y1 + y2) / 2);
     await wait(900);
-    const open = (start._menu ?? start.menu).isOpen;
+    // with Isle Home, that button opens the island instead
+    const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+    const open = (start._menu ?? start.menu).isOpen || island?.width > 600;
     check(open, 'the bar’s own buttons still take a click');
     (start._menu ?? start.menu).close();
     await wait(1200);

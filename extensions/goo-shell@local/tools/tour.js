@@ -17,10 +17,13 @@ export class Tour {
         this._done = done;
     }
 
-    open() {
+    /** All of it, or the steps named in `only`. */
+    open(only = null) {
         if (this._actor || Main.sessionMode.isLocked)
             return false;
-        this._steps = steps();
+        this._steps = steps().filter(step => !only || only.includes(step.id));
+        if (!this._steps.length)
+            return false;
         this._scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         Main.overview.hide();
         const {x, y, width, height} = this._monitor = Main.layoutManager.primaryMonitor;

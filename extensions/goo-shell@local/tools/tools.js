@@ -31,7 +31,7 @@ export class Tools {
             settings.set_boolean('tour-due', false);
             settings.set_boolean('cheatsheet-seen', true);
         });
-        this.news = new News({tour: () => this._in(1, () => this.tour.open()),
+        this.news = new News({tour: only => this._in(1, () => this.tour.open(only)),
             gallery: widget => this._gallery(widget)});
         this.sheet = new CheatSheet(id => this.run(id), row => this.change(row));
         this._bus = new Bus(id => this._soon(id), (kind, name, item) => {

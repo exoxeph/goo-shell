@@ -54,9 +54,9 @@ export class News {
             buttons.add_child(b);
             return b;
         };
-        button('Show me round', () => {
+        button('Show me', () => {
             this.destroy();
-            this._tour();
+            this._tour(items.map(i => i.step).filter(Boolean));
         }, 'goo-button');
         const ok = button('Got it', () => this.destroy(), 'goo-button goo-primary');
         panel.add_child(buttons);

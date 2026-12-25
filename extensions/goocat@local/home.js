@@ -98,6 +98,8 @@ export class Home {
                 again();
             });
         }
+        for (const actor of bar.boxes.filter(Boolean))
+            this._parts.on(actor, 'notify::translation-x', soon);     // our bar styles slide a group aside for a wide island
         for (const actor of bar.moves.filter(Boolean)) {
             for (const what of ['visible', 'translation-y'])
                 this._parts.on(actor, `notify::${what}`, soon);

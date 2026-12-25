@@ -32,7 +32,7 @@ async function setup({note, wait}) {
     }
     await wait(800);
     const free = () => {        // clear of every card
-        const b = middle(ball()), r = 40;
+        const b = middle(ball()), r = 20 * grid.walls().scale;
         return grid.walls().walls.every(w => b[0] + r <= w.x || b[0] - r >= w.x + w.width || b[1] + r <= w.y || b[1] - r >= w.y + w.height);
     };
     async function throwTo(from, to, ms = 90) {
