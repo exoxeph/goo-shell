@@ -130,7 +130,7 @@ export default class BarStyles extends Extension {
         if (typeof Main.panel._tryDragWindow === 'function') {
             const drag = Main.panel._tryDragWindow;
             this._originalDrag = Object.getOwnPropertyDescriptor(Main.panel, '_tryDragWindow');
-            this._drag = event => this._mode === 'spread'
+            this._drag = event => this._mode === 'spread' || global.zorinTaskbar?.panels?.some(p => p.panel === Main.panel)
                 ? drag.call(Main.panel, event) : Clutter.EVENT_PROPAGATE;
             Main.panel._tryDragWindow = this._drag;
         } else {
@@ -181,6 +181,7 @@ export default class BarStyles extends Extension {
             delete box._barstylesShift;
         }
         this._capsule.destroy();
+        this._tuck(false);
         this._button?.destroy();
         this._capsule = this._button = null;
         this._tiles = this._items = this._looksItem = this._mode = null;
@@ -512,9 +513,53 @@ export default class BarStyles extends Extension {
         }
     }
 
+    // Our top bar buttons would only crowd a taskbar. Their menus and shortcuts still work from elsewhere.
+    _tuck(hide) {
+        this._tucked ??= new Set();
+        const wanted = hide ? [this.uuid, 'codepulse@local', 'deskwidgets-dashboard']
+            .map(role => Main.panel.statusArea[role]?.container).filter(Boolean) : [];
+        for (const actor of wanted) {
+            if (!this._tucked.has(actor)) {
+                this._tucked.add(actor);
+                actor.connect('destroy', () => this._tucked?.delete(actor));
+            }
+            actor.hide();
+        }
+        if (!hide) {
+            for (const actor of this._tucked)
+                actor.show();
+            this._tucked.clear();
+        }
+    }
+
+    // Everything _apply() arranges, undone. The chosen style is kept for when there is a top bar again.
+    _standAside() {
+        this._leaveBezel();
+        this._watch(null);
+        this._uncover(new Set());
+        this._balance(false);
+        if (this._gesture)
+            this._gesture.enabled = this._dragEnabled;
+        for (const box of [Main.panel._leftBox, Main.panel._rightBox]) {
+            box.remove_transition('translation-x');
+            box.translation_x = 0;
+            delete box._barstylesShift;
+        }
+        this._capsule.visible = false;
+        this._middle = null;
+    }
+
     _apply() {
         const panel = Main.panel;
         const left = panel._leftBox, center = panel._centerBox, right = panel._rightBox;
+        // Most Zorin layouts have no separate top bar: Main.panel is then the taskbar itself, and arranging it
+        // would push Zorin's own buttons on top of each other. Leave it alone until a top bar is back.
+        const merged = Boolean(global.zorinTaskbar?.panels?.some(p => p.panel === panel));
+        this._tuck(merged);
+        if (merged) {
+            this._standAside();
+            return;
+        }
         const island = this._island();
         this._syncBezel();
         const grouped = this._mode === 'grouped' || this._mode === 'capsule';

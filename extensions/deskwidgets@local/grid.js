@@ -4,7 +4,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {appear} from './host/anchor.js';
-import {freeSpot, position, readPositions} from './positions.js';
+import {fitted, freeSpot, position, readPositions} from './positions.js';
 import {Signals} from './signals.js';
 
 // How tall a card's content wants to be at this width. Not get_preferred_height(): once we have set the card's
@@ -170,7 +170,7 @@ export class Grid {
         return readPositions(this._settings.get_string('positions'));
     }
 
-    _place(item, coords, snap = false) {
+    _place(item, coords, snap = false, placed = null) {
         const area = this._area;
         const scale = this._theme.scale_factor;
         const width = (item.card.width ?? 430) * scale;
@@ -188,7 +188,12 @@ export class Grid {
                 {width: area.width / scale, height: area.height / scale}, occupied, item.card.type);
             this._settings.set_string('positions', JSON.stringify({...this._saved(), [item.id]: coords}));
         }
-        const pos = position(coords, (area.width - width) / scale, (area.height - height) / scale, snap);
+        let pos = position(coords, (area.width - width) / scale, (area.height - height) / scale, snap);
+        if (placed) {
+            pos = fitted(coords, pos, width / scale, height / scale,
+                {width: area.width / scale, height: area.height / scale}, placed, item.card.type);
+            placed.push({...pos, width: width / scale, height: height / scale});
+        }
         item.pos = pos;
         item.actor.set_position(area.x + scale * pos.x, area.y + scale * pos.y);
     }
@@ -235,9 +240,10 @@ export class Grid {
         const saved = this._saved();
         const ordered = [...this._items.values()].sort((a, b) =>
             Number(!!(saved[b.id] ?? b.initial)) - Number(!!(saved[a.id] ?? a.initial)));
+        const placed = [];
         for (const item of ordered) {
             if (this._area && this._drag?.item !== item)
-                this._place(item, saved[item.id] ?? item.initial);
+                this._place(item, saved[item.id] ?? item.initial, false, placed);
             const a = item.actor;
             const active = !this._sharing && !this._paused && visible && !covers.some(r => r.x <= a.x && r.y <= a.y &&
                 r.x + r.width >= a.x + a.width && r.y + r.height >= a.y + a.height);

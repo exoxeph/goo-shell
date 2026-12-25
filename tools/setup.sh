@@ -140,19 +140,35 @@ install() {
     ask "Continue?" Y || { echo "Nothing was changed."; exit 0; }
     snapshot_lists
     dependencies
+    # the bar's icons need their font with or without the look; remember what is new, for uninstall
+    (cd "$here/assets/fonts" && find . -type f) | while read -r f; do
+        f=.local/share/fonts/${f#./}
+        [ -e "$HOME/$f" ] || echo "$f" >> "$backup/fonts"
+    done
+    mkdir -p "$HOME/.local/share/fonts"
+    cp -a "$here/assets/fonts/." "$HOME/.local/share/fonts/"
+    ! command -v fc-cache >/dev/null || fc-cache -f >/dev/null
+
     echo
     if $update; then sh "$here/tools/install.sh"; else sh "$here/tools/install.sh" --enable-all; fi
     # a fresh install only: ask Everyday or Developer at the next login. Updates keep the setup as it is.
     $update || dconf write /org/gnome/shell/extensions/goo-shell/first-run true
 
+    # Isle only. The other add-ons belong to the look: apply-config.sh switches them on if it is wanted.
     present=
-    for uuid in isle@zickrian.github.io $(for d in $deps; do echo "${d%:*}"; done); do
+    for uuid in isle@zickrian.github.io; do
         ! have_ext "$uuid" || present="$present $uuid"
     done
     if ! $update && [ -n "$present" ]; then
         list=$(for u in $present; do printf "'%s'\n" "$u"; done | paste -sd, -)
         restore_list /org/gnome/shell/enabled-extensions "[$list]" "$present"
     fi
+
+    # earlier versions switched Open Bar on even without the look, where its own defaults spoil Zorin's bar
+    if $update && [ ! -f "$backup/settings" ] && [ ! -f "$backup/openbar-checked" ]; then
+        restore_list /org/gnome/shell/enabled-extensions "$(cat "$backup/enabled")" openbar@neuromorph
+    fi
+    : > "$backup/openbar-checked"    # once only: switching it on yourself later is respected
 
     echo
     default=Y; ! $update || default=N
@@ -184,6 +200,9 @@ uninstall() {
             [ -z "$f" ] || rm -f -- "${HOME:?}/${f:?}"
         done < "$backup/created"
         [ ! -d "$backup/files" ] || cp -a "$backup/files/." "$HOME/"
+    fi
+    if [ -f "$backup/fonts" ]; then
+        while read -r f; do [ -z "$f" ] || rm -f -- "${HOME:?}/${f:?}"; done < "$backup/fonts"
     fi
     touched="$(ours) $(cat "$here/config/dconf/enabled-extensions.txt" "$here/config/dconf/disabled-extensions.txt" | tr -d "[]'," )"
     restore_list /org/gnome/shell/enabled-extensions "$(cat "$backup/enabled")" "$touched"

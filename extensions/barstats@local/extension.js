@@ -110,7 +110,8 @@ export default class BarStats extends Extension {
             // Every number keeps one width: equal-width digits ("tnum") and a width fixed to the widest text it can
             // show. Otherwise each update (9% -> 10%, 1 KB/s -> 12 KB/s) resized the taskbar's pill, and blobbar's
             // goo re-animated to the new size every 2 s, keeping the whole screen redrawing (~15% idle CPU).
-            const style = 'font-size: 13px; color: #ffffff; font-feature-settings: "tnum";';
+            // no colour of its own: it follows the bar's text, light or dark
+            const style = 'font-size: 13px; font-feature-settings: "tnum";';
             this._labels[key] = new St.Label({text: '…', y_align: Clutter.ActorAlign.CENTER, style});
             const probe = new St.Label({text: widest, style});
             this._labels[key].clutter_text.x_align = Clutter.ActorAlign.END;
@@ -148,9 +149,39 @@ export default class BarStats extends Extension {
         return {total: cpu.reduce((a, b) => a + b, 0), idle: cpu[3] + cpu[4], down, up, time: GLib.get_monotonic_time()};
     }
 
+    // With the taskbar at the top, Isle's island sits over its middle. On a narrow screen the readings it would
+    // cover are left out, from the left.
+    _clearIsland() {
+        const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+        const items = this._box.get_children();
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const gap = 14 * scale;
+        const [x, y] = this._box.get_transformed_position();
+        const [width, height] = this._box.get_transformed_size();
+        if (!this._box.mapped || !Number.isFinite(x))
+            return;
+        let limit = -Infinity;
+        if (island?.mapped) {
+            const [ix, iy] = island.get_transformed_position();
+            const [iw, ih] = island.get_transformed_size();
+            if (ih > 2 * height)
+                return; // opened: it covers things on purpose, and closes again
+            const full = items.reduce((sum, item) => sum + item.get_preferred_width(-1)[1] + gap, 0);
+            if (iy < y + height && iy + ih > y && x + width > ix + iw && x + width - full < ix + iw)
+                limit = ix + iw;
+        }
+        let edge = x + width - 10 * scale;
+        for (const item of [...items].reverse()) {
+            edge -= item.get_preferred_width(-1)[1];
+            item.visible = edge >= limit;
+            edge -= gap;
+        }
+    }
+
     _update() {
         if (!this._box)
             return;
+        this._clearIsland();
         const now = this._sample();
         const prev = this._prev;
         this._prev = now;

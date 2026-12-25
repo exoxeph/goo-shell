@@ -42,3 +42,12 @@ export function freeSpot(width, height, area, others, type) {
     }
     return {x: 16, y: 16};
 }
+
+// Where to draw a card whose place is off this screen: kept inside it, and moved to a free spot if being pushed
+// inside put it on top of another. Cards you dragged over each other stay. The saved place is never changed, so a
+// bigger screen gets your layout back.
+export function fitted(coords, pos, width, height, area, others, type) {
+    const pushed = Number.isFinite(coords?.x) && Number.isFinite(coords?.y) && (coords.x !== pos.x || coords.y !== pos.y);
+    const covers = r => pos.x < r.x + r.width && pos.x + width > r.x && pos.y < r.y + r.height && pos.y + height > r.y;
+    return pushed && others.some(covers) ? freeSpot(width, height, area, others, type) : pos;
+}
