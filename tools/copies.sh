@@ -18,6 +18,10 @@ parasite@local/goo.js deskwidgets@local/dashboard/goo.js
 parasite@local/growth.js deskwidgets@local/dashboard/growth.js
 lockrice@local/goo.js ../greeter/lockrice-greeter@local/goo.js
 goocat@local/signals.js deskwidgets@local/signals.js
+islehome@local/signals.js codepulse@local/signals.js
+islehome@local/sky.js deskwidgets@local/widgets/weather/sky.js lockrice@local/sky.js ../greeter/lockrice-greeter@local/sky.js
+islehome@local/forecast.js deskwidgets@local/widgets/weather/forecast.js
+lockrice@local/dress.js ../greeter/lockrice-greeter@local/dress.js
 lockrice@local/bot/bot.js ../greeter/lockrice-greeter@local/bot/bot.js
 lockrice@local/bot/botMascots.js ../greeter/lockrice-greeter@local/bot/botMascots.js
 lockrice@local/bot/face.js ../greeter/lockrice-greeter@local/bot/face.js

@@ -45,7 +45,7 @@ export function dimensions(display, rules, header, monitorHeight) {
 
 // Keep the native music player at the top. The weather and calendar
 // share the rest, with the calendar aligned to the Bar style preview.
-export function geometry(names, width, height, scale, large) {
+function geometry(names, width, height, scale, large) {
     const px = n => Math.round(n * scale);
     const has = name => names.includes(name);
     const groups = [['controls'], ['music', 'idleMusic', 'weather', 'calendar'], ['notifications']]
@@ -53,7 +53,6 @@ export function geometry(names, width, height, scale, large) {
     const gap = Math.min(px(16), Math.floor(width / 24), Math.floor(height / 22));
     const strip = has('actions') ? Math.min(px(44), Math.floor(height / 10)) : 0;
     const space = height - strip;
-    const columns = [];
     const boxes = {};
     if (strip)
         boxes.actions = [0, 0, Math.min(width, px(198)), strip - Math.floor(strip / 4)];
@@ -62,7 +61,6 @@ export function geometry(names, width, height, scale, large) {
         const before = Math.round(inner * index / groups.length);
         const x = before + gap * index;
         const w = Math.round(inner * (index + 1) / groups.length) - before;
-        columns.push(group);
         let available = space - gap * (group.length - 1);
         let y = strip;
         group.forEach((name, at) => {
@@ -76,7 +74,7 @@ export function geometry(names, width, height, scale, large) {
             y += h + gap;
         });
     });
-    return {boxes, columns};
+    return boxes;
 }
 
 function move(actor, parent) {
@@ -87,44 +85,13 @@ function move(actor, parent) {
     parent.add_child(actor);
 }
 
-function rect(actor, scale) {
-    const [x, y] = actor.get_transformed_position();
-    const [w, h] = actor.get_transformed_size();
-    return {x: x / scale, y: y / scale, width: w / scale, height: h / scale};
-}
-
-function union(rects) {
-    const x = Math.min(...rects.map(r => r.x));
-    const y = Math.min(...rects.map(r => r.y));
-    return {x, y, width: Math.max(...rects.map(r => r.x + r.width)) - x,
-        height: Math.max(...rects.map(r => r.y + r.height)) - y};
-}
-
-export function measure(target, rules, columns = null) {
-    const scale = rules.displayScale();
-    const {home, view, island} = target;
-    const cards = {};
-    const publicName = name => name === 'idleMusic' ? 'music' : name;
-    for (const name of home._shown)
-        cards[publicName(name)] = rect(home._cards.get(name).actor, scale);
-    return {
-        layout: columns ? 'control-centre' : 'isle-row',
-        scale, panel: rect(view, scale), island: rect(island, scale),
-        columns: (columns ?? []).map(group => union(group.map(name => cards[publicName(name)]))),
-        cards,
-    };
-}
-
 export function panel(target, rules) {
     const {home} = target;
-    let columns = [];
     let names = [];
     let placeholder = null;
     let previousText;
     const host = new Surface((width, height) => {
-        const layout = geometry(names, width, height, rules.px(1), home._large);
-        columns = layout.columns;
-        for (const [name, bounds] of Object.entries(layout.boxes))
+        for (const [name, bounds] of Object.entries(geometry(names, width, height, rules.px(1), home._large)))
             place(home._cards.get(name).actor, ...bounds);
     });
     host.style_class = 'ih-centre';
@@ -134,7 +101,6 @@ export function panel(target, rules) {
 
     function arrange(cards) {
         names = cards;
-        columns = [];
         for (const [key, entry] of home._cards)
             move(entry.actor, cards.includes(key) ? host : home._row);
         cards.forEach((name, i) => host.set_child_at_index(home._cards.get(name).actor, i));
@@ -153,7 +119,6 @@ export function panel(target, rules) {
 
     return {
         arrange,
-        measure: () => measure(target, rules, columns),
         release() {
             if (placeholder)
                 placeholder.text = previousText;

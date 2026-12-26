@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
-import {weatherFeed} from '../../../islehome@local/weather.js';
+import {weatherFeed} from './forecast.js';
 import {starter, row, text} from '../../host/starter.js';
 
 export function create(context) {
@@ -44,7 +44,7 @@ export function create(context) {
                     const col = row(hours, true);
                     col.x_expand = true;
                     text(col, h.time);
-                    col.add_child(new St.Icon({icon_name: 'weather-' + h.symbol + '-symbolic', icon_size: 22}));
+                    col.add_child(new St.Icon({icon_name: h.symbol, icon_size: 22}));
                     text(col, h.temp, 'dw-strong');
                     text(col, h.humidity);
                 }

@@ -5,7 +5,7 @@ import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import {controls, actions} from './controls.js';
-import {dimensions, measure, panel} from './panel.js';
+import {dimensions, panel} from './panel.js';
 import {weather} from './weather.js';
 import {oneGear} from './gear.js';
 
@@ -289,7 +289,6 @@ export function attach(target, settings, rules, fail) {
     }
     home.fit = wrapped;
     target.refresh = () => view._syncWidth();
-    target.measure = () => grid ? grid.measure() : measure(target, rules);
     const ungear = oneGear(view, controller);
     target.restore = () => {
         ungear();

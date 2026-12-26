@@ -195,25 +195,15 @@ export default class BarStyles extends Extension {
                 delete Main.panel._tryDragWindow;
         }
         this._drag = null;
-        if (this._gesture)
-            this._gesture.enabled = this._dragEnabled;
-        this._gesture = null;
         this._pills?.destroy();
         this._pills = null;
-        this._leaveBezel();
-        this._watch(null);
-        this._uncover(new Set());
-        this._balance(false);
-        for (const box of [Main.panel._leftBox, Main.panel._rightBox]) {
-            box.remove_transition('translation-x');
-            box.translation_x = 0;
-            delete box._barstylesShift;
-        }
+        this._standAside();
+        this._gesture = null;
         this._capsule.destroy();
         this._tuck(false);
         this._button?.destroy();
         this._capsule = this._button = null;
-        this._tiles = this._items = this._looksItem = this._mode = null;
+        this._tiles = this._looksItem = this._mode = null;
     }
 
     // ---- the menu: four pictures of the top bar, then Wallpaper & feel ----
@@ -226,8 +216,6 @@ export default class BarStyles extends Extension {
         column.add_child(new St.Label({text: 'TOP BAR', style_class: 'barstyles-heading'}));
         const row = new St.BoxLayout({style_class: 'barstyles-tiles', x_expand: true});
         this._tiles = new Map();
-        // kept for Isle Home and the tests: an item per style that selects it
-        this._items = new Map();
         for (const [id, label] of STYLES) {
             const picture = new St.DrawingArea({style_class: 'barstyles-sketch'});
             picture.connect('repaint', () => sketch(picture, id));
@@ -239,7 +227,6 @@ export default class BarStyles extends Extension {
             tile.connect('clicked', () => this._select(id));
             row.add_child(tile);
             this._tiles.set(id, tile);
-            this._items.set(id, {activate: () => this._select(id)});
         }
         column.add_child(row);
         section.add_child(column);
@@ -278,7 +265,7 @@ export default class BarStyles extends Extension {
         } catch {
             // no feel chosen yet
         }
-        for (const [id, tile] of this._tiles ?? new Map()) {
+        for (const [id, tile] of this._tiles) {
             if (id === this._mode) {
                 tile.add_style_pseudo_class('checked');
                 tile.style = `border-color: ${accent};`;
@@ -380,19 +367,18 @@ export default class BarStyles extends Extension {
         reach(island, 2);
         if (!Number.isFinite(left) || right <= left)
             return null;
-        const [x, w] = [left, right - left];
         // only while its size is changing (and a moment after) does it draw past its own size: a margin then; at
         // rest its own edge, so the icons sitting right beside it stay
         const now = GLib.get_monotonic_time();
-        if (this._lastIsland?.[0] !== x || this._lastIsland?.[1] !== x + w) {
-            this._lastIsland = [x, x + w];
+        if (this._lastIsland?.[0] !== left || this._lastIsland?.[1] !== right) {
+            this._lastIsland = [left, right];
             this._islandMoved = now;
         }
         const changing = now - (this._islandMoved ?? 0) < 400000;
         if (changing)
             this._soon = true;   // its margin goes again once it rests
         const margin = changing ? 48 * St.ThemeContext.get_for_stage(global.stage).scale_factor : 0;
-        return [x - margin, x + w + margin];
+        return [left - margin, right + margin];
     }
 
     // whether the pointer is on Isle's island (all of it, as big as it is drawn right now)
@@ -551,19 +537,19 @@ export default class BarStyles extends Extension {
 
     // Our top bar buttons would only crowd a taskbar. Their menus and shortcuts still work from elsewhere.
     _tuck(hide) {
-        this._tucked ??= new Set();
+        this._tucked ??= new Map();
         const wanted = hide ? [this.uuid, 'codepulse@local', 'deskwidgets-dashboard']
             .map(role => Main.panel.statusArea[role]?.container).filter(Boolean) : [];
         for (const actor of wanted) {
-            if (!this._tucked.has(actor)) {
-                this._tucked.add(actor);
-                actor.connect('destroy', () => this._tucked?.delete(actor));
-            }
+            if (!this._tucked.has(actor))
+                this._tucked.set(actor, actor.connect('destroy', () => this._tucked.delete(actor)));
             actor.hide();
         }
         if (!hide) {
-            for (const actor of this._tucked)
+            for (const [actor, id] of this._tucked) {
+                actor.disconnect(id);
                 actor.show();
+            }
             this._tucked.clear();
         }
     }

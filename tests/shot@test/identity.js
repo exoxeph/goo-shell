@@ -663,8 +663,9 @@ async function island(t) {
 
 async function lifecycle(t) {
     const {note, wait, shot, check, ext, bar, life, reactions, acts, until, open, close, itemOf, rested, parasite, settings, paints} = t;
-    const alive = () => check(!!life() && !!reactions() && ['blobbar@local', 'parasite@local', 'lockrice@local']
-        .every(u => Main.extensionManager.lookup(u)?.state === 1), 'all awake');
+    const awake = () => !!life() && !!reactions() && ['blobbar@local', 'parasite@local', 'lockrice@local']
+        .every(u => Main.extensionManager.lookup(u)?.state === 1);
+    const alive = async () => check(await until(awake, 8000), 'all awake');
     for (let round = 1; round <= 2; round++) {
         open('org.gnome.Calculator');
         await until(() => life()?.drops.length, 15000);   // locked mid-bud
@@ -714,7 +715,7 @@ async function lifecycle(t) {
         }
         check(heights.length === 4 && heights[2] > heights[1] && heights[3] < heights[0], `greets, stretches, settles (${heights.map(Math.round)})`);
         check(!Main.sessionMode.isLocked, `unlocked ${round}`);
-        alive();
+        await alive();
         close('org.gnome.Calculator');
         await wait(2500);
         rested(`after lock ${round}`);
@@ -742,15 +743,18 @@ async function lifecycle(t) {
         })();
         note(`${strength} throws it ${peak.toFixed(0)} px up`);
         await wait(900);
-        check(item?.child._delegate.icon._iconBin.opacity === 255 && item.scale_x === 1, `strength ${strength}: the icon is there`);
+        const icon = item?.child._delegate.icon._iconBin;
+        check(icon?.opacity === 255 && item.scale_x === 1, `strength ${strength}: the icon is there (opacity ${icon?.opacity}, scale ${item?.scale_x}, on stage ${item?.mapped})`);
         if (strength === 'off') {
             const animator = life().taskbar.iconAnimator, bin = item.child._delegate.icon._iconBin;
             animator.addAnimation(bin, 'dance');
-            check(animator._animations.dance.length === 1, "off: Zorin's own dance");
+            check(animator._animations.dance.length === 1, `off: Zorin's own dance (${animator._animations.dance.length})`);
             animator.removeAnimation(bin, 'dance');
         }
         close('org.gnome.Calculator');
         await wait(2500);
+        // or the next round finds this one, still leaving
+        check(await until(() => !itemOf('org.gnome.Calculator'), 10000), `strength ${strength}: its icon has left`);
     }
     parasite.set_string('strength', 'subtle');
     settings.set_boolean('enable-animations', false);
@@ -777,7 +781,7 @@ async function lifecycle(t) {
     Main.extensionManager.enableExtension('blobbar@local');
     Main.extensionManager.enableExtension('parasite@local');
     await wait(2000);
-    alive();
+    await alive();
     for (const uuid of ['parasite@local', 'goo-shell@local']) {
         Main.extensionManager.openExtensionPrefs(uuid, '', {});
         await wait(4000);

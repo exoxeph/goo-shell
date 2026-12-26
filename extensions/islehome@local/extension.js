@@ -55,7 +55,6 @@ export default class IsleHome extends Extension {
                 widgetTab: () => this._target?.widgets?.tab,
                 openHome: () => this._open(),
                 cards: () => (this._target?.home._shown ?? []).map(name => name === 'idleMusic' ? 'music' : name),
-                layout: () => this._target?.measure?.() ?? null,
                 state,
             };
             globalThis.__isleHomeTest = this._test;

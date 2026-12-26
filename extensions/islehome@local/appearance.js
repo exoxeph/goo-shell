@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {looks, openPicker} from './looks.js';
 import {box, center, icon, label} from './widgets.js';
 
-const styles = new Map([['grouped', 'Grouped'], ['spread', 'Spread'], ['capsule', 'Island'], ['bezel', 'Bezel']]);
-
-// The bar styles (barstyles@local) and the wallpaper picker (deskwidgets@local), when they are running.
+// The bar styles (barstyles@local), when they are running.
 function bar() {
     const state = Main.extensionManager.lookup('barstyles@local')?.stateObj;
-    return typeof state?.select === 'function' && styles.has(state.mode) ? state : null;
+    return state?.styles?.some(([id]) => id === state.mode) ? state : null;
 }
-const looks = () => Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.looks ?? null;
 
 // the dusk landscape shown when there is no wallpaper preview to put behind the bar
 function landscape(cr) {
@@ -142,19 +139,19 @@ export function appearance(settings, collapse = null) {
     let mode, bare = false, run = 0, unwatch = null;
     drawing.connect('repaint', () => preview(drawing, mode, bare));
     async function refresh() {
-        const styles_ = bar();
+        const bars = bar();
         const picker = looks();
-        mode = styles_?.mode;
+        mode = bars?.mode;
         arrows.visible = dot.visible = !!picker;
         if (picker && !unwatch)
             unwatch = picker.watch(() => refresh());
-        const style = styles_ ? styles.get(mode) : null;
+        const style = bars?.styles.find(([id]) => id === mode)[1];
         if (picker) {
             title.text = 'Wallpaper & feel';
             detail.text = [style, picker.feel === 'auto' ? 'Colour from wallpaper' : 'Pinned colour'].filter(Boolean).join('  ·  ');
         } else {
-            title.text = styles_ ? 'Bar style' : 'Isle settings';
-            detail.text = styles_ ? style : 'Appearance and pages';
+            title.text = bars ? 'Bar style' : 'Isle settings';
+            detail.text = style ?? 'Appearance and pages';
         }
         button.accessible_name = title.text + ', ' + detail.text;
         const mine = ++run;
@@ -169,24 +166,12 @@ export function appearance(settings, collapse = null) {
         drawing.queue_repaint();
     }
     button.connect('clicked', () => {
-        const picker = looks();
-        if (picker) {
-            collapse?.();
-            // once Isle has let go of the keyboard
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-                try {
-                    picker.picker.open();
-                } catch (error) {
-                    console.warn('islehome: wallpaper picker unavailable (' + error.message + ')');
-                }
-                return GLib.SOURCE_REMOVE;
-            });
-            return;
-        }
-        const styles_ = bar();
-        if (styles_) {
-            const keys = [...styles.keys()];
-            styles_.select(keys[(keys.indexOf(styles_.mode) + 1) % keys.length]);
+        if (looks())
+            return openPicker(collapse);
+        const bars = bar();
+        if (bars) {
+            const ids = bars.styles.map(([id]) => id);
+            bars.select(ids[(ids.indexOf(bars.mode) + 1) % ids.length]);
             refresh();
             return;
         }

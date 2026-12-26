@@ -178,14 +178,8 @@ install() {
     $update || dconf write /org/gnome/shell/extensions/goo-shell/first-run true
 
     # Isle only. The other add-ons belong to the look: apply-config.sh switches them on if it is wanted.
-    present=
-    for uuid in isle@zickrian.github.io; do
-        ! have_ext "$uuid" || present="$present $uuid"
-    done
-    if ! $update && [ -n "$present" ]; then
-        list=$(for u in $present; do printf "'%s'\n" "$u"; done | paste -sd, -)
-        restore_list /org/gnome/shell/enabled-extensions "[$list]" "$present"
-    fi
+    isle=isle@zickrian.github.io
+    if ! $update && have_ext $isle; then restore_list /org/gnome/shell/enabled-extensions "['$isle']" $isle; fi
 
     # earlier versions switched Open Bar on even without the look, where its own defaults spoil Zorin's bar
     if $update && [ ! -f "$backup/settings" ] && [ ! -f "$backup/openbar-checked" ]; then

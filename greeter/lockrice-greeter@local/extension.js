@@ -7,23 +7,9 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {Scene, NOTCH} from './goo.js';
-import {Column, NotchContent, Weather, askingCard, namePill, padlock, placePill, scaleFactor,
-    smallLock} from './dress.js';
-
-const PANE = {x: 0.105, y: 0.085, width: 0.81, height: 0.72};
-const DROPS = 80;
-const ASKING = {width: 236, height: 86};
-
-const grow = ([x1, y1, x2, y2], dx, dy) => [x1 - dx, y1 - dy, x2 + dx, y2 + dy];
-
-function rectOf(actor) {
-    if (!actor?.mapped)
-        return null;
-    const [x, y] = actor.get_transformed_position();
-    const [w, h] = actor.get_transformed_size();
-    return Number.isFinite(x) && Number.isFinite(y) && w > 1 && h > 1 ? [x, y, x + w, y + h] : null;
-}
+import {Scene} from './goo.js';
+import {Column, NotchContent, Weather, held, mourn, namePill, padlock, placePill, rain, rectOf, scaleFactor, smallLock,
+    turn, watchTyping} from './dress.js';
 
 export default class LockRiceGreeter extends Extension {
     enable() {
@@ -93,17 +79,7 @@ export default class LockRiceGreeter extends Extension {
 
     // What the body holds: the clock column, or the password box once it is up.
     _hold(dialog) {
-        const s = scaleFactor();
-        let rect = null;
-        if (this._asking) {
-            const prompt = rectOf(dialog._authPrompt);
-            if (prompt)
-                rect = grow(prompt, 48 * s, 34 * s);
-        } else {
-            const column = this._column.place(this._monitor);
-            if (column)
-                rect = grow(column, 44 * s, 30 * s);
-        }
+        const rect = held(this._asking ? null : this._column.place(this._monitor), this._asking ? rectOf(dialog._authPrompt) : null);
         if (rect)
             this._scene.setBody(rect);
     }
@@ -167,41 +143,24 @@ export default class LockRiceGreeter extends Extension {
         if (asking !== this._asking) {
             this._asking = asking;
             this._opened = false;
-            const size = asking ? ASKING : NOTCH;
-            this._scene.setNotch(size.width, size.height);
-            if (asking) {
-                const [card, face] = askingCard(this.dir);
-                this._watcher = face;
-                this._failedAt = 0;
-                this._notch.show(card);
-            } else {
-                this._watcher = null;
-                this._notch.show(smallLock());
-                this._column.wake();
-            }
-            this._column.actor.ease({opacity: asking ? 0 : 255, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-            this._pill.ease({
-                translation_y: asking ? 90 * scaleFactor() : 0, opacity: asking ? 0 : 255,
-                duration: 350, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            });
+            this._failedAt = 0;
+            this._watcher = turn(asking, this.dir, {scene: this._scene, notch: this._notch, column: this._column, pill: this._pill});
         }
         if (!asking) {
             // checked every time: the list arrives a moment after the screen does
-            this._showGnome(dialog, this._listNeeded(dialog, this._column.age ?? 0));
+            this._showGnome(dialog, this._listNeeded(dialog, this._column.age));
             return;
         }
         this._showGnome(dialog, true);
         this._watchPassword(prompt);
     }
 
-    // Curious while you wait, eyes following the typing (only its length is read), sad at a wrong password.
     _watchPassword(prompt) {
         if (this._verifier !== prompt._userVerifier && prompt._userVerifier) {
             this._verifier = prompt._userVerifier;
             this._verifier.connect('verification-failed', () => {
                 this._failedAt = GLib.get_monotonic_time();
-                this._watcher?.bot.setForm('error');
-                this._watcher?.bot.gesture('shake');
+                mourn(this._watcher);
             });
             this._verifier.connect('verification-complete', () => {
                 if (this._opened || !this._notch)
@@ -213,9 +172,7 @@ export default class LockRiceGreeter extends Extension {
         const face = this._watcher;
         if (this._opened || !face || (this._failedAt && GLib.get_monotonic_time() - this._failedAt < 2.5e6))
             return;
-        const length = prompt._entry?.clutter_text.text.length ?? 0;
-        face.look = length ? {x: Math.min(1, length / 14) * 1.6 - 0.8, y: 0.8} : null;
-        face.bot.setForm(length ? 'listening' : 'thinking');
+        watchTyping(face, prompt);
     }
 
     _attach(dialog) {
@@ -235,8 +192,10 @@ export default class LockRiceGreeter extends Extension {
 
         // under the login box (it has no background of its own): rain, then the shape
         if (St.Settings.get().enable_animations) {
-            this._rainActor = this._rain(monitor);
-            group.insert_child_below(this._rainActor, dialog);
+            rain(monitor, actor => {
+                this._rainActor = actor;
+                group.insert_child_below(actor, dialog);
+            });
         }
         this._scene = new Scene(monitor, scaleFactor());
         group.insert_child_below(this._scene.canvas, dialog);
@@ -269,32 +228,5 @@ export default class LockRiceGreeter extends Extension {
         });
         this._showGnome(dialog, false);
         console.log('lockrice-greeter: dressed the login screen');
-    }
-
-    _rain(monitor) {
-        const width = Math.round(monitor.width * PANE.width);
-        const height = Math.round(monitor.height * PANE.height);
-        const rain = new St.Widget({
-            x: Math.round(monitor.x + monitor.width * PANE.x),
-            y: Math.round(monitor.y + monitor.height * PANE.y),
-            width, height, clip_to_allocation: true,
-        });
-        for (let i = 0; i < DROPS; i++) {
-            const length = 14 + Math.random() * 22;
-            const drop = new St.Widget({
-                style: 'background-color: rgba(190,215,255,0.45);',
-                width: 2, height: length,
-                x: Math.random() * width, y: -length - Math.random() * height,
-                rotation_angle_z: 18,
-            });
-            rain.add_child(drop);
-            const fall = new Clutter.PropertyTransition({property_name: 'translation-y'});
-            fall.set_from(0);
-            fall.set_to(2 * height + 60);
-            fall.set_duration(Math.round(1400 + Math.random() * 1400));
-            fall.set_repeat_count(-1);
-            drop.add_transition('fall', fall);
-        }
-        return rain;
     }
 }

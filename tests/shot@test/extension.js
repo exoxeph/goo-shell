@@ -1536,6 +1536,9 @@ async function looksScenario() {
         await (async () => { await wait(120); await shot(name); })();
     await wait(2000);
     ok(L.picker.opened, 'picker opens from the menu');
+    // your own colour may be pinned: the checks start from the wallpaper's
+    if (L.feel !== 'auto')
+        await click(L.picker.auto);
     await shot('2-picker');
     for (let i = 0; i < 40 && L.picker.cards.filter(c => c.accent).length < Math.min(5, L.picker.cards.length); i++)
         await wait(500);
@@ -2302,7 +2305,6 @@ async function islehome() {
     await shot('i-1-home');
     note(`cards ${JSON.stringify(H.cards())}`);
     note(`state ${JSON.stringify(H.state())}`);
-    note(`layout ${JSON.stringify(H.layout?.())}`);
     const kb = globalThis._shotTestDevices[0];
     kb.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, Clutter.KeyState.PRESSED);
     kb.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, Clutter.KeyState.RELEASED);
