@@ -15,6 +15,7 @@ export class Light {
         ];
         this._others = isLight() ? new Others() : null;
         this._follow();
+        this._darkened();       // it may have gone dark while we were off, as on the lock screen
     }
 
     get _wanted() {

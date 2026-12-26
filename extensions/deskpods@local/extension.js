@@ -8,6 +8,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {connect, look, switchTo} from './icons.js';
 import {isLight, toned} from './tone.js';
 
+const leaving = new Set();      // helpers GNOME has yet to see go
+
 export default toned(class DeskPods extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
@@ -103,8 +105,16 @@ export default toned(class DeskPods extends Extension {
             // Our copy of the helper's connection. Left open, the window outlives the helper until the garbage
             // collector closes it, where GNOME cannot clean up: a dead picture of the pods stays on the desktop.
             launcher.close();
+            // Held until GNOME has seen the helper go. Let go sooner, as when every add-on starts again at once, the
+            // garbage collector would close its window, with the same dead picture.
+            const {client} = this;
+            leaving.add(client);
             this.proc.wait_async(null, (proc, result) => {
                 proc.wait_finish(result);
+                GLib.idle_add(GLib.PRIORITY_LOW, () => {
+                    leaving.delete(client);
+                    return GLib.SOURCE_REMOVE;
+                });
                 if (proc === this.proc) this.retry(started);
             });
         } catch (e) {

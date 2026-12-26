@@ -1273,6 +1273,13 @@ async function run() {
     Main.screenShield.lock(false);
     await wait(8000);
     await shot('2-lock');
+    // the screens are described anew while locked: dressed again, once
+    const {stateObj: dress} = Main.extensionManager.lookup('lockrice@local'), first = dress._scene?.canvas;
+    let gone = false;
+    first?.connect('destroy', () => (gone = true));
+    Main.layoutManager._monitorsChanged();
+    await wait(3000);
+    note(`${first && gone && dress._scene?.canvas.mapped ? 'PASS' : 'FAIL'} one shape after the screens changed`);
     Main.screenShield.showDialog();
     await wait(5000);
     Main.screenShield._dialog._showPrompt();

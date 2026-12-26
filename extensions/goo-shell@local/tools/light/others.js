@@ -8,10 +8,13 @@ import {shaderEffect} from '../shader.js';
 const Turned = shaderEffect('Turned', {}, '', '', () => true);
 const PICTURES = ['isle-art', 'ih-wall', 'ih-accent-dot', 'goo-swatch', 'today', 'cp-badge-count'];   // style classes; filled badges are like pictures
 
-const symbolic = icon => icon instanceof Gio.ThemedIcon ? icon.get_names().some(name => name.endsWith('-symbolic'))
-    : icon instanceof Gio.FileIcon ? /symbolic|\.svg$/.test(icon.get_file().get_uri()) : icon instanceof Gio.EmblemedIcon && symbolic(icon.get_icon());
+// Only the name asked for says what an icon is: GLib offers a "-symbolic" one after every name.
+let theme = null;
+const lined = name => name.endsWith('-symbolic') || !(theme ??= new St.IconTheme()).has_icon(name) && theme.has_icon(`${name}-symbolic`);
+const symbolic = icon => icon instanceof Gio.ThemedIcon ? lined(icon.get_names()[0] ?? '-symbolic')
+    : icon instanceof Gio.FileIcon ? /-symbolic|^(isle-.*|github-mark)\.svg$/.test(icon.get_file().get_basename()) : icon instanceof Gio.EmblemedIcon && symbolic(icon.get_icon());
 const isPicture = actor => actor instanceof St.Icon ? !!actor.gicon && !symbolic(actor.gicon)
-    : PICTURES.some(name => actor.has_style_class_name?.(name));
+    : actor.constructor.name === 'Picture' || PICTURES.some(name => actor.has_style_class_name?.(name));
 
 export class Others {
     _dressed = new Map();       // actor → {effect, ids}
