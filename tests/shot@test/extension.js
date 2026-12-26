@@ -1536,9 +1536,6 @@ async function looksScenario() {
         await (async () => { await wait(120); await shot(name); })();
     await wait(2000);
     ok(L.picker.opened, 'picker opens from the menu');
-    // your own colour may be pinned: the checks start from the wallpaper's
-    if (L.feel !== 'auto')
-        await click(L.picker.auto);
     await shot('2-picker');
     for (let i = 0; i < 40 && L.picker.cards.filter(c => c.accent).length < Math.min(5, L.picker.cards.length); i++)
         await wait(500);
@@ -1547,6 +1544,8 @@ async function looksScenario() {
     note('accents ' + dressed.slice(0, 8).map(c => GLib.path_get_basename(c.path) + '=' + c.accent).join(' '));
     await shot('3-picker-previews');
 
+    // you may have pinned colours of your own: the checks start from the wallpapers'
+    dressed.forEach(c => L.remember(c.path, {feel: 'auto'}));
     const target = dressed.find(c => c.path !== L.current && /\.jpe?g$/i.test(c.path));
     const before = L.current;
     await click(target.actor);
