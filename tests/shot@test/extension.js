@@ -2631,6 +2631,11 @@ async function dashButton() {
         pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
         pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
     };
+    // without its helper Isle warns about that, right over the button
+    try {
+        GLib.spawn_async(null, [GLib.get_home_dir() + '/.local/bin/isled'], null, GLib.SpawnFlags.DEFAULT, null);
+    } catch (e) {}
+    await wait(9000);
     for (const round of ['first', 'after unlock']) {
         const button = Main.panel.statusArea['deskwidgets-dashboard'];
         const d = globalThis.__deskwidgetsTest?.dashboard;
