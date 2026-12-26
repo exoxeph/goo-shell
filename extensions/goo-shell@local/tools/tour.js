@@ -114,7 +114,7 @@ export class Tour {
             return;
         if (to) {
             this._figure.face([this._monitor.x + (to[0] + to[2]) / 2, this._monitor.y + (to[1] + to[3]) / 2]);
-            this._figure.play('periscope');
+            this._figure.play('beckon');
         } else {
             this._figure.face(null);
         }

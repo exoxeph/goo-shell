@@ -8,7 +8,7 @@ test('with nothing going on it sits', () => {
 
 test('Wi-Fi beats heat, heat beats battery, battery beats sleeping', () => {
     const mind = new Mind();
-    const steps = [['late', 'nod'], ['away', 'sleep'], ['quiet', 'sleep'], ['low', 'egg'], ['warm', 'flat'], ['hot', 'puddle'], ['offline', 'aerial']];
+    const steps = [['late', 'nod'], ['away', 'sleep'], ['quiet', 'sleep'], ['low', 'saving'], ['warm', 'flat'], ['hot', 'puddle'], ['offline', 'lost']];
     for (const [state, hold] of steps) {
         mind.set(state, `${state}!`);
         assert.equal(mind.hold, hold);
@@ -29,8 +29,8 @@ test('sleeping for the day beats everything', () => {
 });
 
 test('each event has its move', () => {
-    const moves = {failed: 'faceplant', fixed: 'bounce', needs: 'periscope', started: 'knead', finished: 'toss', cleared: 'happy', due: 'due',
-        plugged: 'perk', back: 'emerge', rest: 'taffy'};
+    const moves = {failed: 'topple', fixed: 'rub', needs: 'beckon', started: 'watch', finished: 'limber', cleared: 'happy', due: 'due',
+        plugged: 'perk', back: 'rouse', rest: 'limber'};
     let now = 0;
     for (const [event, move] of Object.entries(moves))
         assert.equal(new Mind().tell(event, {text: event}, now += 1e6), move);
@@ -48,21 +48,21 @@ test('while sleeping or in trouble events only go into the history', () => {
 test('a warm or low cat still reacts', () => {
     const mind = new Mind();
     mind.set('warm', 'x');
-    assert.equal(mind.tell('failed', {text: 'a'}, 1000), 'faceplant');
+    assert.equal(mind.tell('failed', {text: 'a'}, 1000), 'topple');
 });
 
 test('one thing at a time: a lesser event right after is only noted', () => {
     const mind = new Mind();
-    assert.equal(mind.tell('failed', {text: 'a'}, 10_000), 'faceplant');
+    assert.equal(mind.tell('failed', {text: 'a'}, 10_000), 'topple');
     assert.equal(mind.tell('needs', {text: 'b'}, 10_500), null);
-    assert.equal(mind.tell('needs', {text: 'c'}, 20_000), 'periscope');
+    assert.equal(mind.tell('needs', {text: 'c'}, 20_000), 'beckon');
     assert.deepEqual(mind.history.map(h => h.text), ['c', 'b', 'a']);
 });
 
 test('a more pressing event may cut in', () => {
     const mind = new Mind();
-    assert.equal(mind.tell('finished', {text: 'a'}, 10_000), 'toss');
-    assert.equal(mind.tell('failed', {text: 'b'}, 10_500), 'faceplant');
+    assert.equal(mind.tell('finished', {text: 'a'}, 10_000), 'limber');
+    assert.equal(mind.tell('failed', {text: 'b'}, 10_500), 'topple');
 });
 
 test('busy agents do not keep it dancing', () => {

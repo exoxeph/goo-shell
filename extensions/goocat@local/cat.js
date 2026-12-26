@@ -6,7 +6,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {LOOKS} from './cat/draw.js';
 import {clicks} from './clicks.js';
-import {FLOOR, Figure, HIGH} from './figure.js';
+import {FLOOR, HIGH} from './cat/size.js';
+import {Figure} from './figure.js';
 import {Hide} from './hide.js';
 import {Home} from './home.js';
 import {Perch} from './perch.js';
@@ -181,6 +182,9 @@ export class TaskbarCat {
             this._blinker();
             if (this.available && ['sit', 'alert'].includes(this.perch.held)) {
                 this.perch.blink();
+                this.figure.go();
+            } else if (this.available && Math.random() < 0.25) {
+                this.perch.breathe();
                 this.figure.go();
             }
             return GLib.SOURCE_REMOVE;

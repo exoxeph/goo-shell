@@ -17,12 +17,12 @@ test('at rest nothing has to be drawn', () => {
     assert.equal(perch.still, true);
 });
 
-test('every held pose but kneading comes to rest within three seconds', () => {
-    for (const name of Object.keys(HOLDS).filter(n => n !== 'knead')) {
+test('every held pose but watching comes to rest, lying down and getting up included', () => {
+    for (const name of Object.keys(HOLDS).filter(n => n !== 'watch')) {
         const perch = new Perch(name === 'sit' ? 'flat' : 'sit');
         perch.hold(name);
         assert.equal(perch.still, false, name);
-        run(perch, 3);
+        run(perch, 4);
         assert.equal(perch.still, true, name);
     }
 });
@@ -32,24 +32,24 @@ test('a move plays once and goes back to the held pose', () => {
     perch.hold('flat');
     run(perch, 3);
     const flat = perch.pose();
-    perch.play('nuzzle');
+    perch.play('rub');
     assert.equal(perch.still, false);
     run(perch, 3.6);
     assert.equal(perch.still, true);
     assert.deepEqual(perch.pose(), flat);
 });
 
-test('no move takes over three seconds', () => {
+test('no move takes over four seconds', () => {
     for (const move of [...Object.keys(MOVES).filter(n => !MOVES[n].loop), 'happy']) {
         const perch = new Perch();
         run(perch, 1);
         perch.play(move);
-        run(perch, move === 'happy' ? 4.6 : 3.6);
+        run(perch, move === 'happy' ? 5.2 : 4.4);
         assert.equal(perch.still, true, move);
     }
 });
 
-test('a click is a nuzzle, a second quick click a bonk, a later one a nuzzle again', () => {
+test('a click is a rub, quick ones after it one paw and then the other, a later one a rub again', () => {
     const perch = new Perch();
     const click = () => {
         perch.press();
@@ -57,23 +57,25 @@ test('a click is a nuzzle, a second quick click a bonk, a later one a nuzzle aga
         perch.release();
         return perch.move;
     };
-    assert.equal(click(), 'nuzzle');
+    assert.equal(click(), 'rub');
     perch.tick(0.2);
-    assert.equal(click(), 'bonk');
+    assert.equal(click(), 'dabLeft');
+    perch.tick(0.2);
+    assert.equal(click(), 'dabRight');
     run(perch, 4);
-    assert.equal(click(), 'nuzzle');
+    assert.equal(click(), 'rub');
 });
 
-test('holding the button down squishes it, and letting go adds nothing', () => {
+test('holding the button down makes it pounce, and letting go adds nothing', () => {
     const perch = new Perch();
     perch.press();
     run(perch, 0.5);
-    assert.equal(perch.move, 'squish');
+    assert.equal(perch.move, 'pounce');
     perch.release();
-    assert.equal(perch.move, 'squish');
+    assert.equal(perch.move, 'pounce');
 });
 
-test('scrolling wobbles it once, however many steps', () => {
+test('scrolling rolls it over once, however many steps', () => {
     const perch = new Perch();
     perch.scroll();
     perch.tick(0.2);
@@ -120,9 +122,9 @@ test('it can start gone, so it never flashes up', () => {
 });
 
 test('nothing jumps between two frames, whatever interrupts what', () => {
-    const TURNS = new Set(['yaw', 'hroll', 'hyaw']);
-    const FREE = new Set(['fx', 'tp', 'beadx', 'beady', 'beadz']);
-    const names = [...Object.keys(HOLDS)], moves = ['nuzzle', 'faceplant', 'taffy', 'bonk', 'toss', 'emerge'];
+    const TURNS = new Set(['yaw', 'roll', 'hroll', 'hyaw']);
+    const FREE = new Set(['fx', 'tp', 'motex', 'motey']);
+    const names = [...Object.keys(HOLDS)], moves = ['rub', 'topple', 'limber', 'dabLeft', 'tumble', 'call'];
     const perch = new Perch();
     let last = perch.pose();
     for (let i = 0; i < 60; i++) {
@@ -137,4 +139,46 @@ test('nothing jumps between two frames, whatever interrupts what', () => {
             last = p;
         });
     }
+});
+
+test('it lies down to sleep and gets up from it', () => {
+    const perch = new Perch();
+    perch.hold('sleep');
+    assert.equal(perch.move, 'nestle');
+    run(perch, 4);
+    assert.equal(perch.still, true);
+    perch.play('rub');
+    run(perch, 3.6);
+    assert.equal(perch.move, 'nestle', 'petted asleep, it lies down again');
+    run(perch, 4);
+    perch.breathe();
+    assert.equal(perch.still, false);
+    run(perch, 4);
+    assert.equal(perch.still, true);
+    perch.hold('sit');
+    assert.equal(perch.move, 'rouse');
+});
+
+test('a change of pose does not cut a move short', () => {
+    const perch = new Perch();
+    perch.play('topple');
+    perch.tick(0.1);
+    const at = perch.pose();
+    perch.hold('flat');
+    assert.equal(perch.move, 'topple');
+    assert.deepEqual(perch.pose(), at);
+    run(perch, MOVES.topple.seconds - 0.05);
+    assert.equal(perch.move, null, 'nor does it start again');
+});
+
+test('after a breath the sleeping picture does not run backwards', () => {
+    const perch = new Perch();
+    perch.hold('sleep');
+    run(perch, 4);
+    perch.breathe();
+    let last = 0;
+    run(perch, 4, p => {
+        assert.ok(p.fx >= last || p.fx === 0, `${last} to ${p.fx}`);
+        last = p.fx;
+    });
 });

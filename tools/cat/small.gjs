@@ -13,7 +13,7 @@ const cr = new Cairo.Context(surface);
 rows.forEach(([held, move], row) => {
     cr.setSourceRGB(...row % 2 ? [0, 0, 0] : [0.42, 0.5, 0.6]); cr.rectangle(0, row * 100, 2000, 100); cr.fill();
     cr.setSourceRGB(1, 1, 1); cr.setFontSize(14); cr.moveTo(8, row * 100 + 55); cr.showText(move ?? held);
-    const perch = new Perch(held === 'knead' ? 'sit' : held);
+    const perch = new Perch(held === 'watch' ? 'sit' : held);
     perch.hold(held);
     for (let i = 0; i < 30; i++)
         perch.tick(1 / 30);

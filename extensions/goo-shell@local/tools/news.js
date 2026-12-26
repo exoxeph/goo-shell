@@ -16,7 +16,7 @@ async function catPicture(bin, scale) {
     if (!dir)
         return;
     const load = file => import(dir.resolve_relative_path(file).get_uri());
-    const [{picture, WIDE, FLOOR}, {HOLDS}, {LOOKS}] = await Promise.all(['figure.js', 'perch.js', 'cat/draw.js'].map(load));
+    const [{picture}, {WIDE, FLOOR}, {HOLDS}, {LOOKS}] = await Promise.all(['figure.js', 'cat/size.js', 'perch.js', 'cat/draw.js'].map(load));
     if (!bin.get_stage())
         return;
     // the drawing has room around it for jumps; here only the cat counts

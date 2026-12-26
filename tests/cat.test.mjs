@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MOVES, REST, mix} from '../extensions/goocat@local/cat/moves.js';
-import {LOOKS, shapes, outline} from '../extensions/goocat@local/cat/draw.js';
+import {LOOKS, lift, shapes, outline} from '../extensions/goocat@local/cat/draw.js';
+import {FLOOR, HIGH, WIDE} from '../extensions/goocat@local/cat/size.js';
+import {HOLDS} from '../extensions/goocat@local/perch.js';
 import {Cat} from '../extensions/goocat@local/cat/brain.js';
 
 // what is seen of a pose: phases only count where they show
-const PHASE = {tp: p => p.tw, fx: () => 0, beadx: p => p.bead, beady: p => p.bead, beadz: p => p.bead, rise: p => p.bubble};
-const TURN = new Set(['yaw', 'hyaw', 'hroll']);
+const PHASE = {tp: p => p.tw, fx: () => 0};
+const TURN = new Set(['yaw', 'roll', 'hyaw', 'hroll']);
 const apart = (a, b, skip = []) => Object.keys(REST).filter(k => !PHASE[k] && !skip.includes(k)).map(k => {
     const d = a[k] - b[k];
     return [k, Math.abs(TURN.has(k) ? Math.atan2(Math.sin(d), Math.cos(d)) : d)];
@@ -29,7 +31,7 @@ test('every pose is made of real numbers and draws a body', () => {
 
 test('loops close, and one-off moves end where the next begins', () => {
     for (const [name, move] of Object.entries(MOVES)) {
-        const [key, far] = apart(move.at(move.loop ? 0.99999 : 1), MOVES[move.loop ? name : 'sit'].at(0), ['tw']);
+        const [key, far] = apart(move.at(move.loop ? 0.99999 : 1), MOVES[move.loop ? name : move.ends ?? 'settle'].at(0), ['tw', 'zz']);
         assert.ok(far < 0.8, `${name}: ${key} jumps by ${far}`);
     }
 });
@@ -45,7 +47,7 @@ test('nothing jumps within a move', () => {
 });
 
 test('planted paws do not slide', () => {
-    for (const name of ['creep', 'bound']) {
+    for (const name of ['stroll', 'dash', 'haul']) {
         const move = MOVES[name], n = 400;
         for (const leg of ['fl', 'fr', 'bl', 'br']) {
             let planted = 0;
@@ -64,7 +66,7 @@ test('planted paws do not slide', () => {
 
 test('outlines are closed at every facing', () => {
     for (let k = 0; k < 8; k++) {
-        const p = MOVES.creep.at(0.3);
+        const p = MOVES.stroll.at(0.3);
         p.yaw = k * Math.PI / 4;
         for (const loop of shapes(p, LOOKS.ink).find(s => s.fill === LOOKS.ink.body).paths) {
             for (let i = 0; i < loop.length; i++) {
@@ -76,7 +78,7 @@ test('outlines are closed at every facing', () => {
     assert.deepEqual(outline({x0: 0, y0: 0, w: 2, h: 2, v: new Float32Array(4)}, 1), []);
 });
 
-test('it bounds to a far place, creeps when near, and sits down there', () => {
+test('it runs to a far place, walks when near, stands a moment and sits down there', () => {
     const seen = [], cat = new Cat(0, 0, 1.5);
     let last = cat.pose();
     const run = seconds => {
@@ -91,15 +93,31 @@ test('it bounds to a far place, creeps when near, and sits down there', () => {
     };
     cat.tx = 900;
     run(9);
-    assert.deepEqual(seen, ['bound', 'creep', 'sit']);
+    assert.deepEqual(seen, ['dash', 'stroll', 'linger', 'settle']);
     assert.ok(Math.hypot(cat.x - 900, cat.y) < 90, 'it arrives');
     assert.ok(cat.settled);
-    cat.play('bonk');
+    cat.play('dabLeft');
     cat.tx = 0;
-    assert.ok(cat.busy, 'a bump is finished first');
+    assert.ok(cat.busy, 'a dab is finished first');
     run(0.3);
-    assert.equal(cat.move, 'bonk');
+    assert.equal(cat.move, 'dabLeft');
     run(12);
     assert.ok(cat.settled && Math.abs(cat.x) < 90, 'and then it goes on');
     assert.deepEqual(Object.keys(mix(REST, REST, 0.5)), Object.keys(REST));
+});
+
+test('nothing is cut off at the edges of its picture, on the bar or on the desktop', () => {
+    const facing = k => k * Math.PI / 4, about = [...Array(8).keys()].map(facing);
+    const roams = ['linger', 'stroll', 'dash', 'settle', 'dabLeft', 'dabRight', 'pounce', 'haul'];
+    const poses = Object.entries(MOVES).flatMap(([name, move]) => [-0.35, ...roams.includes(name) ? about : []].flatMap(yaw =>
+        Array.from({length: 31}, (_, i) => [name, {...move.at(i / 30), yaw: move.at(i / 30).yaw + yaw}])));
+    for (const [name, p] of [...poses, ...Object.entries(HOLDS).filter(([, p]) => p).map(([name, p]) => [name, {...p, yaw: -0.35}])]) {
+        const list = shapes(p, LOOKS.ink), up = lift(list, HIGH - FLOOR);
+        for (const {paths, width = 0, fill} of list) {
+            for (const [x, y] of fill === '#000000' ? [] : paths.flat()) {
+                const w = width / 2;
+                assert.ok(Math.abs(x) + w <= WIDE / 2 && y + w - up <= HIGH - FLOOR + 0.01 && y - w - up >= -FLOOR, `${name}: ${x.toFixed(1)}, ${(y - up).toFixed(1)}`);
+            }
+        }
+    }
 });

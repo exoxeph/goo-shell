@@ -39,7 +39,7 @@ export class Trip {
         this.figure.onRest = () => this._ending && this.destroy();
         this.figure.hold('sit');
         this._after(900, () => {
-            this.figure.play('blow');
+            this.figure.play('call');
             this.note.ease({opacity: 255, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             this._after(STAY, () => this.end());
         });

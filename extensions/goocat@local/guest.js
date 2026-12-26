@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The cat out on the desktop with a ball: it pours out, bounds after it, bumps it with its head, sits down beside it, and melts away when told.
+// The cat out on the desktop with a ball: it pours out, runs after it, bats it with one paw and the other, jumps on it,
+// drags it a little way home, sits down beside it, and melts away when told.
 // Numbers only, like perch.js, and drawn by the same picture.
 import {Cat} from './cat/brain.js';
-import {BONK} from './cat/moves.js';
+import {LANDS} from './cat/moves.js';
 import {Perch} from './perch.js';
 
-const BUMPS = 4;                // times it bumps the ball before it wants you to throw it again
-const REACH = 58;               // in the cat's units
+const HITS = ['dabLeft', 'dabRight', 'dabLeft', 'pounce'];         // then it wants you to throw it again
+const REACH = 44, HAUL = 70;    // in the cat's units
+const inside = ({x, y}, room, edge) => !room || (x > room.x + edge && x < room.x + room.width - edge && y > room.y + edge && y < room.y + room.height - edge);
 const near = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Guest {
@@ -16,7 +18,7 @@ export class Guest {
         this._perch.hold('sit');        // null while it plays
         this.gone = false;
         this._yaw = 0;
-        this._left = BUMPS;
+        this._hits = 0;
     }
 
     get x() { return this._cat.x; }
@@ -32,8 +34,8 @@ export class Guest {
 
     /** The ball was thrown or picked up. */
     wake() {
-        this._left = BUMPS;
-        this._settled = false;
+        this._hits = 0;
+        this._hauled = this._settled = false;
     }
 
     leave() {
@@ -68,19 +70,28 @@ export class Guest {
         const cat = this._cat, dx = toy.x - cat.x, dy = toy.y - cat.y, far = Math.hypot(dx, dy) || 1, reach = REACH * cat.scale;
         cat.tx = toy.x;
         cat.ty = toy.y;
-        const bump = cat.move === 'bonk';
-        if (bump && !this._hit && cat.t >= BONK) {
+        const hits = HITS.includes(cat.move), free = !cat.busy && !toy.held && far < reach;
+        if (cat.move === 'haul') {
+            // no further than the desktop goes, and not without the ball
+            if (toy.held || !toy.still || far > reach * 1.3 || !inside(cat, toy.room, reach))
+                cat.play('linger');
+        } else if (hits && !this._hit && cat.t >= LANDS) {
             this._hit = true;
             if (!toy.held && far < reach * 1.3) {
                 const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.9, v = (380 + Math.random() * 260) * cat.scale;
                 toy.push(Math.cos(a) * v, Math.sin(a) * v);
             }
-        } else if (!bump && !cat.busy && !toy.held && this._left > 0 && far < reach) {
-            this._left--;
+        } else if (free && this._hits < HITS.length) {
             this._hit = false;
-            cat.play('bonk');
+            cat.play(HITS[this._hits++]);
+        } else if (free && !this._hauled && toy.still) {
+            this._hauled = true;
+            cat.haul(HAUL * cat.scale);
         }
+        const {x, y} = cat;
         cat.tick(dt);
+        if (cat.move === 'haul')
+            toy.tug(cat.x - x, cat.y - y);
         this._settled = cat.settled && toy.still && !toy.held;
     }
 

@@ -195,14 +195,15 @@ The GitHub side is a GNOME port of [Gitpulse](https://github.com/Muddyblack/kde-
 Ink, a black cat, sits in the empty part of the taskbar, or of the top bar where there is no taskbar. It is mostly asleep to the
 world and only moves when there is something to say:
 
-- **Laptop**: it lies flat when it gets warm, melts when it gets hot, and pulls itself in on a low battery. With no
-  connection it holds its tail up like an aerial.
-- **Code**: it lands on its nose when a build fails and bounces when it passes again, for the repos you watch.
-- **Boards**: when a card is due it goes up to the island with a note. Finish a card and it juggles a drop of itself.
-- **You**: it rises out of its heap when you come back, draws itself out like taffy when you need a break, and nods off at night. Pet it with
-  a click, hold to squish it; a right click tells
-  what happened. It sleeps when you are away or do not want to be disturbed.
-- **Yarn**: throw the ball from the Yarn widget and it comes to play, then goes home.
+- **Laptop**: it lies flat when it gets warm, melts when it gets hot, and curls up on a low battery. With no connection it
+  lies flat out and waits for a signal.
+- **Code**: it chases its tail and falls over when a build fails, and rubs up against you when it passes again, for the repos you
+  watch. While an agent works it follows a firefly.
+- **Boards**: when a card is due it goes up to the island and calls you. Finish a card and it has a good stretch.
+- **You**: it wakes up with a yawn when you come back, stretches when you need a break, and nods off at night. Pet it with a
+  click, click twice for a paw, hold for a pounce, scroll for a roll; a right click tells what happened. It sleeps when you are
+  away or do not want to be disturbed.
+- **Yarn**: throw the ball from the Yarn widget and it runs after it, bats it about, drags it a little way back, and goes home.
 
 With the light theme Snow, a white cat, takes its place; you can also pick either one for good.
 

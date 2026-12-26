@@ -3,12 +3,12 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
-import {shapes} from './cat/draw.js';
+import {lift, shapes} from './cat/draw.js';
 import {paint} from './cat/paint-cairo.js';
+import {FLOOR, HIGH, WIDE} from './cat/size.js';
 import {Perch} from './perch.js';
 
 const FRAME = 33;                                   // ms
-export const WIDE = 100, HIGH = 84, FLOOR = 76;     // the picture, in the cat's units; it sits 45 high in the middle
 const BODY = [52, 47];                              // what the pointer can touch
 
 /** A picture of `pose()` (its `sunk` presses it into the floor) at `unit` pixels a unit. */
@@ -18,8 +18,11 @@ export function picture(pose, look, unit) {
         const cr = area.get_context(), p = pose(), {sunk = 0} = p;
         cr.translate(WIDE / 2 * unit, FLOOR * unit);
         cr.scale(unit, unit * Math.max(0.02, 1 - sunk));
-        if (sunk < 1)
-            paint(cr, shapes(p, look()));
+        if (sunk < 1) {
+            const list = shapes(p, look());
+            cr.translate(0, -lift(list, HIGH - FLOOR));
+            paint(cr, list);
+        }
         cr.$dispose();
     });
     return area;

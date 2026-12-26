@@ -103,7 +103,7 @@ export default toned(class GooCat extends Extension {
     }
 
     /**
-     * Comes out to play with a ball lying in `parent`: {x, y, r, held, still, room, push(vx, vy)}. Returns the visit, whose
+     * Comes out to play with a ball lying in `parent`: {x, y, r, held, still, room, push(vx, vy), tug(dx, dy)}. Returns the visit, whose
      * wake() says that the ball was thrown or taken, or null when the cat has something else to do.
      */
     play(parent, toy, unit, done) {
@@ -156,7 +156,7 @@ export default toned(class GooCat extends Extension {
             this._settings.set_string('history', JSON.stringify(this._mind.history));
         if (event === 'due')            // whatever else is going on: this was asked for
             this._bring(what);
-        else if (move === 'knead')
+        else if (move === 'watch')
             this._begin();
         else if (move && this.cat.play(move))
             this._played = {event, at: Date.now()};

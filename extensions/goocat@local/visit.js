@@ -2,13 +2,14 @@
 // The cat's visit to a ball on the desktop, from pouring out beside it to melting away again.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import {picture, FLOOR, WIDE} from './figure.js';
+import {FLOOR, WIDE} from './cat/size.js';
+import {picture} from './figure.js';
 import {Guest} from './guest.js';
 
 const BORED = 12000;        // ms beside a ball that lies still
 
 export class Visit {
-    /** `toy`: {x, y, r, held, still, room, push(vx, vy)} in `parent`'s pixels. `done()` once it is gone. */
+    /** `toy`: {x, y, r, held, still, room, push(vx, vy), tug(dx, dy)} in `parent`'s pixels. `done()` once it is gone. */
     constructor(parent, toy, unit, look, done) {
         const {x, y, room} = toy, side = x - room.x > room.width / 2 ? -1 : 1;
         this.toy = toy;

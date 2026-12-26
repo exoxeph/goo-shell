@@ -18,17 +18,19 @@ const ry = a => [cos(a), 0, sin(a), 0, 1, 0, -sin(a), 0, cos(a)];
 const rz = a => [cos(a), -sin(a), 0, sin(a), cos(a), 0, 0, 0, 1];
 const turn = (m, [x, y, z]) => [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
 
+const PIVOT = 14;             // it rolls over about its middle
+
 /** Where everything is: pieces [x1, y1, r1, x2, y2, r2] on screen by group, and the head's frame. */
 export function bones(p, look) {
-    const root = ry(p.yaw);
+    const root = mul(ry(p.yaw), rz(p.roll));
     const flat = 1 - p.melt * 0.9, spread = 1 + p.melt * 0.45, wide = 1 / sqrt(p.squash);
     const place = v => {
-        const [x, y, z] = turn(root, v);
-        return [x * spread * wide, (y + p.up) * p.squash * flat, z * spread * wide];
+        const [x, y, z] = turn(root, [v[0], v[1] - PIVOT, v[2]]);
+        return [x * spread * wide, (y + PIVOT + p.up) * p.squash * flat, z * spread * wide];
     };
     const screen = ([x, y, z]) => [x, -y * CT + z * ST, z * CT + y * ST];     // right, down, towards you
     const thin = r => r * (1 - p.melt * 0.62);
-    const groups = {body: [], head: [], tail: [], fl: [], fr: [], bead: []}, depth = {};
+    const groups = {body: [], head: [], tail: [], fl: [], fr: []}, depth = {};
     // `dome`: the head keeps its shape while the rest melts
     const add = (group, a, ra, b = a, rb = ra) => {
         const [x1, y1] = screen(a), [x2, y2] = screen(b), size = group === 'head' ? r => r + (thin(r) - r) * (1 - p.dome) : thin;
@@ -65,12 +67,6 @@ export function bones(p, look) {
     add('tail', last, look.tip);
     depth.tail = (screen(last)[2] + screen(before)[2]) / 2;
 
-    if (p.bead > 0.1) {
-        const at = place([p.beadx, p.beady, p.beadz]);
-        add('bead', at, p.bead);
-        depth.bead = screen(at)[2];
-    }
-
     const frame = mul(root, mul(mul(ry(p.hyaw), rx(p.hpitch)), rz(p.hroll)));
     const skull = v => {
         const o = turn(frame, v);
@@ -96,7 +92,7 @@ export function bones(p, look) {
     }
     const mid = [0, 1, 2].map(i => (pelvis[i] + chest[i]) / 2);
     depth.body = screen(mid)[2]; depth.head = screen(head)[2];
-    return {groups, depth, head, skull, frame, screen, pelvis, chest, tip: last};
+    return {groups, depth, head, skull, frame, screen, pelvis, chest};
 }
 
 const JOIN = 3;             // how far two pieces reach for each other
@@ -206,7 +202,7 @@ export function shapes(p, look) {
             '#000000', alpha);
 
     const {all, fields} = sample(groups, look.rimWidth);
-    const solid = loops => loops.filter(l => l.length > (p.bead ? 8 : 14));     // no pinholes where the tail nearly touches
+    const solid = loops => loops.filter(l => l.length > 14);     // no pinholes where the tail nearly touches
     fill(solid(outline(all, look.rimWidth)), look.rim);
     fill(solid(outline(all, 0)), look.body);
 
@@ -234,12 +230,26 @@ export function shapes(p, look) {
         }
     }
 
-    face(p, look, b, fill, line, list);
+    face(p, look, b, fill, line);
     effects(p, look, b, fill, line);
     return list;
 }
 
-function face(p, look, {skull, frame, screen}, fill, line, strokes) {
+/** How far to raise the picture so that nothing but the shadow comes lower than `below` the floor's middle. */
+export function lift(list, below) {
+    let low = below;
+    for (const {paths, fill, width = 0} of list) {
+        if (fill === '#000000')
+            continue;
+        for (const path of paths) {
+            for (const [, y] of path)
+                low = max(low, y + width / 2);
+        }
+    }
+    return low - below;
+}
+
+function face(p, look, {skull, frame, screen}, fill, line) {
     const H = look.head, W = look.wide;
     // a drawing on the skin at `at` (head space): flat shapes laid on the surface, so they foreshorten as the head turns
     const patch = at => {
@@ -258,10 +268,7 @@ function face(p, look, {skull, frame, screen}, fill, line, strokes) {
         if (!s.seen)
             continue;
         const open = p.open * (1 - p.smile);
-        if (p.wince > 0.5) {                // squeezed shut
-            line([[0.8, 0.75], [-0.6, 0], [0.8, -0.75]].map(([x, y]) => s.to(x * S * side, y * S)), look.eye, 1.25);
-            strokes.at(-1).sharp = true;
-        } else if (open < 0.16) {           // shut: a contented curve up, or a sleepy one down
+        if (open < 0.16) {           // shut: a contented curve up, or a sleepy one down
             const bend = p.smile > 0.5 ? 1 : -1;
             line(Array.from({length: 9}, (_, i) => {
                 const k = i / 4 - 1;
@@ -282,54 +289,58 @@ function face(p, look, {skull, frame, screen}, fill, line, strokes) {
     }
 }
 
-function effects(p, look, {head, screen, skull, tip}, fill, line) {
-    const frac = v => v - floor(v);
-    if (p.ripple > 0.02) {                  // the floor gives a little, as if it were goo too
-        const [x, y] = screen([0, 0, 2]);
-        for (const lag of [0, 0.45]) {
-            const k = frac(p.fx - lag), far = 15 + k * 13;
-            if (p.fx >= lag)
-                line([...ring(x, y, far, far * 0.42, 30), [x + far, y]], look.rim, 1.1, sin(k * PI) * 0.75 * p.ripple);
+function effects(p, look, {head, screen, skull}, fill, line) {
+    const frac = v => v - floor(v), [hx, hy] = screen(head);
+    // edged with the body's colour, to be seen on light and dark
+    const mark = (path, alpha) => {
+        line(path, look.body, 2.6, alpha * 0.8);
+        line(path, look.rim, 1.2, alpha);
+    };
+    const arc = (x, y, far, way, wide = 0.6) => Array.from({length: 7}, (_, i) => {
+        const a = way + (i / 6 - 0.5) * 2 * wide;
+        return [x + cos(a) * far, y + sin(a) * far];
+    });
+    if (p.mote > 0.02) {                    // a firefly, and where it just was
+        const x = hx + p.motex, y = hy - look.head - p.motey, glow = 0.75 + 0.25 * sin(p.fx * TAU * 6);
+        for (const [r, alpha] of [[5.5, 0.1], [3.4, 0.2]])
+            fill([ring(x, y, r, r, 16)], look.eye, alpha * glow * p.mote);
+        fill([ring(x, y, 1.5, 1.5, 12)], look.eye, p.mote);
+        line(ring(x, y, 1.5, 1.5, 12).concat([[x + 1.5, y]]), look.body, 0.5, p.mote);
+    }
+    if (p.hum > 0.02) {                     // what you hear, from the mouth: a call goes out, a purr stays near
+        const [x, y] = screen(skull([0, -look.head * 0.35, look.head])), left = x < hx - 1, far = p.mouth > 0.3 ? 15 : 7;
+        for (const lag of [0, 0.5]) {
+            const k = frac(p.fx - lag);
+            mark(arc(x, y, 5 + k * far, (left ? PI : 0) + (left ? 0.35 : -0.35), 0.5), sin(k * PI) * 0.85 * p.hum);
         }
     }
-    if (p.bubble > 0.02) {                  // at the mouth, then on its own way up
-        const [x, y] = screen(skull([0, -look.head * 0.45, look.head * 1.05])), r = 6.4 * p.bubble;
-        const cx = x + (x < screen(head)[0] - 1 ? -1 : 1) * (r * 1.1 + p.rise * 7) + sin(p.rise * 7) * 2, cy = y - r * 0.3 - p.rise * 21;
-        fill([ring(cx, cy, r, r, 24)], look.rim, 0.16);
-        line([...ring(cx, cy, r, r, 24), [cx + r, cy]], look.rim, 1);
-        line(Array.from({length: 5}, (_, i) => [cx + cos(3.5 + i * 0.2) * r * 0.62, cy + sin(3.5 + i * 0.2) * r * 0.62]), look.rim, 1, 0.8);
-    }
-    if (p.pop > 0.02) {
-        const [x, y] = screen(skull([0, -look.head * 0.45, look.head * 1.05])), cx = x + (x < screen(head)[0] - 1 ? -14 : 14) + 1.3, cy = y - 23;
-        for (let i = 0; i < 7; i++) {
-            const a = i / 7 * TAU + 0.2, far = 6 + p.fx * 5;
-            fill([ring(cx + cos(a) * far, cy + sin(a) * far, 1, 1, 8)], look.rim, p.pop);
+    if (p.puff > 0.02) {                    // a little dust where it lands
+        const front = max(p.flz, p.frz), way = p.flz > p.frz + 2 ? p.flx : p.frz > p.flz + 2 ? p.frx : 0;
+        const [x, y] = p.roll > 0.5 ? screen([0, 0, 4]) : screen([way * cos(p.yaw) + front * sin(p.yaw), 0, front * cos(p.yaw) - way * sin(p.yaw)]);
+        const wide = p.roll > 0.5 ? 20 : 6;
+        for (const [side, k] of [[-1, 1], [1, 1], [-0.7, 0.6], [0.7, 0.6]]) {
+            const r = (1 + p.fx * 1.5) * k;
+            fill([ring(x + side * (wide + p.fx * 6), y - p.fx * 3 * k, r, r * 0.8, 10)], look.rim, 0.65 * (1 - p.fx) * p.puff);
         }
     }
-    if (p.seek > 0.02) {                    // its tail is an aerial, and finds nothing
-        const [x, y] = screen(tip);
-        for (const side of [1, -1]) {
-            for (const [far, alpha] of [[6, 0.9], [10, 0.5]])
-                line(Array.from({length: 7}, (_, i) => [x + side * cos((i / 6 - 0.5) * 1.5) * far, y + sin((i / 6 - 0.5) * 1.5) * far]), look.rim, 1.1, alpha * p.seek);
+    if (p.daze > 0.02) {                    // the world is still going round
+        for (let i = 0; i < 3; i++) {
+            const a = p.fx * 2.2 + i / 3 * TAU, x = hx + cos(a) * look.head * 1.25, y = hy - look.head * 0.9 + sin(a) * 3.4, r = 1.7 + sin(a) * 0.5;
+            fill([ring(x, y, r + 0.7, r + 0.7, 12)], look.body, p.daze);
+            fill([ring(x, y, r, r, 12)], look.rim, p.daze);
         }
     }
-}
-
-/** The toy: a ball of yarn at (0, 0), turned by `angle`. */
-export function yarn(angle, color = '#8fd8f2', dark = '#3b7d95') {
-    const R = 7, list = [
-        {paths: [ring(0, 0.5, 8, 2.6)], fill: '#000000', alpha: 0.18, closed: true},
-        {paths: [ring(0, -R, R, R, 24)], fill: color, alpha: 1, closed: true},
-    ];
-    for (const [tilt, offs] of [[0, [-3.6, 0, 3.6]], [1.15, [-2, 2]]]) {
-        for (const o of offs) {
-            const half = sqrt(R * R - o * o) * 0.93, a = angle + tilt;
-            const path = Array.from({length: 9}, (_, i) => {
-                const u = i / 4 - 1, x = u * half, y = o + (1 - u * u) * 1.6;
-                return [x * cos(a) - y * sin(a), -R + x * sin(a) + y * cos(a)];
-            });
-            list.push({paths: [path], stroke: dark, width: 0.8, alpha: 0.8, closed: false});
+    if (p.zz > 0.02) {                      // fast asleep: one rises and fades while the next begins
+        for (const lag of [0, 0.5]) {
+            const k = frac(p.fx + 0.3 + lag), r = 1.5 + k * 1.8, x = hx + 5 + k * 9 + sin(k * TAU) * 1.4, y = hy - look.head - 3 - k * 15;
+            mark([[x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]], sin(k * PI) * p.zz);
         }
     }
-    return list;
+    if (p.lost > 0.02) {                    // a signal that does not come through: two waves, the second broken
+        const y = hy - look.head * 2;
+        fill([ring(hx, y, 1.2, 1.2, 10)], look.rim, p.lost);
+        mark(arc(hx, y, 5, -PI / 2, 0.7), p.lost);
+        for (const way of [-0.62, 0.62])
+            mark(arc(hx, y, 9, -PI / 2 + way, 0.24), 0.7 * p.lost);
+    }
 }

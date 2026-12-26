@@ -93,6 +93,17 @@ export class Toy {
         }
     }
 
+    /** Pulled along the floor, no further than the cards let it. */
+    tug(dx, dy) {
+        if (this.held || !this.ball)
+            return;
+        this.ball.x += dx;
+        this.ball.y += dy;
+        this.ball.free();
+        this.ball.angle += dx / this.ball.r * 0.4;
+        this._put();
+    }
+
     // ────────────────────────────────────────────────────────────────────────
 
     _lay(place = this.out && this._card.mapped ? this._grid.walls() : null) {

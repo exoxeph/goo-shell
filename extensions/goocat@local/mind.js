@@ -3,14 +3,14 @@
 // Numbers and words only, no GNOME in here.
 
 // the first of these that is on decides the pose
-const STATES = [['asleep', 'sleep'], ['offline', 'aerial'], ['hot', 'puddle'], ['warm', 'flat'], ['low', 'egg'], ['quiet', 'sleep'],
-    ['away', 'sleep'], ['busy', 'knead'], ['late', 'nod']];
+const STATES = [['asleep', 'sleep'], ['offline', 'lost'], ['hot', 'puddle'], ['warm', 'flat'], ['low', 'saving'], ['quiet', 'sleep'],
+    ['away', 'sleep'], ['busy', 'watch'], ['late', 'nod']];
 // in these it plays nothing, it only remembers
 const SILENT = ['asleep', 'offline', 'hot', 'quiet', 'away'];
 // event: move, how pressing, seconds before the same or a lesser kind plays again
 const EVENTS = {
-    failed: ['faceplant', 5, 6], fixed: ['bounce', 5, 6], due: ['due', 4, 8], needs: ['periscope', 3, 6], cleared: ['happy', 3, 6],
-    finished: ['toss', 2, 60], started: ['knead', 1, 60], plugged: ['perk', 1, 6], back: ['emerge', 1, 4], rest: ['taffy', 1, 6],
+    failed: ['topple', 5, 6], fixed: ['rub', 5, 6], due: ['due', 4, 8], needs: ['beckon', 3, 6], cleared: ['happy', 3, 6],
+    finished: ['limber', 2, 60], started: ['watch', 1, 60], plugged: ['perk', 1, 6], back: ['rouse', 1, 4], rest: ['limber', 1, 6],
 };
 const KEEP = 12;
 
