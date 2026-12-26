@@ -345,3 +345,4 @@ export async function petroom(t) {
 export const petwork = t => room(t, ['weather', 'music', 'system', 'wifi', 'updates'], {});
 export const petdesk = t => room(t, ['calendar', 'today', 'sticky', 'github'], {});
 export {petday1, petday2, petday3, petday4} from './petday.js';
+export {pethours, pethands} from './pethours.js';

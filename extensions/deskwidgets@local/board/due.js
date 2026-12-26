@@ -38,8 +38,7 @@ export function dueControls(input) {
         time.set_text(current()?.time ?? '');
         loading = false;
     }
-    const id = input.clutter_text.connect('text-changed', sync);
-    time.connect('destroy', () => { if (input.clutter_text) input.clutter_text.disconnect(id); });
+    input.clutter_text.connectObject('text-changed', sync, time);
     sync();
     const tomorrow = () => shiftDay(dayOf(), 1);
     const root = box(true, 'db-due', {name: 'dashboard-due-controls'});

@@ -70,7 +70,7 @@ export function now(at, places = []) {
         // where it went to bed, not somewhere else from midnight on
         const night = habit.n ? day : day - 1;
         place = (liked[0] ?? sorted).map(p => p.id)[Math.floor(chance(night, 'bed') * (liked[0] ?? sorted).length)];
-    } else if (liked.length && chance(day, habit.n, stay, 'likes') < 0.8) {
+    } else if (liked.length && (habit.what === 'eat' || chance(day, habit.n, stay, 'likes') < 0.8)) {
         place = turn(liked.flat().map(p => p.id), day + habit.n + stay);
     } else {
         // so many stays before this one, counted on from day to day

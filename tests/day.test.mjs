@@ -86,3 +86,13 @@ test('changing the clocks does not upset it', () => {
         for (let d = 1; d < 29; d++)
             assert.equal(now(new Date(2027, m, d, 3), home).what, 'sleep');
 });
+test('it eats at its bowl, every time, when it has one', () => {
+    const places = ['bed', 'bowl', 'clock', 'yarn'].map(type => ({id: type, type}));
+    for (let day = 1; day <= 60; day++) {
+        for (let hour = 7; hour < 19; hour += 0.25) {
+            const {what, place} = now(new Date(2027, 0, day, 0, hour * 60), places);
+            if (what === 'eat')
+                assert.equal(place, 'bowl', `day ${day}, ${hour}`);
+        }
+    }
+});

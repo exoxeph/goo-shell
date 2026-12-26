@@ -1,9 +1,9 @@
 #!/bin/bash
-# A day of the cat as a film: records it in four parts in hidden desktops, side by side, and joins them.
+# A day of the cat as a film: records it in four parts in hidden desktops, one after the other for it to be smooth, and joins them.
 # usage: tools/cat/film.sh <results folder> <film.mp4>
 set -eu
 cd "$(dirname "$(realpath "$0")")/../.."; out=$(realpath -m "$1") film=$(realpath -m "$2")
-[ -e "$out/petday1/frames.txt" ] || SHOT_TIMEOUT=230 JOBS=4 bash tests/cats.sh "$out" petday{1..4}
+[ -e "$out/petday1/frames.txt" ] || SHOT_TIMEOUT=300 JOBS=1 bash tests/cats.sh "$out" petday{1..4}
 python3 -I - "$out" <<'PY'
 import sys
 out = sys.argv[1]

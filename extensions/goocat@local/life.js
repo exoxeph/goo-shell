@@ -148,10 +148,11 @@ export class Life {
         return this._room.walls.some(wall => wall.id === id);
     }
 
-    // You are busy with the card it sits on: it looks for another place, if there is one, until its next.
+    // You are busy with the card it sits on: it looks for another place, if there is one, until its next. Not from its yarn: it
+    // asked you to.
     _used(id) {
         const {place: seat} = this._cat.desk;
-        if (this._cat.on !== 'desk' || seat?.id !== id || seat.on === 'inside' || !this.is)
+        if (this._cat.on !== 'desk' || seat?.id !== id || seat.on === 'inside' || seat.type === 'yarn' || !this.is)
             return;
         this._after('used', YIELDS, () => {
             if (this._cat.available && this._cat.desk.place?.id === id) {
@@ -186,7 +187,7 @@ export class Life {
         const on = cat.on;
         if (seat)
             seat.left = this._room.walls.find(({id}) => id === seat.id).x;
-        if (came || !cat.on || !seat)
+        if (news || !cat.on || !seat)
             this._act.stop();
         cat.live(came ? seat : here && {...seat, x: here.x}, this._room);
         if (cat.on !== on)
@@ -244,7 +245,9 @@ export class Life {
         this._ahead();
         if (this._mood() || this._act.on || !this._cat.available || !St.Settings.get().enable_animations)
             return;
-        const seat = this._cat.on === 'desk' ? this._cat.desk.place : null;
+        let seat = this._cat.on === 'desk' ? this._cat.desk.place : null;
+        if (seat)               // the music may have started since it came
+            seat = {...seat, feel: this._room.walls.find(({id}) => id === seat.id)?.card?.feel?.() ?? null};
         if (seat?.type === 'yarn' && this._invite(seat))
             return;
         this._act.run(does(this.is, seat, by, n), seat, () => this.rest());

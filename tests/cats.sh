@@ -16,6 +16,8 @@ for name in "$@"; do
     echo "== $name: $(grep -cE '^(PASS|OK)' "$log" || true) pass, $(grep -c '^FAIL' "$log" || true) fail$(grep -q '^end of the scenario' "$log" || echo ', DID NOT FINISH')$(grep -qE '^(PASS|OK|FAIL)' "$log" || echo ", $(ls "$out/$name" | grep -c 'png$') pictures to look at")"
     grep -E '^FAIL|^why|^info' "$log" || true
     if ! grep -q '^end of the scenario' "$log" || grep -q '^FAIL' "$log"; then bad=1; fi
-    grep -hE -A3 'JS ERROR|has been already disposed' "$out/$name/shell.log" | grep -E 'goocat|goo-shell@|widgets/yarn|deskwidgets@' | sort | uniq -c | head -8 || true
+    # errors with ours anywhere in what led to them
+    ours=$(grep -hE -A25 'JS ERROR|has been already disposed' "$out/$name/shell.log" | grep -E '^#[0-9]|^[^ ]*@(file|resource)' | grep -oE '(goocat|goo-shell|deskwidgets|islehome|codepulse|parasite)@local/[^ ]+:[0-9]+' | sort | uniq -c | head -8 || true)
+    if [ -n "$ours" ]; then bad=1; printf 'ERRORS in the log\n%s\n' "$ours"; fi
 done
 exit $bad
