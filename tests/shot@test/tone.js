@@ -7,8 +7,9 @@ export async function tone({note, wait, shot}) {
     const check = (ok, name) => note((ok ? 'PASS ' : 'FAIL ') + name);
     const ours = () => Main.extensionManager._extensionOrder.filter(id => id.endsWith('@local')).map(id => Main.extensionManager.lookup(id));
     const settings = Main.extensionManager.lookup('goo-shell@local').stateObj.getSettings();
-    const look = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}), theme = new Gio.Settings({schema_id: 'org.gnome.shell.extensions.user-theme'});
-    const style = () => [look.get_string('color-scheme'), look.get_string('gtk-theme'), theme.get_string('name')].join(' ');
+    const look = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const id = 'org.gnome.shell.extensions.user-theme', theme = Gio.SettingsSchemaSource.get_default().lookup(id, true) ? new Gio.Settings({schema_id: id}) : null;
+    const style = () => [look.get_string('color-scheme'), look.get_string('gtk-theme'), theme?.get_string('name') ?? 'no theme'].join(' ');
     const started = ours().filter(ext => ext.state === 1).map(ext => ext.uuid).sort().join(' ');
     const sheets = () => ours().filter(ext => ext.state === 1 && ext.stylesheet?.get_path().includes('/.cache/goo-shell/')).length;
     const turned = () => {
@@ -28,8 +29,10 @@ export async function tone({note, wait, shot}) {
             await wait(500);
         await wait(3000);
         note(`${when}: ${style()} · light sheets ${sheets()} · turned ${turned()} · cat ${cat()}`);
-        const drawn = await goo();
-        check(light ? drawn > 0.9 : drawn < 0.1, `${when}: the taskbar's goo is ${drawn.toFixed(2)}`);
+        if (global.zorinTaskbar) {
+            const drawn = await goo();
+            check(light ? drawn > 0.9 : drawn < 0.1, `${when}: the taskbar's goo is ${drawn.toFixed(2)}`);
+        }
         check(there() && light === (/prefer-light/.test(style()) && !/-Dark/.test(style())), when);
         check(ours().filter(ext => ext.state === 1).map(ext => ext.uuid).sort().join(' ') === started, `${when}: every add-on runs`);
     };

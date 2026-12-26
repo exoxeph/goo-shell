@@ -118,8 +118,8 @@ export default toned(class LockRice extends Extension {
         if (!clock?._time || !clock._date || !clock._hint || !dialog._backgroundGroup ||
             !dialog._promptBox || !Main.screenShield._lockDialogGroup || !Main.layoutManager.primaryMonitor)
             return;
-        // GNOME rebuilds the background when screens change, and the shape with it
-        if (this._dialog !== dialog || !this._scene || this._scene.destroyed)
+        // GNOME describes the screens anew when they change
+        if (this._dialog !== dialog || !this._scene || this._scene.destroyed || this._monitor !== Main.layoutManager.primaryMonitor)
             this._attach(dialog);
         this._weather.tick();
         this._column.update();
@@ -168,7 +168,9 @@ export default toned(class LockRice extends Extension {
         }
 
         // over the wallpaper, under GNOME's password box: rain, then the shape
-        const back = dialog._backgroundGroup;
+        // not among GNOME's own backgrounds: an add-on for those expects a blur on each, and without one never shows the password box
+        const back = this._track(new Clutter.Actor());
+        dialog.insert_child_above(back, dialog._backgroundGroup);
         if (St.Settings.get().enable_animations)
             rain(monitor, actor => back.add_child(this._track(actor)));
         this._scene = new Scene(monitor, scaleFactor());

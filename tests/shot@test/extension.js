@@ -1277,6 +1277,8 @@ async function run() {
     await wait(5000);
     Main.screenShield._dialog._showPrompt();
     await wait(3000);
+    const {_promptBox: page} = Main.screenShield._dialog;
+    note(`${page.mapped && page.opacity === 255 ? 'PASS' : 'FAIL'} the password page is there`);
     await shot('3-password');
     Main.screenShield.deactivate(false);
     await wait(8000);
