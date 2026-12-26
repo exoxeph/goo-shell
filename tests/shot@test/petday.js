@@ -65,11 +65,12 @@ async function film({note, wait}, scenes, before) {
     };
     for (const [time, type, what, feel, seconds] of scenes) {
         hour = time;
-        // all this picture taking leaves the cards no idle moment to come back in
         await Promise.all(saving);
         for (const id of [...widgets.items.keys()])
             ['clock', 'sill'].includes(widgets.items.get(id).type) && widgets.mount(widgets.items.get(id), false);
         await until(() => [...widgets.live.values()].every(({card}) => card));
+        // the cards rest after a minute without anyone at the keyboard, as there is none here
+        grid._paused = false;
         grid._layer._sync();
         await wait(500);
         life._act.stop();
