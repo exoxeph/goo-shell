@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {shaderEffect} from '../shader.js';
 
 const Turned = shaderEffect('Turned', {}, '', '', () => true);
-const PICTURES = ['isle-art', 'ih-wall', 'ih-accent-dot', 'goo-swatch'];     // style classes
+const PICTURES = ['isle-art', 'ih-wall', 'ih-accent-dot', 'goo-swatch', 'today'];     // style classes; today is white on red in Isle's calendar
 
 const symbolic = icon => icon instanceof Gio.ThemedIcon ? icon.get_names().some(name => name.endsWith('-symbolic'))
     : icon instanceof Gio.FileIcon ? /symbolic|\.svg$/.test(icon.get_file().get_uri()) : icon instanceof Gio.EmblemedIcon && symbolic(icon.get_icon());
@@ -46,6 +46,8 @@ export class Others {
         entry.ids.push(actor.connect('destroy', () => this._dressed.delete(actor)));
         if (actor instanceof St.Icon)
             entry.ids.push(actor.connect('notify::gicon', sync));
+        else if (actor instanceof St.Button)
+            entry.ids.push(actor.connect('notify::style-class', sync));
         if (entry.effect && isPicture(actor))       // all of it is a picture
             return;
         const watch = child => this._watch(child, isPicture);
