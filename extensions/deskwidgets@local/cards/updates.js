@@ -32,7 +32,7 @@ export class UpdatesCard {
         this._checker = new Checker(msg => console.debug(`updatescard: ${msg}`));
         this._build();
         this.actor.add_style_class_name('dw-' + size);
-        const [header, tiles, section, list, message, buttons, foot] = this.actor.get_children();
+        const [header, tiles, section, list, , buttons, foot] = this.actor.get_children();
         if (size !== 'large') {
             this._compact = true;
             section.hide();

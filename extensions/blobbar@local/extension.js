@@ -212,7 +212,6 @@ export default class BlobBar extends Extension {
             const lift = RAISE * this._scale;
             menu.set_position(menu.x, menu.y - lift);
         };
-        const animate = menu._animateOpenOrClose;
         menu._animateOpenOrClose = (show, done) => {
             menu.menu.remove_all_transitions();
             menu.menu[menu._translationProp] = 0;

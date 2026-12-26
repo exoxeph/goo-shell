@@ -362,14 +362,14 @@ export async function catdue({note, wait, shot}) {
     // a card opens its own board; a link in the folder is not followed
     const {dashboard} = Main.extensionManager.lookup('deskwidgets@local').stateObj;
     const secret = `${GLib.get_tmp_dir()}/goo-secret-${GLib.random_int()}.md`;
-    GLib.file_set_contents(secret, '## Todo\n- [ ] Secret\n');
+    GLib.file_set_contents(secret, `## Todo\n- [ ] Secret\n${id(5)}`);
     Gio.File.new_for_path(`${root}/boards/linked.md`).make_symbolic_link(secret, null);
     await wait(2500);
-    GLib.file_set_contents(secret, '## Todo\n## Done\n- [x] Secret\n- [x] B\n- [x] C\n');
+    GLib.file_set_contents(secret, `## Todo\n## Done\n- [x] Secret\n${id(5)}- [x] B\n${id(6)}- [x] C\n${id(7)}`);
     GLib.unlink(`${root}/boards/linked.md`);
     Gio.File.new_for_path(`${root}/boards/linked.md`).make_symbolic_link(secret, null);
     await wait(2500);
-    check(!JSON.stringify(T._mind.history).includes('linked'), 'a link among the boards is not read');
+    check(!/linked|Secret/.test(JSON.stringify(T._mind.history)), 'a link among the boards is not read');
     GLib.unlink(`${root}/boards/linked.md`);
     GLib.unlink(secret);
     T._go({board: 'cat-test'});
@@ -395,6 +395,21 @@ export async function catdue({note, wait, shot}) {
     T._settings.set_boolean('in-pictures', true);
     await wait(900);
     check(c.hit.mapped, 'allowed in pictures meanwhile: there at once');
+    // it is seen there now, so no card may be read off it
+    const words = actor => (actor.text ?? '') + actor.get_children().map(words).join(' ');
+    check(dashboard.hidden, 'the dashboard hides its cards');
+    T._open(c.hit, true);
+    await wait(400);
+    const listed = words(T.menu.actor);
+    check(listed.includes('Hidden on a shared screen') && !/Fix login|Call Ana/.test(listed), 'its menu names no card');
+    T.menu.close();
+    T._bring({text: 'Due: Call Ana', open: {board: 'cat-test'}});
+    for (let i = 0; i < 40 && !T._trip; i++)
+        await wait(100);
+    const said = T._trip ? words(T._trip.note) : 'nothing';
+    check(said.includes('A card is due') && !said.includes('Ana'), `nor does its note (${said})`);
+    T._trip?.destroy();
+    await wait(1500);
     T._settings.set_boolean('in-pictures', false);
     await wait(300);
     check(!c.hit.mapped, 'and gone at once');

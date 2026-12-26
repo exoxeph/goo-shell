@@ -194,7 +194,7 @@ const ring = (cx, cy, a, b, n = 18) => Array.from({length: n}, (_, i) => [cx + c
  * {paths, fill, stroke, width, alpha, closed} or {text, x, y, size, fill, alpha}.
  */
 export function shapes(p, look) {
-    const list = [], b = bones(p, look), {groups, depth, skull, screen} = b;
+    const list = [], b = bones(p, look), {groups, depth, screen} = b;
     const fill = (paths, color, alpha = 1) => list.push({paths, fill: color, alpha, closed: true});
     const line = (path, color, width, alpha = 1) => list.push({paths: [path], stroke: color, width, alpha, closed: false});
 
@@ -363,7 +363,7 @@ function effects(p, look, {head, screen, skull}, list, fill, line) {
         }
     }
     if (p.bubble > 0.02) {
-        const [mx, my] = screen(skull([0, 0, look.head])), side = mx < hx - 1 ? -1 : 1, s = p.bubble;
+        const [mx] = screen(skull([0, 0, look.head])), side = mx < hx - 1 ? -1 : 1, s = p.bubble;
         const x = hx + side * 17, y = top - 9;
         const round = ring(x, y, 14 * s, 6.6 * s, 26);
         fill([round], look.rim, 1);

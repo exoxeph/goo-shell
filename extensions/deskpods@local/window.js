@@ -1,6 +1,5 @@
 import Gtk from 'gi://Gtk?version=4.0';
 import Gdk from 'gi://Gdk?version=4.0';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {Spring, Motion, LIFE, advance} from './springs.js';
 import {capacity, reveal, clamp, pitch, layout} from './folds.js';

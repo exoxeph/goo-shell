@@ -3,7 +3,7 @@
 // is a flat list of numbers, so any two poses can be mixed.
 // Units: the cat stands about 45 high. x is its left, y up, z forward; y = 0 is the floor.
 const PI = Math.PI, TAU = PI * 2;
-const {sin, cos, max, min, abs} = Math;
+const {sin, cos, max, min} = Math;
 export const clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 export const smooth = t => t * t * (3 - 2 * t);
 const bump = (t, a, b) => t <= a || t >= b ? 0 : sin((t - a) / (b - a) * PI);   // 0, up to 1, back to 0

@@ -163,10 +163,11 @@ export async function yarn({note, wait, shot}) {
         const seat = global.stage.get_grab_actor();
         button(true);
         await wait(150);
+        check(global.stage.get_grab_actor() !== seat, 'picked up: it has the pointer');
         desk().widgets.remove(card.id);
         await wait(500);
-        button(false);
         check(!ball() && global.stage.get_grab_actor() === seat, 'gone with its card, nothing left held');
+        button(false);
     }
 }
 
