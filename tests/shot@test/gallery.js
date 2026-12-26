@@ -51,7 +51,8 @@ export async function gallery({note, wait, shot}) {
     }
     await shot('tip-bar');
     const home = Main.extensionManager.lookup('islehome@local')?.stateObj?._test;
-    home?.openHome();
+    for (let i = 0; i < 15 && !home?.openHome(); i++)
+        await wait(1000);
     await wait(1500);
     const tab = home?.widgetTab();
     if (tab?.mapped) {
