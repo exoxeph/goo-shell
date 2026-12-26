@@ -25,6 +25,8 @@ const shell = 'org.gnome.shell.keybindings';
 const mutter = 'org.gnome.mutter.keybindings';
 const media = 'org.gnome.settings-daemon.plugins.media-keys';
 
+export const ISLE_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'apps', 'devices', 'usage', 'system'];
+
 // [group, title, schema, key, command the row runs]
 export const SHORTCUTS = [
     ['Goo Shell', 'Shortcut cheat sheet', own, 'cheatsheet', 'cheatsheet'],
@@ -33,8 +35,7 @@ export const SHORTCUTS = [
     ['Goo Shell', 'Wallpaper and feel', desk, 'looks-toggle', 'wallpaper'],
     ['Notes', 'Quick note', desk, 'capture'],
     ['Notes', 'Save the clipboard as a note', desk, 'capture-clipboard'],
-    ...['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'apps', 'devices', 'usage', 'system']
-        .map(page => ['Island', `Island: ${page === 'shelf' ? 'clipboard and files' : page}`, isle, `shortcut-${page}`]),
+    ...ISLE_PAGES.map(page => ['Island', `Island: ${page === 'shelf' ? 'clipboard and files' : page}`, isle, `shortcut-${page}`]),
     ['Island', 'Island: voice assistant', isle, 'voice-shortcut'],
     ['Windows', 'Close window', wm, 'close'],
     ['Windows', 'Maximise', wm, 'toggle-maximized'],

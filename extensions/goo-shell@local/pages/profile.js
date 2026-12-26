@@ -5,6 +5,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {ADDONS, BARS, FORMAT, SETTINGS, clean, cleanPositions, cleanWidgets, mergeWidgets} from '../share.js';
 import {settingsFor} from '../tools/keys.js';
+import {readText} from '../tools/text.js';
 
 const DESK = 'deskwidgets@local';
 const BAR = 'barstyles@local';
@@ -12,13 +13,6 @@ const schemaOf = name => settingsFor(`org.gnome.shell.extensions.${name}`);
 const barFile = () => `${GLib.get_user_config_dir()}/barstyle`;
 const dataDir = () => `${GLib.get_user_data_dir()}/goo-shell`;
 export const backupPath = () => `${dataDir()}/before-load.json`;
-const readText = path => {
-    try {
-        return new TextDecoder().decode(GLib.file_get_contents(path)[1]);
-    } catch {
-        return null;
-    }
-};
 const write = (path, data) => Gio.File.new_for_path(path).replace_contents(data, null, false,
     Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
 const json = (text, fallback) => {

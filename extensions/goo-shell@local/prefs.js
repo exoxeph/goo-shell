@@ -1,22 +1,22 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
-import Soup from 'gi://Soup?version=3.0';
-import * as Updates from './updates.js';
-import {readable} from './colours.js';
-import {MODES, plan} from './modes.js';
-import {PARTS, pagesOf} from './pages/parts.js';
-import {setAddon} from './pages/addons.js';
-import {iconsRow} from './pages/desktop.js';
-import {sharePage} from './pages/share.js';
-import {shortcutsPage} from './pages/shortcuts.js';
-import {settingsFor} from './tools/keys.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
+import Soup from 'gi://Soup?version=3.0';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import * as Updates from './updates.js';
+import {readable, rgb} from './colours.js';
+import {MODES, plan} from './modes.js';
+import {call, onAddonChange, setAddon} from './pages/addons.js';
+import {ask} from './pages/ask.js';
+import {iconsRow} from './pages/desktop.js';
+import {PARTS, pagesOf} from './pages/parts.js';
+import {sharePage} from './pages/share.js';
+import {shortcutsPage} from './pages/shortcuts.js';
+import {settingsFor, settingsIn} from './tools/keys.js';
+import {readText} from './tools/text.js';
 
-const BUS = 'org.gnome.Shell.Extensions';
-const PATH = '/org/gnome/Shell/Extensions';
 const ACTIVE = 1;
 const ERROR = 3;
 const UNINSTALLED = 99;
@@ -81,21 +81,6 @@ function switchRow(title, subtitle, icon) {
     return row;
 }
 
-function loadSettings(uuid, path) {
-    if (!path)
-        return null;
-    try {
-        const source = Gio.SettingsSchemaSource.new_from_directory(
-            GLib.build_filenamev([path, 'schemas']), Gio.SettingsSchemaSource.get_default(), false);
-        const schema = source.lookup('org.gnome.shell.extensions.' + uuid.split('@')[0], false);
-        if (schema)
-            return new Gio.Settings({settings_schema: schema});
-    } catch (error) {
-        console.warn(uuid + ' settings unavailable', error.message);
-    }
-    return null;
-}
-
 class Controller {
     constructor(window, first, top = () => []) {
         this.window = window;
@@ -108,7 +93,6 @@ class Controller {
         for (const group of top(this))
             page.add(group);
         this.cancel = new Gio.Cancellable();
-        this.bus = Gio.DBus.session;
 
         this.presets = new Adw.PreferencesGroup({title: 'Presets', sensitive: false});
         page.add(this.presets);
@@ -127,37 +111,19 @@ class Controller {
                 this.addFeature(group, ...feature);
         }
 
-        const signal = this.bus.signal_subscribe(BUS, BUS, 'ExtensionStateChanged',
-            PATH, null, Gio.DBusSignalFlags.NONE, (_bus, _sender, _path, _iface, _name, params) => {
-                const [uuid] = params.deepUnpack();
-                const entry = this.entries.get(uuid);
-                if (entry)
-                    this.refresh(entry);
-            });
+        const stop = onAddonChange(uuid => {
+            const entry = this.entries.get(uuid);
+            if (entry)
+                this.refresh(entry);
+        });
         window.connect('close-request', () => {
             this.cancel.cancel();
-            this.bus.signal_unsubscribe(signal);
+            stop();
             return false;
         });
         Promise.all(Array.from(this.entries.values(), entry => this.refresh(entry))).then(() => {
             if (!this.cancel.is_cancelled())
                 this.presets.sensitive = true;
-        });
-    }
-
-    call(method, uuid, cancel = this.cancel) {
-        const args = method === 'OpenExtensionPrefs'
-            ? new GLib.Variant('(ssa{sv})', [uuid, '', {}])
-            : new GLib.Variant('(s)', [uuid]);
-        return new Promise((resolve, reject) => {
-            this.bus.call(BUS, PATH, BUS, method, args, null, Gio.DBusCallFlags.NONE,
-                -1, cancel, (bus, result) => {
-                    try {
-                        resolve(bus.call_finish(result).recursiveUnpack()[0]);
-                    } catch (error) {
-                        reject(error);
-                    }
-                });
         });
     }
 
@@ -174,7 +140,7 @@ class Controller {
         });
         gear.connect('clicked', () => {
             // Shell's preferences service only hosts one dialog at a time.
-            this.call('OpenExtensionPrefs', uuid, null).catch(error => console.warn(error.message));
+            call('OpenExtensionPrefs', uuid).catch(error => console.warn(error.message));
             this.window.close();
         });
         row.add_suffix(gear);
@@ -207,17 +173,20 @@ class Controller {
         });
     }
 
+    lock(entry) {
+        for (const {row} of [entry, ...entry.children, ...entry.choices])
+            row.sensitive = false;
+    }
+
     async refresh(entry) {
         const revision = ++entry.revision;
         let info;
         try {
-            info = await this.call('GetExtensionInfo', entry.uuid);
+            info = await call('GetExtensionInfo', entry.uuid, this.cancel);
         } catch (error) {
             if (!this.cancel.is_cancelled() && revision === entry.revision) {
                 entry.row.subtitle = 'Could not reach GNOME Shell';
-                entry.row.sensitive = false;
-                for (const child of entry.children)
-                    child.row.sensitive = false;
+                this.lock(entry);
                 console.warn(error.message);
             }
             return;
@@ -242,7 +211,7 @@ class Controller {
         const path = installed ? info.path : null;
         if (path !== entry.path || !entry.settings) {
             entry.path = path;
-            entry.settings = loadSettings(entry.uuid, path);
+            entry.settings = settingsIn(path, 'org.gnome.shell.extensions.' + entry.uuid.split('@')[0]);
             for (const choice of entry.choices) {
                 choice.settings = null;
                 if (!entry.settings?.settings_schema.has_key(choice.key))
@@ -275,11 +244,9 @@ class Controller {
 
     async toggle(entry, active) {
         entry.busy = true;
-        entry.row.sensitive = false;
-        for (const child of entry.children)
-            child.row.sensitive = false;
+        this.lock(entry);
         try {
-            if (!await this.call(active ? 'EnableExtension' : 'DisableExtension', entry.uuid))
+            if (!await call(active ? 'EnableExtension' : 'DisableExtension', entry.uuid, this.cancel))
                 this.toast('Could not change ' + entry.title);
         } catch (error) {
             this.toast(error.message);
@@ -305,21 +272,9 @@ class Controller {
                 }
             }
         }
-        const dialog = new Adw.MessageDialog({
-            transient_for: this.window, modal: true, heading: name,
-            body: changes.length
-                ? (enable ? 'Turn on\n' : 'Turn off\n') + changes.map(c => '• ' + c.label).join('\n')
-                : 'No changes needed.',
-        });
-        dialog.add_response('cancel', changes.length ? 'Cancel' : 'Close');
-        dialog.close_response = 'cancel';
-        if (changes.length) {
-            dialog.add_response('apply', 'Apply');
-            dialog.set_response_appearance('apply', Adw.ResponseAppearance.SUGGESTED);
-        }
-        dialog.connect('response', async (_dialog, response) => {
-            if (response !== 'apply')
-                return;
+        const body = changes.length ? (enable ? 'Turn on\n' : 'Turn off\n') + changes.map(c => '• ' + c.label).join('\n')
+            : 'No changes needed.';
+        ask(this.window, name, body, changes.length ? 'Apply' : null, async () => {
             this.presets.sensitive = false;
             for (const {entry, child} of changes) {
                 if (this.cancel.is_cancelled())
@@ -336,7 +291,6 @@ class Controller {
             if (!this.cancel.is_cancelled())
                 this.presets.sensitive = true;
         });
-        dialog.present();
     }
 }
 
@@ -403,23 +357,15 @@ function modeGroup(controller, settings) {
             const {on, off, hidden} = plan(mode);
             const entries = [...controller.entries.values()].filter(e => e.row.sensitive &&
                 (on.includes(e.uuid) && !e.active || off.includes(e.uuid) && e.active));
-            const dialog = new Adw.MessageDialog({transient_for: controller.window, modal: true, heading: title,
-                body: [...entries.map(e => `• Switch ${e.active ? 'off' : 'on'} ${e.title}`),
-                    hidden.length ? '• Hide the GitHub and System widgets' : '• Show the GitHub and System widgets',
-                    '', 'Your notes, tokens and widget layout are kept.'].join('\n')});
-            dialog.add_response('cancel', 'Cancel');
-            dialog.add_response('apply', 'Apply');
-            dialog.close_response = 'cancel';
-            dialog.set_response_appearance('apply', Adw.ResponseAppearance.SUGGESTED);
-            dialog.connect('response', async (_, response) => {
-                if (response !== 'apply')
-                    return;
+            const body = [...entries.map(e => `• Switch ${e.active ? 'off' : 'on'} ${e.title}`),
+                hidden.length ? '• Hide the GitHub and System widgets' : '• Show the GitHub and System widgets',
+                '', 'Your notes, tokens and widget layout are kept.'].join('\n');
+            ask(controller.window, title, body, 'Apply', async () => {
                 settingsFor('org.gnome.shell.extensions.deskwidgets')?.set_strv('hidden-widgets', hidden);
                 settings.set_string('mode', mode);
                 for (const entry of entries)
                     await controller.toggle(entry, !entry.active);
             });
-            dialog.present();
         });
         group.add(row);
     }
@@ -434,20 +380,13 @@ function modeGroup(controller, settings) {
 
 // The wallpaper's colour in other apps: each off until switched on.
 function coloursGroup(window, settings) {
-    let accent = null;
-    try {
-        const [, bytes] = GLib.file_get_contents(`${GLib.get_user_config_dir()}/goo-accent`);
-        const text = new TextDecoder().decode(bytes).trim();
-        if (/^#[0-9a-f]{6}$/i.test(text))
-            accent = readable(text).colour;
-    } catch {
-        // no colour chosen yet
-    }
+    const chosen = readText(`${GLib.get_user_config_dir()}/goo-accent`)?.trim() ?? '';     // none yet: ''
+    const accent = /^#[0-9a-f]{6}$/i.test(chosen) ? readable(chosen).colour : null;
     const group = new Adw.PreferencesGroup({title: 'Match apps to the wallpaper',
         description: 'Only the accent colour. The shell stays black. Switching one off puts back what was there.'});
     if (accent) {
         const swatch = new Gtk.DrawingArea({content_width: 64, content_height: 20, valign: Gtk.Align.CENTER});
-        const [r, g, b] = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16) / 255);
+        const [r, g, b] = rgb(accent).map(v => v / 255);
         swatch.set_draw_func((_, cr, width, height) => {
             cr.setSourceRGB(r, g, b);
             cr.arc(height / 2, height / 2, height / 2, Math.PI / 2, 3 * Math.PI / 2);
@@ -508,7 +447,7 @@ export default class GooPreferences extends ExtensionPreferences {
             states: async () => {
                 const states = {};
                 for (const uuid of controller.entries.keys()) {
-                    const info = await controller.call('GetExtensionInfo', uuid);
+                    const info = await call('GetExtensionInfo', uuid, controller.cancel);
                     if (info.uuid && info.state !== UNINSTALLED)
                         states[uuid] = info.state === ACTIVE;
                 }

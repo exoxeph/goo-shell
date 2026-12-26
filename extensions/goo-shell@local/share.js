@@ -2,6 +2,8 @@
 // checked here, anything unknown is dropped, and nothing in it is ever run. Never in it: tokens, notes,
 // boards, folders, Wi-Fi names, a city or time zone, widget approvals or your own command shortcuts.
 
+import {ISLE_PAGES} from './actions.js';
+
 export const FORMAT = 'goo-shell settings';
 
 export const ADDONS = ['barstyles@local', 'blobbar@local', 'barstats@local', 'notchlaunch@local', 'islehome@local',
@@ -17,8 +19,6 @@ const word = v => typeof v === 'string' && /^[a-z-]{0,32}$/.test(v);
 const accel = v => typeof v === 'string' &&
     /^((<(Super|Shift|Control|Ctrl|Alt|Primary)>)+[A-Za-z0-9_]{1,24}|(<Shift>)?(F\d{1,2}|Print))$/.test(v);
 const keys = v => Array.isArray(v) && v.length <= 3 && v.every(accel);
-
-const ISLE_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'apps', 'devices', 'usage', 'system'];
 
 /** schema (short name) → key → what a value must look like. */
 export const SETTINGS = {

@@ -3,6 +3,7 @@ import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 import {clean} from '../share.js';
+import {ask} from './ask.js';
 import {apply, canUndo, changes, collect, undo} from './profile.js';
 
 const button = (label, clicked, style = []) => {
@@ -77,22 +78,9 @@ export async function preview(host, file, done = () => {}) {
     const wanted = clean(new TextDecoder().decode(bytes));
     const states = await host.states();
     const list = changes(wanted, states, host.setAddon, host.names);
-    const dialog = new Adw.MessageDialog({transient_for: host.window, modal: true,
-        heading: list.length ? 'Load this setup?' : 'Nothing to change',
-        body: list.length ? `Your setup now is kept, so you can undo.\n\n${list.map(c => `• ${c.text}`).join('\n')}`
-            : 'It matches what you have.'});
-    dialog.add_response('cancel', list.length ? 'Cancel' : 'Close');
-    dialog.close_response = 'cancel';
-    if (list.length) {
-        dialog.add_response('load', 'Load');
-        dialog.set_response_appearance('load', Adw.ResponseAppearance.SUGGESTED);
-    }
-    dialog.connect('response', (_, response) => {
-        if (response === 'load') {
-            apply(list, states, host.setAddon).then(() => host.toast('Loaded'))
-                .catch(error => host.toast(error.message)).finally(done);
-        }
-    });
-    dialog.present();
+    const dialog = ask(host.window, list.length ? 'Load this setup?' : 'Nothing to change',
+        list.length ? `Your setup now is kept, so you can undo.\n\n${list.map(c => `• ${c.text}`).join('\n')}` : 'It matches what you have.',
+        list.length ? 'Load' : null, () => apply(list, states, host.setAddon).then(() => host.toast('Loaded'))
+            .catch(error => host.toast(error.message)).finally(done));
     return {dialog, list};
 }

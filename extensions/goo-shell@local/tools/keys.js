@@ -3,25 +3,37 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {SHORTCUTS} from '../actions.js';
 
-const UUIDS = {'goo-shell': 'goo-shell@local', deskwidgets: 'deskwidgets@local', isle: 'isle@zickrian.github.io',
-    codepulse: 'codepulse@local', islehome: 'islehome@local', parasite: 'parasite@local',
-    goocat: 'goocat@local'};
+/** Where an add-on is installed, or null. */
+export function folderOf(uuid) {
+    for (const data of [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()]) {
+        const path = `${data}/gnome-shell/extensions/${uuid}`;
+        if (GLib.file_test(`${path}/metadata.json`, GLib.FileTest.EXISTS))
+            return path;
+    }
+    return null;
+}
+
+/** An add-on's settings from its own folder; null when it has none, or a damaged one. */
+export function settingsIn(path, schemaId) {
+    if (!path || !GLib.file_test(`${path}/schemas/gschemas.compiled`, GLib.FileTest.EXISTS))
+        return null;
+    try {
+        const schema = Gio.SettingsSchemaSource.new_from_directory(`${path}/schemas`,
+            Gio.SettingsSchemaSource.get_default(), false).lookup(schemaId, true);
+        return schema ? new Gio.Settings({settings_schema: schema}) : null;
+    } catch (error) {
+        console.warn(`${path}: settings unavailable: ${error.message}`);
+        return null;
+    }
+}
 
 /** A schema's settings, from the system or from the add-on's own folder. null when it isn't there. */
 export function settingsFor(schemaId) {
-    const system = Gio.SettingsSchemaSource.get_default();
-    let schema = system.lookup(schemaId, true);
-    const uuid = UUIDS[schemaId.replace('org.gnome.shell.extensions.', '')];
-    if (!schema && uuid) {
-        for (const data of [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()]) {
-            const dir = GLib.build_filenamev([data, 'gnome-shell', 'extensions', uuid, 'schemas']);
-            if (!GLib.file_test(`${dir}/gschemas.compiled`, GLib.FileTest.EXISTS))
-                continue;
-            schema = Gio.SettingsSchemaSource.new_from_directory(dir, system, false).lookup(schemaId, true);
-            break;
-        }
-    }
-    return schema ? new Gio.Settings({settings_schema: schema}) : null;
+    const schema = Gio.SettingsSchemaSource.get_default().lookup(schemaId, true);
+    if (schema)
+        return new Gio.Settings({settings_schema: schema});
+    const [, name] = schemaId.match(/^org\.gnome\.shell\.extensions\.(.+)$/) ?? [];
+    return name ? settingsIn(folderOf(name === 'isle' ? 'isle@zickrian.github.io' : `${name}@local`), schemaId) : null;
 }
 
 function read(settings, key) {

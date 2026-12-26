@@ -1,16 +1,7 @@
-// What the search lists. Used by search.js outside the shell, so only Gio and GLib.
+// What the search lists. Used by search.js outside the shell, so nothing of the shell's.
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import {githubProject} from './actions.js';
-
-const read = path => {
-    try {
-        const [, bytes] = GLib.file_get_contents(path);
-        return new TextDecoder().decode(bytes);
-    } catch {
-        return null;
-    }
-};
+import {readText as read} from './tools/text.js';
 
 // Names inside a folder, links left out.
 function list(path, type) {

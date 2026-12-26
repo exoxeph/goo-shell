@@ -4,6 +4,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Shade, button, panel as makePanel, scrolling} from './shade.js';
 import {VERTICAL} from './vertical.js';
 import {clashes, pretty} from '../actions.js';
 import {shortcuts} from './keys.js';
@@ -14,8 +15,12 @@ export class CheatSheet {
     constructor(run, change) {
         this._run = run;
         this._change = change;
-        this._actor = this._grab = null;
+        this._shade = null;
         this._later = 0;
+    }
+
+    get _actor() {
+        return this._shade?.actor ?? null;
     }
 
     toggle() {
@@ -28,41 +33,25 @@ export class CheatSheet {
     open() {
         if (Main.sessionMode.isLocked)
             return false;
-        Main.overview.hide();
         this._destroyActor();
-        const monitor = Main.layoutManager.primaryMonitor;
-        const shade = new St.Widget({style_class: 'goo-shade', reactive: true, layout_manager: new Clutter.BinLayout(),
-            x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height});
-        const panel = new St.BoxLayout({style_class: 'goo-sheet', ...VERTICAL, reactive: true,
-            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER, x_expand: true, y_expand: true});
+        const panel = makePanel();
         const search = this._search = new St.Entry({style_class: 'goo-search', can_focus: true,
             hint_text: 'Find a shortcut'});
         panel.add_child(search);
-        const scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true});
         const body = new St.BoxLayout({style_class: 'goo-columns'});
-        if (scroll.set_child)
-            scroll.set_child(body);
-        else
-            scroll.add_actor(body);
-        scroll.style = `max-height: ${Math.round(monitor.height / St.ThemeContext.get_for_stage(global.stage).scale_factor * 0.72)}px;`;
-        panel.add_child(scroll);
+        panel.add_child(scrolling(body, 0.72));
         const foot = new St.BoxLayout({style_class: 'goo-buttons'});
         foot.add_child(new St.Label({style_class: 'goo-hint', x_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER,
             text: 'Click a row to do it · click its keys to change them · Esc closes'}));
-        const tour = new St.Button({style_class: 'goo-button', label: 'Show me round', can_focus: true});
-        tour.connect('clicked', () => {
-            this.close();
-            this._after(() => this._run('tour'));
-        });
-        foot.add_child(tour);
+        foot.add_child(button('Show me round', () => this._then(() => this._run('tour'))));
         panel.add_child(foot);
-        shade.add_child(panel);
         this._fill(body);
         search.clutter_text.connect('text-changed', () => this._filter(search.text));
         search.clutter_text.connect('activate', () => this._rows.find(r => r.actor.visible && r.command)?.go());
 
-        shade.connect('button-release-event', (_, event) => {
+        this._closing = false;
+        this._shade = new Shade(panel, () => this.close(), {duration: 160});
+        this._actor.connect('button-release-event', (_, event) => {
             const [x, y] = event.get_coords();
             const [px, py] = panel.get_transformed_position();
             if (x >= px && y >= py && x <= px + panel.width && y <= py + panel.height)
@@ -70,23 +59,9 @@ export class CheatSheet {
             this.close();
             return Clutter.EVENT_STOP;
         });
-        shade.connect('captured-event', (_, event) => {
-            if (event.type() === Clutter.EventType.KEY_PRESS && event.get_key_symbol() === Clutter.KEY_Escape) {
-                this.close();
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        });
-
-        this._actor = shade;
-        this._closing = false;
-        Main.layoutManager.addTopChrome(shade);
-        this._grab = Main.pushModal(shade);
         search.grab_key_focus();
-        shade.opacity = 0;
         panel.set_pivot_point(0.5, 0.5);
         panel.set_scale(0.96, 0.96);
-        shade.ease({opacity: 255, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         panel.ease({scale_x: 1, scale_y: 1, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         return true;
     }
@@ -118,11 +93,7 @@ export class CheatSheet {
 
     _row(row, twice) {
         const line = new St.BoxLayout({style_class: 'goo-row', x_expand: true});
-        const go = () => {
-            this.close();
-            // once the grab is gone, so what opens can take the keyboard
-            this._after(() => this._run(row.command));
-        };
+        const go = () => this._then(() => this._run(row.command));
         const name = new St.Button({style_class: 'goo-name', x_expand: true, reactive: !!row.command,
             can_focus: !!row.command, child: new St.Label({text: row.title, x_align: Clutter.ActorAlign.START,
                 x_expand: true})});
@@ -131,15 +102,10 @@ export class CheatSheet {
         line.add_child(name);
         const keys = row.keys.map(pretty);
         const shared = keys.filter(k => twice.has(k));
-        const key = new St.Button({style_class: shared.length ? 'goo-key goo-clash' : 'goo-key', can_focus: true,
-            label: !keys.length ? 'set a key' : keys.slice(0, 2).join('  or  ').length > 24 ? keys[0]
-                : keys.slice(0, 2).join('  or  '),
-            accessible_name: `Change the key for ${row.title}`});
-        key.connect('clicked', () => {
-            this.close();
-            this._after(() => this._change(row));
-        });
-        line.add_child(key);
+        const both = keys.slice(0, 2).join('  or  ');
+        line.add_child(button(!keys.length ? 'set a key' : both.length > 24 ? keys[0] : both,
+            () => this._then(() => this._change(row)), shared.length ? 'goo-key goo-clash' : 'goo-key',
+            {accessible_name: `Change the key for ${row.title}`}));
         const actor = new St.BoxLayout({...VERTICAL});
         actor.add_child(line);
         if (shared.length) {
@@ -158,7 +124,9 @@ export class CheatSheet {
             group.title.visible = group.entries.some(e => e.actor.visible);
     }
 
-    _after(work) {
+    // once the grab is gone, so what opens can take the keyboard
+    _then(work) {
+        this.close();
         if (this._later)
             GLib.source_remove(this._later);
         this._later = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
@@ -172,26 +140,15 @@ export class CheatSheet {
         if (!this._actor || this._closing)
             return;
         this._closing = true;
-        this._release();
+        this._shade.release();
         this._actor.reactive = false;
         this._actor.ease({opacity: 0, duration: 120, onComplete: () => this._destroyActor()});
     }
 
-    _release() {
-        if (this._grab)
-            Main.popModal(this._grab);
-        this._grab = null;
-    }
-
     _destroyActor() {
-        this._release();
-        const actor = this._actor;
-        this._actor = null;
+        this._shade?.destroy();
+        this._shade = null;
         this._closing = false;
-        if (actor) {
-            Main.layoutManager.removeChrome(actor);
-            actor.destroy();
-        }
     }
 
     destroy() {

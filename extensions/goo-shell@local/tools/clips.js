@@ -145,8 +145,10 @@ export class Clips {
         shelf._clipboardControls.insert_child_below(hooked.button, shelf._clear);
         // The page goes when Isle rebuilds; find the new one.
         hooked.gone = clips.connect('destroy', () => {
-            if (this._hooked === hooked)
+            if (this._hooked === hooked) {
+                delete history._onCopied;
                 this._hooked = null;
+            }
             this._queue();
         });
         this._redraw(clips);

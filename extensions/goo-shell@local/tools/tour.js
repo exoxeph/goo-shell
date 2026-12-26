@@ -2,9 +2,9 @@
 // stands on the card and points, until it is its own turn to be shown.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {button as makeButton, scaleFactor, takeAway, takeOver, wrapped} from './shade.js';
 import {VERTICAL} from './vertical.js';
 import {place} from './placing.js';
 import {steps} from './steps.js';
@@ -24,7 +24,7 @@ export class Tour {
         this._steps = steps().filter(step => !only || only.includes(step.id));
         if (!this._steps.length)
             return false;
-        this._scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        this._scale = scaleFactor();
         Main.overview.hide();
         const {x, y, width, height} = this._monitor = Main.layoutManager.primaryMonitor;
         const root = this._actor = new St.Widget({name: 'gooTour', reactive: true, x, y, width, height,
@@ -38,14 +38,11 @@ export class Tour {
             root.add_child(actor);
         root.connect('captured-event', (_, event) => this._key(event));
         this._monitors = Main.layoutManager.connect('monitors-changed', () => this.destroy());
-        Main.layoutManager.addTopChrome(root);
-        this._grab = Main.pushModal(root);
+        this._release = takeOver(root);
         global.focus_manager.add_group(this._card);
         this._clock = new Clutter.Timeline({actor: root, duration: MOVE});
         this._clock.connect('new-frame', () => this._lay(this._clock.get_progress()));
         this._clock.connect('completed', () => this._lay(1));
-        root.opacity = 0;
-        root.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         this._cat();
         this._show(0);
         return true;
@@ -72,18 +69,16 @@ export class Tour {
         const card = this._card = new St.BoxLayout({style_class: 'goo-sheet goo-tour', ...VERTICAL, reactive: true,
             style: `width: ${WIDTH}px;`});
         this._title = new St.Label({style_class: 'goo-title'});
-        this._text = new St.Label({style_class: 'goo-tour-text'});
-        Object.assign(this._text.clutter_text, {line_wrap: true, ellipsize: Pango.EllipsizeMode.NONE});
+        this._text = wrapped('goo-tour-text');
         card.add_child(this._title);
         card.add_child(this._text);
         const row = new St.BoxLayout({style_class: 'goo-buttons'});
         this._dots = new St.Label({style_class: 'goo-hint', x_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER});
         row.add_child(this._dots);
-        const button = (label, act, style = 'goo-button') => {
-            const b = new St.Button({label, style_class: style, can_focus: true});
-            b.connect('clicked', act);
-            row.add_child(b);
-            return b;
+        const button = (...how) => {
+            const made = makeButton(...how);
+            row.add_child(made);
+            return made;
         };
         this._skip = button('Skip', () => this.close());
         this._back = button('Back', () => this._show(this._at - 1));
@@ -267,11 +262,9 @@ export class Tour {
         this._clock.stop();
         this._clock = null;
         Main.layoutManager.disconnect(this._monitors);
-        Main.popModal(this._grab);
-        this._grab = null;
+        this._release();
         this._sendHome();
         this._hole = this._cardAt = null;
-        Main.layoutManager.removeChrome(actor);
-        actor.destroy();
+        takeAway(actor);
     }
 }

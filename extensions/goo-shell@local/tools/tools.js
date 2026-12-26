@@ -35,18 +35,17 @@ export class Tools {
         });
         this.news = new News({tour: only => this._in(1, () => this.tour.open(only)),
             gallery: widget => this._gallery(widget)});
-        this.sheet = new CheatSheet(id => this.run(id), row => this.change(row));
+        this.sheet = new CheatSheet(id => this.run(id),
+            row => this.openSettings(row.schema ? 'shortcuts' : 'system-shortcuts'));
         this._bus = new Bus(id => this._soon(id), (kind, name, item) => {
             if (Main.sessionMode.isLocked || !desk.has(kind, name))
                 return false;
             desk.open(kind, name, item).catch(error => console.warn(`goo-shell: ${error.message}`));
             return true;
         });
-        for (const [key, id] of [['cheatsheet', 'cheatsheet'], ['clipboard', 'clipboard']]) {
-            Main.wm.addKeybinding(key, settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-                key === 'cheatsheet' ? Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW : Shell.ActionMode.NORMAL,
-                () => this.run(id));
-        }
+        const {NORMAL, OVERVIEW} = Shell.ActionMode;
+        for (const [id, where] of [['cheatsheet', NORMAL | OVERVIEW], ['clipboard', NORMAL]])
+            Main.wm.addKeybinding(id, settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, where, () => this.run(id));
         try {
             launcher.write();
         } catch (error) {
@@ -192,10 +191,6 @@ export class Tools {
                     // already open
                 }
             });
-    }
-
-    change(row) {
-        this.openSettings(row.schema ? 'shortcuts' : 'system-shortcuts');
     }
 
     destroy() {

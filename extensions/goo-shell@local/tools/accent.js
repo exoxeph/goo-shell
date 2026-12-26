@@ -4,6 +4,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {readable, vscodeAdd, vscodeRemove, zorinTheme} from '../colours.js';
+import {readText} from './text.js';
 
 const TERMINAL = 'org.gnome.Terminal.Legacy.Profile';
 const TERMINAL_KEYS = ['cursor-colors-set', 'cursor-background-color', 'cursor-foreground-color',
@@ -12,13 +13,6 @@ const EMPTY = '{\n}\n';
 
 const accentFile = () => `${GLib.get_user_config_dir()}/goo-accent`;
 const vscodeFile = () => `${GLib.get_user_config_dir()}/Code/User/settings.json`;
-const readFile = path => {
-    try {
-        return new TextDecoder('utf-8', {fatal: true}).decode(GLib.file_get_contents(path)[1]);
-    } catch {
-        return null;
-    }
-};
 const schema = id => Gio.SettingsSchemaSource.get_default().lookup(id, true);
 
 export class Accent {
@@ -62,7 +56,7 @@ export class Accent {
 
     _sync(app) {
         const on = this._settings.get_boolean(`accent-${app}`);
-        const accent = readFile(accentFile())?.trim() ?? '';
+        const accent = readText(accentFile())?.trim() ?? '';
         if (on && !/^#[0-9a-f]{6}$/i.test(accent))
             return;
         if (!on && !(app in this._saved))
@@ -141,7 +135,7 @@ export class Accent {
         if (GLib.file_test(path, GLib.FileTest.IS_SYMLINK))
             throw Error('VS Code’s settings file is a link, so it is left alone');
         const exists = GLib.file_test(path, GLib.FileTest.EXISTS);
-        const text = exists ? readFile(path) : EMPTY;
+        const text = exists ? readText(path, true) : EMPTY;
         if (text === null)
             throw Error('Could not read VS Code’s settings');
         const write = next => Gio.File.new_for_path(path).replace_contents(new TextEncoder().encode(next), null,

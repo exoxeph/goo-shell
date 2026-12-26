@@ -1,9 +1,9 @@
 // What an update brought, once, on a panel like the others.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
-import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Shade, button, panel as makePanel, scaleFactor, scrolling, wrapped} from './shade.js';
 import {VERTICAL} from './vertical.js';
 import {newsSince} from '../whatsnew.js';
 
@@ -32,53 +32,34 @@ export class News {
         this._gallery = gallery;
     }
 
+    get _actor() {
+        return this._shade?.actor ?? null;
+    }
+
     /** False when there is nothing to tell or nobody to tell it to. */
     open(seen, running) {
         const items = newsSince(seen, running);
         if (this._actor || Main.sessionMode.isLocked || !items.length)
             return false;
-        Main.overview.hide();
-        const monitor = Main.layoutManager.primaryMonitor;
-        const shade = this._actor = new St.Widget({name: 'gooNews', style_class: 'goo-shade', reactive: true, layout_manager: new Clutter.BinLayout(),
-            x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height});
-        const panel = new St.BoxLayout({style_class: 'goo-sheet goo-news', ...VERTICAL, x_expand: true, y_expand: true,
-            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+        const panel = makePanel('goo-news');
         panel.add_child(new St.Label({style_class: 'goo-title', text: `New in Goo Shell ${running}`}));
         this._rows = [];
         const list = new St.BoxLayout({...VERTICAL, style_class: 'goo-news-list'});
         for (const item of items)
             list.add_child(this._row(item));
         // someone who skipped a few releases has more to read than fits
-        const scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER, overlay_scrollbars: true, child: list,
-            style: `max-height: ${Math.round(monitor.height / St.ThemeContext.get_for_stage(global.stage).scale_factor * 0.7)}px;`});
-        panel.add_child(scroll);
+        panel.add_child(scrolling(list, 0.7));
         const buttons = new St.BoxLayout({style_class: 'goo-buttons', x_align: Clutter.ActorAlign.END});
-        const button = (label, act, style) => {
-            const b = new St.Button({label, style_class: style, can_focus: true});
-            b.connect('clicked', act);
-            buttons.add_child(b);
-            return b;
-        };
-        button('Show me', () => {
+        buttons.add_child(button('Show me', () => {
             this.destroy();
             this._tour(items.map(i => i.step).filter(Boolean));
-        }, 'goo-button');
+        }));
         const ok = button('Got it', () => this.destroy(), 'goo-button goo-primary');
+        buttons.add_child(ok);
         panel.add_child(buttons);
-        shade.add_child(panel);
-        shade.connect('captured-event', (_, event) => {
-            if (event.type() !== Clutter.EventType.KEY_PRESS || event.get_key_symbol() !== Clutter.KEY_Escape)
-                return Clutter.EVENT_PROPAGATE;
-            this.destroy();
-            return Clutter.EVENT_STOP;
-        });
-        Main.layoutManager.addTopChrome(shade);
+        this._shade = new Shade(panel, () => this.destroy(), {name: 'gooNews'});
         this._measure();
-        this._grab = Main.pushModal(shade);
-        global.focus_manager.add_group(panel);
         ok.grab_key_focus();
-        shade.opacity = 0;
-        shade.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         return true;
     }
 
@@ -89,21 +70,16 @@ export class News {
         row.add_child(bin);
         const own = widget && Main.extensionManager.lookup('deskwidgets@local')?.dir?.resolve_relative_path(`icons/widgets/${widget}-symbolic.svg`);
         if (cat)
-            catPicture(bin, St.ThemeContext.get_for_stage(global.stage).scale_factor).catch(e => console.debug(`goo-shell: no cat picture: ${e.message}`));
+            catPicture(bin, scaleFactor()).catch(e => console.debug(`goo-shell: no cat picture: ${e.message}`));
         else
             bin.set_child(new St.Icon({icon_size: 20, ...own?.query_exists(null) ? {gicon: new Gio.FileIcon({file: own})} : {icon_name: icon}}));
         const words = new St.BoxLayout({...VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'goo-news-words'});
         words.add_child(new St.Label({style_class: 'goo-news-title', text: title}));
-        const text = new St.Label({style_class: 'goo-tour-text', text: line});
-        Object.assign(text.clutter_text, {line_wrap: true, ellipsize: Pango.EllipsizeMode.NONE});
+        const text = wrapped('goo-tour-text', line);
         words.add_child(text);
         row.add_child(words);
         this._rows.push({row, words, text});
-        const act = (label, work) => {
-            const b = new St.Button({label, style_class: 'goo-button', can_focus: true, y_align: Clutter.ActorAlign.CENTER});
-            b.connect('clicked', () => work(b));
-            row.add_child(b);
-        };
+        const act = (label, work) => row.add_child(button(label, work, 'goo-button', {y_align: Clutter.ActorAlign.CENTER}));
         const ext = turnOn && Main.extensionManager.lookup(turnOn);
         if (ext && ext.state !== 1) {
             act('Turn on', b => {
@@ -130,7 +106,7 @@ export class News {
 
     // Wrapped text beside something else asks for one line's height, and its panel comes out too short: tell it the truth.
     _measure() {
-        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const scale = scaleFactor();
         for (const {row, words, text} of this._rows) {
             const beside = row.get_children().filter(a => a !== words)
                 .reduce((sum, a) => sum + a.get_preferred_width(-1)[1] + BETWEEN * scale, 0);
@@ -141,13 +117,7 @@ export class News {
     }
 
     destroy() {
-        const actor = this._actor;
-        if (!actor)
-            return;
-        this._actor = null;
-        Main.popModal(this._grab);
-        this._grab = null;
-        Main.layoutManager.removeChrome(actor);
-        actor.destroy();
+        this._shade?.destroy();
+        this._shade = null;
     }
 }

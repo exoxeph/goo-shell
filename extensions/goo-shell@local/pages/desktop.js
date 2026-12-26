@@ -4,7 +4,8 @@ import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
-import {folderOf} from './parts.js';
+import {folderOf} from '../tools/keys.js';
+import {onAddonChange} from './addons.js';
 
 /** The row, or null when this computer has no desk pods. */
 export async function iconsRow(window, toast) {
@@ -55,17 +56,13 @@ export async function iconsRow(window, toast) {
         busy = false;
         refresh();
     });
-    const bus = Gio.DBus.session;
-    const signal = bus.signal_subscribe('org.gnome.Shell.Extensions', 'org.gnome.Shell.Extensions',
-        'ExtensionStateChanged', '/org/gnome/Shell/Extensions', null, Gio.DBusSignalFlags.NONE,
-        (_bus, _sender, _path, _iface, _name, params) => {
-            const uuid = params.get_child_value(0).unpack();
-            if (uuid === PODS || ICONS.includes(uuid))
-                refresh();
-        });
+    const stop = onAddonChange(uuid => {
+        if (uuid === PODS || ICONS.includes(uuid))
+            refresh();
+    });
     window.connect('close-request', () => {
         closed = true;
-        bus.signal_unsubscribe(signal);
+        stop();
         return false;
     });
     refresh();
