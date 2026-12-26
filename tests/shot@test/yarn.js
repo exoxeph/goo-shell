@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The ball of yarn with a real pointer: out of the basket, thrown, off the walls, and the cat coming to play.
-import Gio from 'gi://Gio';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {begin, rectOf} from './cat.js';
@@ -172,7 +171,7 @@ export async function yarn({note, wait, shot}) {
 }
 
 export async function yarncat({note, wait, shot}) {
-    const {check, grid, card, free, throwTo, rest, picture, to} = await setup({note, wait}), T = globalThis.__goocatTest;
+    const {check, grid, free, throwTo, picture} = await setup({note, wait}), T = globalThis.__goocatTest;
     const area = grid.walls().room;
     check(T.cat.available, 'the cat is on the bar');
     await throwTo(middle(picture()), [area.x + area.width / 2, area.y + area.height * 0.7]);

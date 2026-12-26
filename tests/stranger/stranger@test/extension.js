@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Runs in a throwaway GNOME Shell on a clean system: pictures of what a stranger sees, and a measured list of
 // anything in a bar, the dock or the widgets that sits on top of something else.
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';

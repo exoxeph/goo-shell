@@ -140,7 +140,7 @@ export async function guidenews({note, wait, shot}) {
 }
 
 export async function guidelock({note, wait, shot}) {
-    const {check, key, click} = tools({note, wait}), S = goo().tools._settings;
+    const {check, key} = tools({note, wait}), S = goo().tools._settings;
     await wait(6000);
     S.set_boolean('tour-due', true);
     goo().tools.tour.open();

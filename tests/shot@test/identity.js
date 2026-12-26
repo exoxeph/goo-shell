@@ -373,7 +373,7 @@ export async function identity(which, {note, wait, shot}) {
 
 async function island(t) {
     const pointer = globalThis._shotTestDevices[1];
-    const {note, wait, shot, check, ext, reactions, acts, move, press, click, until, app, open, close, paints} = t;
+    const {note, wait, shot, check, ext, reactions, acts, move, press, click, until, app, open, paints} = t;
     try {
         Gio.Subprocess.new([`${GLib.getenv('REAL_HOME')}/.local/bin/isled`], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     } catch (e) {
@@ -662,7 +662,7 @@ async function island(t) {
 }
 
 async function lifecycle(t) {
-    const {note, wait, shot, check, ext, bar, life, reactions, acts, until, open, close, itemOf, rested, parasite, settings, paints} = t;
+    const {note, wait, shot, check, ext, life, reactions, until, open, close, itemOf, rested, parasite, settings, paints} = t;
     const awake = () => !!life() && !!reactions() && ['blobbar@local', 'parasite@local', 'lockrice@local']
         .every(u => Main.extensionManager.lookup(u)?.state === 1);
     const alive = async () => check(await until(awake, 8000), 'all awake');

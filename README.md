@@ -320,7 +320,7 @@ Measured once each, so anything within half a percent of zero, up or down, is no
 | `assets/` | The lock-screen picture, small fonts, and the animations and films in this README |
 | `tests/` | The headless GNOME Shell test harness and its scenarios |
 | `get.sh` | The one-command web installer |
-| `tools/` | The setup, install, restore and release-packing scripts |
+| `tools/` | The setup, install, restore, release-packing and code-checking scripts |
 
 ## Install
 
@@ -418,6 +418,8 @@ Neither this repo nor its animations contain any personal data:
   personal.
 
 ## Rules the code follows
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has all of them, the quick check (`tools/check.sh`) and which tests go with what. The main ones:
 
 - Never edit files owned by Zorin or GNOME packages, and never change Zorin's own session mode.
 - Every add-on cleans up completely in `disable()`, because GNOME disables extensions at the lock screen.

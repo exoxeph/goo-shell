@@ -515,7 +515,7 @@ async function cardclick() {
         await wait(500);
         const moved = list('Todo')[0];
         const title = moved.text;
-        const [tx, ty] = b.tiles.get(moved.id).get_transformed_position();
+        const [tx] = b.tiles.get(moved.id).get_transformed_position();
         const [lx] = b.lanes[2].get_transformed_position();
         await press(moved, [[20 * s, 0], [60 * s, 10], [lx - tx, 20], [lx - tx, 40]]);
         check(b.column('Doing').items.some(c => c.text === title) && !b.drawer, 'a real drag still moves the card');
@@ -1472,7 +1472,6 @@ async function islehomeBezel() {
 // with the goo wave, a pinned and an automatic accent, closing by a click outside, then Isle Home's card and arrows
 async function looksScenario() {
     const L = globalThis.__deskwidgetsTest?.looks;
-    const B = globalThis.Main?.panel ?? null;
     if (!L)
         return note('FAIL no wallpaper picker (deskwidgets looks)');
     const ok = (cond, what) => note(`${cond ? 'PASS' : 'FAIL'} ${what}`);
@@ -2799,7 +2798,10 @@ export default class ShotTest {
         if (globalThis._shotTestStarted)
             return;
         globalThis._shotTestStarted = true;
-        run().catch(e => note(`FAIL ${e.message}\n${e.stack}`)).finally(() => global.context.terminate());
+        run().catch(e => note(`FAIL ${e.message}\n${e.stack}`)).finally(() => {
+            note('end of the scenario');       // tests/cats.sh looks for it
+            global.context.terminate();
+        });
     }
 
     disable() {}
