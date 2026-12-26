@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The cat out on the desktop with a ball: it pours out, chases, bats, sits down beside it, and melts away when told.
+// The cat out on the desktop with a ball: it pours out, bounds after it, bumps it with its head, sits down beside it, and melts away when told.
 // Numbers only, like perch.js, and drawn by the same picture.
 import {Cat} from './cat/brain.js';
+import {BONK} from './cat/moves.js';
 import {Perch} from './perch.js';
 
-const BATS = 4;                 // times it bats the ball before it wants you to throw it again
-const REACH = 58, HIT = 0.42;   // in the cat's units; where in a swat the paw lands
+const BUMPS = 4;                // times it bumps the ball before it wants you to throw it again
+const REACH = 58;               // in the cat's units
 const near = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Guest {
     constructor(x, y, scale) {
         this._cat = new Cat(x, y, scale);
-        this._cat.move = 'sit';
         this._perch = new Perch('gone');
         this._perch.hold('sit');        // null while it plays
         this.gone = false;
         this._yaw = 0;
-        this._left = BATS;
+        this._left = BUMPS;
     }
 
     get x() { return this._cat.x; }
@@ -32,15 +32,14 @@ export class Guest {
 
     /** The ball was thrown or picked up. */
     wake() {
-        this._left = BATS;
+        this._left = BUMPS;
         this._settled = false;
-        this._cat.still = 0;
     }
 
     leave() {
         if (this._leaving)
             return;
-        const from = this._perch ? null : this._cat._raw();
+        const from = this._perch ? null : this._cat.now();
         if (from) {
             this._perch = new Perch('sit');
             this._yaw = near(this._cat.yaw);
@@ -69,22 +68,20 @@ export class Guest {
         const cat = this._cat, dx = toy.x - cat.x, dy = toy.y - cat.y, far = Math.hypot(dx, dy) || 1, reach = REACH * cat.scale;
         cat.tx = toy.x;
         cat.ty = toy.y;
-        if (toy.held || !toy.still)
-            cat.still = 0;
-        const swat = cat.move === 'left' || cat.move === 'right';
-        if (swat && !this._hit && cat.t >= HIT) {
+        const bump = cat.move === 'bonk';
+        if (bump && !this._hit && cat.t >= BONK) {
             this._hit = true;
             if (!toy.held && far < reach * 1.3) {
                 const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.9, v = (380 + Math.random() * 260) * cat.scale;
                 toy.push(Math.cos(a) * v, Math.sin(a) * v);
             }
-        } else if (!swat && !cat.busy && !toy.held && this._left > 0 && far < reach) {
+        } else if (!bump && !cat.busy && !toy.held && this._left > 0 && far < reach) {
             this._left--;
             this._hit = false;
-            cat.play(near(Math.atan2(dx, dy) - cat.yaw) > 0 ? 'left' : 'right');
+            cat.play('bonk');
         }
         cat.tick(dt);
-        this._settled = cat.move === 'sit' && cat._blend >= 1 && toy.still && !toy.held;
+        this._settled = cat.settled && toy.still && !toy.held;
     }
 
     pose() {

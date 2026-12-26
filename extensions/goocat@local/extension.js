@@ -96,7 +96,7 @@ export default toned(class GooCat extends Extension {
 
     /** It leaves the bar; `then` runs once it is gone. `recall` is called should it have to stop. False when it cannot come. */
     lend(then, recall) {
-        if (!['sit', 'alert', 'flat', 'drowsy'].includes(this._mind.hold) || !this.cat.leave(then))
+        if (!['sit', 'alert', 'flat', 'nod'].includes(this._mind.hold) || !this.cat.leave(then))
             return false;
         this._guest = recall;
         return true;
@@ -156,7 +156,7 @@ export default toned(class GooCat extends Extension {
             this._settings.set_string('history', JSON.stringify(this._mind.history));
         if (event === 'due')            // whatever else is going on: this was asked for
             this._bring(what);
-        else if (move === 'load')
+        else if (move === 'knead')
             this._begin();
         else if (move && this.cat.play(move))
             this._played = {event, at: Date.now()};

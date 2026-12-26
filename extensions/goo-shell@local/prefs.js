@@ -54,7 +54,7 @@ const GROUPS = [
             ['laptop', 'Laptop', 'Heat, battery and Wi-Fi', 'computer'],
             ['coding', 'Code', 'Builds, reviews and pull requests', 'utilities-terminal'],
             ['reminders', 'Boards', 'Cards that are due, and cards you finish', 'object-select'],
-            ['you', 'You', 'A stretch when you come back or need a break, drowsy at night', 'avatar-default'],
+            ['you', 'You', 'It gets up when you come back, stretches when you need a break and nods at night', 'avatar-default'],
             ['yarn', 'Yarn', 'Comes out to play when you throw the ball', 'applications-games'],
             ['coat', 'Which cat', 'Ink is black, Snow is white. Auto goes with the theme', 'preferences-other', ['auto', 'ink', 'snow']],
             ['wallpaper-eyes', 'Eyes like the wallpaper', 'The wallpaper’s colour instead of its own', 'preferences-desktop-wallpaper'],

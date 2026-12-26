@@ -15,7 +15,7 @@
     </key>
     <key name="you" type="b">
       <default>true</default>
-      <summary>Greet you, get drowsy at night and stretch when a break is due</summary>
+      <summary>Greet you, nod at night and stretch when a break is due</summary>
     </key>
     <key name="yarn" type="b">
       <default>true</default>

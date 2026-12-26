@@ -14,7 +14,7 @@ cr.setSourceRGB(0.42, 0.45, 0.55); cr.paint();
 cr.setSourceRGB(0.13, 0.14, 0.2); cr.rectangle(110 + N / 2 * W, 0, N / 2 * W, names.length * H); cr.fill();
 let worst = 0, total = 0, n = 0;
 names.forEach((name, row) => {
-    cr.setSourceRGB(1, 1, 1); cr.setFontSize(15); cr.moveTo(8, row * H + 80); cr.showText(MOVES[name].label);
+    cr.setSourceRGB(1, 1, 1); cr.setFontSize(15); cr.moveTo(8, row * H + 80); cr.showText(name);
     for (let i = 0; i < N; i++) {
         const pose = MOVES[name].at(i / (MOVES[name].loop ? N : N - 1));
         pose.yaw += Number(yaw) * Math.PI / 180;

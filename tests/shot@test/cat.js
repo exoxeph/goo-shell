@@ -75,21 +75,21 @@ export async function cat({note, wait, shot}) {
         return [(a + c) / 2, (b + d) / 2];
     };
     await click(...middle());
-    check(T.cat.perch.move === 'purr', `click: purr (${T.cat.perch.move})`);
+    check(T.cat.perch.move === 'nuzzle', `click: a nuzzle (${T.cat.perch.move})`);
     await wait(900);
-    await shot('cat-2-purr');
+    await shot('cat-2-nuzzle');
     await wait(3000);
     await click(...middle());
     await click(...middle());
-    check(['left', 'right'].includes(T.cat.perch.move), `quick second click: swat (${T.cat.perch.move})`);
+    check(T.cat.perch.move === 'bonk', `quick second click: a bonk (${T.cat.perch.move})`);
     await wait(3500);
     pointer.notify_discrete_scroll?.(now(), Clutter.ScrollDirection.UP, Clutter.ScrollSource.WHEEL);
     await wait(80);
-    check(T.cat.perch.move === 'roll', `scroll: roll (${T.cat.perch.move})`);
+    check(T.cat.perch.move === 'wobble', `scroll: it wobbles (${T.cat.perch.move})`);
     await wait(2000);
     button(true);
     await wait(450);
-    check(T.cat.perch.move === 'both', `held down: both paws (${T.cat.perch.move})`);
+    check(T.cat.perch.move === 'squish', `held down: squished (${T.cat.perch.move})`);
     button(false);
     await wait(1500);
     await click(...middle(), Clutter.BUTTON_SECONDARY);
@@ -276,13 +276,13 @@ export async function catwork({note, wait, shot}) {
     say([run(1, 'positive')]);
     check(!c.perch.move, 'the first look at the builds is old news');
     say([run(2, 'negative'), run(1, 'positive')]);
-    check(c.perch.move === 'fall', `a failed build: it falls (${c.perch.move})`);
+    check(c.perch.move === 'faceplant', `a failed build: a faceplant (${c.perch.move})`);
     check(T.showed('failed') && !T.showed('fixed'), 'and the island leaves that to the cat');
     await wait(1700);
     await shot('cat-7-failed');
     await wait(5000);
     say([run(3, 'positive')]);
-    check(c.perch.move === 'purr', `fixed again: it is pleased (${c.perch.move}, ${c.perch.held})`);
+    check(c.perch.move === 'bounce', `fixed again: it bounces (${c.perch.move}, ${c.perch.held})`);
     await wait(4000);
     T._open(c.hit, true);
     await wait(700);
@@ -339,12 +339,12 @@ export async function catdue({note, wait, shot}) {
     write(`## Todo\n- [ ] Fix login\n${id(1)}\n## Doing\n\n## Done\n${old}`);
     await wait(7500);         // the first board of all: GNOME takes up to 4 s to notice its folder, and a file settles for 2
     write(`## Todo\n\n## Doing\n- [/] Fix login @working(Claude ${stamp})\n${id(1)}\n## Done\n${old}`);
-    for (let i = 0; i < 60 && c.perch.held !== 'load'; i++)
+    for (let i = 0; i < 60 && c.perch.held !== 'knead'; i++)
         await wait(100);
-    check(c.perch.held === 'load', `an agent takes a card (${c.perch.held})`);
+    check(c.perch.held === 'knead', `an agent takes a card (${c.perch.held})`);
     await shot('cat-11-working');
     await wait(4500);
-    check(c.perch.held !== 'load', 'only briefly');
+    check(c.perch.held !== 'knead', 'only briefly');
     write(`## Todo\n\n## Doing\n\n## Done\n${old}- [x] Fix login\n${id(1)}`);
     for (let i = 0; i < 12 && !c.perch.move; i++)
         await wait(250);

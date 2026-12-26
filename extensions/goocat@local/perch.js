@@ -1,55 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The cat on its perch: it holds a pose, plays a move, and goes back to the pose. It never wanders. No GNOME in here.
 // `still` says that nothing would change in the next frame, so nothing has to be drawn.
-import {MOVES, REST, SIT, LOAF, CURL, COIL, clamp, mix, pose, smooth, track, window01} from './cat/moves.js';
+import {HEAP, MOVES, SIT, clamp, mix, pose, smooth} from './cat/moves.js';
 
 const SIDE = -0.35;             // turned a little, so that it has a shape and not only a face
-const TAU = Math.PI * 2;
 
-// Drawn to be read at the height of a taskbar: big clear shapes, no small paws.
-const PUDDLE = pose({melt: 1, dome: 1, squash: 1, pz: -4, cz: 3, hz: 6, hy: 34, open: 0.55, earL: 0.45, earR: 0.45,
-    tl: -0.2, tc: 0, ts: 1.2, tsc: 0.5, tw: 0});
-const FLOP = pose({py: 7.5, pz: -8, cy: 7, cz: 4, hy: 12, hz: 12, hroll: 0.16, dizzy: 1, stars: 1, fx: 0.4, earL: 0.7, earR: 0.7,
-    flx: 13, frx: -13, flz: 12, frz: 12, blx: 12, brx: -12, blz: -10, brz: -10, tl: -0.7, tc: 0.1, ts: 0.9, tsc: 0.4, tw: 0});
-
-/** The poses it can hold. `load` is the only one that keeps moving, and whoever asks for it has to end it. */
+/** The poses it can hold, drawn to be read at the height of a taskbar: big clear shapes, no small paws.
+ *  `knead` is the only one that keeps moving, and whoever asks for it has to end it. */
 export const HOLDS = {
     sit: SIT,
     alert: pose({hy: 33, cy: 19, earL: -0.12, earR: -0.12}, SIT),
-    flat: pose({py: 7, cy: 7, hy: 13, hz: 13, open: 0.5, earL: 0.35, earR: 0.35, flz: 14, frz: 14, flx: 8, frx: -8, tw: 0}, LOAF),
-    puddle: PUDDLE,
-    curl: pose({fx: 0.35}, CURL),
-    sleep: pose({zzz: 1, fx: 0.35}, CURL),
-    dizzy: FLOP,
-    drowsy: pose({open: 0.4, hpitch: 0.1, earL: 0.15, earR: 0.15}, SIT),
-    load: null,
+    // warm: a pancake
+    flat: pose({py: 6, cy: 6, cz: 5, hy: 13, hz: 13, open: 0.5, earL: 0.35, earR: 0.35, flz: 14, frz: 14, flx: 9, frx: -9,
+        blx: 11, brx: -11, blz: -8, brz: -8, ts: 0.9}, SIT),
+    puddle: pose({melt: 1, dome: 1, pz: -4, cz: 3, hz: 6, hy: 34, open: 0.55, earL: 0.45, earR: 0.45, tl: -0.2, tc: 0, ts: 1.2, tsc: 0.5, tw: 0}),
+    // low battery: everything drawn in, to keep what is left
+    egg: pose({py: 10, pz: -2, cy: 13, cz: 1, hy: 20, hz: 3, hpitch: 0.12, open: 0.35, earL: 0.55, earR: 0.55, flz: 5, frz: 5, flx: 3, frx: -3,
+        blx: 7.5, brx: -7.5, blz: 1, brz: 1, ts: 1.9, tsc: 0.42}, SIT),
+    sleep: pose({bubble: 0.55}, HEAP),
+    // no connection: the tail is up for a signal
+    aerial: pose({tl: 0.25, tc: 0.24, ts: 1.0, tsc: -0.05, seek: 1, hroll: 0.24, hy: 29, hx: -2, cx: -1, earR: 0.7, looky: 0.5}, SIT),
+    nod: pose({open: 0.3, hpitch: 0.28, hroll: 0.2, hy: 27, hz: 9, earL: 0.25, earR: 0.25}, SIT),
+    knead: null,
     gone: pose({melt: 1, open: 0, earL: 0.7, earR: 0.7}),
 };
 
-const spin = pose({py: 13, cy: 14, hy: 27, hz: 11, flx: 8, frx: -8, blx: 8, brx: -8, dizzy: 1, tl: 0.1, tc: 0.02});
-function fall(t) {
-    const p = track([[0, REST], [0.1, spin], [0.42, spin], [0.52, pose({squash: 0.86}, FLOP)], [0.6, FLOP], [0.84, FLOP], [1, SIT]], t);
-    p.yaw = (smooth(clamp(t / 0.48)) * TAU * 2) % TAU;
-    p.stars = window01(t, 0.5, 0.58, 0.82, 0.92);
-    p.fx = t * 4;
-    return p;
-}
-// one paw on the glass: something wants you, nothing is wrong
-function tap(t) {
-    const up = pose({fly: 33, flz: 9, flx: 17, hyaw: 0.15, hroll: -0.1, cx: -1}, SIT), hit = pose({fly: 25, flz: 13, flx: 20}, up);
-    const p = track([[0, SIT], [0.2, up], [0.32, hit], [0.44, up], [0.56, hit], [0.7, up], [1, SIT]], t);
-    p.hitL = Math.max(window01(t, 0.28, 0.32, 0.34, 0.44), window01(t, 0.52, 0.56, 0.58, 0.68));
-    p.fx = clamp((t % 0.24) / 0.2);
-    return p;
-}
-const perk = t => track([[0, COIL], [0.3, pose({up: 5, happy: 0.6}, HOLDS.alert)], [0.55, HOLDS.alert], [0.8, HOLDS.alert], [1, SIT]], t);
-
-const OWN = {
-    fall: {seconds: 2.9, at: fall},
-    tap: {seconds: 1.4, at: tap},
-    perk: {seconds: 1.3, at: perk},
-};
-const moveOf = name => OWN[name] ?? MOVES[name] ?? null;
 const near = d => Math.atan2(Math.sin(d), Math.cos(d));
 
 export class Perch {
@@ -65,7 +40,6 @@ export class Perch {
         this._look = [0, 0];
         this._want = [0, 0];
         this._blink = 1;
-        this._swatted = 1;
         this._since = Infinity;
         this._hold = -1;
     }
@@ -89,11 +63,11 @@ export class Perch {
 
     play(name) {
         if (name === 'happy') {
-            this.play('roll');
-            this._next = 'perk';
+            this.play('toss');
+            this._next = 'bounce';
             return;
         }
-        const move = moveOf(name);
+        const move = MOVES[name];
         if (!move || move.loop || this.held === 'gone')
             return;
         this._leave(0.16);
@@ -115,9 +89,7 @@ export class Perch {
 
     release() {
         if (this._hold >= 0 && this._hold < 0.35) {
-            const quick = this._since < 0.7;
-            this._swatted = -this._swatted;
-            this.play(quick ? (this._swatted > 0 ? 'right' : 'left') : 'purr');
+            this.play(this._since < 0.7 ? 'bonk' : 'nuzzle');
             this._since = 0;
         }
         this._hold = -1;
@@ -129,8 +101,8 @@ export class Perch {
     }
 
     scroll() {
-        if (this.move !== 'roll')
-            this.play('roll');
+        if (this.move !== 'wobble')
+            this.play('wobble');
     }
 
     /** Where the pointer is from the cat: right and down, -1 to 1. (0, 0) looks ahead again. */
@@ -144,7 +116,7 @@ export class Perch {
     }
 
     get still() {
-        return !this.move && this._blend >= 1 && this._blink >= 1 && this._hold < 0 && this.held !== 'load' &&
+        return !this.move && this._blend >= 1 && this._blink >= 1 && this._hold < 0 && this.held !== 'knead' &&
             this._look.every((v, i) => v === this._want[i]) && this.sunk === (this.held === 'gone' ? 1 : 0);
     }
 
@@ -164,9 +136,9 @@ export class Perch {
             const was = this._hold;
             this._hold += dt;
             if (was < 0.35 && this._hold >= 0.35)
-                this.play('both');
+                this.play('squish');
         }
-        const move = moveOf(this.move ?? this.held);
+        const move = MOVES[this.move ?? this.held];
         if (this.move) {
             this._t += dt / Math.min(3, move.seconds);
             if (this._t >= 1) {
@@ -177,14 +149,14 @@ export class Perch {
                 if (next)
                     this.play(next);
             }
-        } else if (this.held === 'load') {
+        } else if (this.held === 'knead') {
             this._t = (this._t + dt / move.seconds) % 1;
         }
     }
 
     _raw() {
-        const now = this.move ? moveOf(this.move).at(Math.min(1, this._t))
-            : this.held === 'load' ? MOVES.load.at(this._t) : HOLDS[this.held];
+        const now = this.move ? MOVES[this.move].at(Math.min(1, this._t))
+            : this.held === 'knead' ? MOVES.knead.at(this._t) : HOLDS[this.held];
         return this._blend < 1 ? mix(this._from, now, smooth(this._blend), true) : now;
     }
 

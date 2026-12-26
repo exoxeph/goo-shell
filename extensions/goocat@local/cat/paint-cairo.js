@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The same as paint-canvas.js for Cairo, which is what a GNOME Shell drawing area hands out.
+// Paints draw.js's shapes with Cairo, which is what a GNOME Shell drawing area hands out.
 import Cairo from 'cairo';
 
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
@@ -11,15 +11,6 @@ export function paint(cr, list) {
     for (const s of list) {
         const alpha = Math.max(0, Math.min(1, s.alpha ?? 1));
         cr.newPath();
-        if (s.text) {
-            cr.selectFontFace('sans-serif', Cairo.FontSlant.NORMAL, Cairo.FontWeight.BOLD);
-            cr.setFontSize(s.size);
-            cr.setSourceRGBA(...rgb(s.fill), alpha);
-            const e = cr.textExtents(s.text);
-            cr.moveTo(s.x - e.width / 2 - e.xBearing, s.y - e.height / 2 - e.yBearing);
-            cr.showText(s.text);
-            continue;
-        }
         for (const p of s.paths) {
             const n = p.length;
             if (s.sharp || n < 5) {

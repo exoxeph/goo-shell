@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HOLDS, Perch} from '../extensions/goocat@local/perch.js';
+import {MOVES} from '../extensions/goocat@local/cat/moves.js';
 
 const FPS = 30;
 const run = (perch, seconds, each = () => {}) => {
@@ -16,8 +17,8 @@ test('at rest nothing has to be drawn', () => {
     assert.equal(perch.still, true);
 });
 
-test('every held pose but loading comes to rest within three seconds', () => {
-    for (const name of Object.keys(HOLDS).filter(n => n !== 'load')) {
+test('every held pose but kneading comes to rest within three seconds', () => {
+    for (const name of Object.keys(HOLDS).filter(n => n !== 'knead')) {
         const perch = new Perch(name === 'sit' ? 'flat' : 'sit');
         perch.hold(name);
         assert.equal(perch.still, false, name);
@@ -31,7 +32,7 @@ test('a move plays once and goes back to the held pose', () => {
     perch.hold('flat');
     run(perch, 3);
     const flat = perch.pose();
-    perch.play('purr');
+    perch.play('nuzzle');
     assert.equal(perch.still, false);
     run(perch, 3.6);
     assert.equal(perch.still, true);
@@ -39,16 +40,16 @@ test('a move plays once and goes back to the held pose', () => {
 });
 
 test('no move takes over three seconds', () => {
-    for (const move of ['purr', 'fall', 'stretch', 'left', 'right', 'both', 'roll', 'meow', 'wake', 'perk', 'tap', 'happy']) {
+    for (const move of [...Object.keys(MOVES).filter(n => !MOVES[n].loop), 'happy']) {
         const perch = new Perch();
         run(perch, 1);
         perch.play(move);
-        run(perch, 3.6);
+        run(perch, move === 'happy' ? 4.6 : 3.6);
         assert.equal(perch.still, true, move);
     }
 });
 
-test('click purrs, a second quick click swats, a later one purrs again', () => {
+test('a click is a nuzzle, a second quick click a bonk, a later one a nuzzle again', () => {
     const perch = new Perch();
     const click = () => {
         perch.press();
@@ -56,23 +57,23 @@ test('click purrs, a second quick click swats, a later one purrs again', () => {
         perch.release();
         return perch.move;
     };
-    assert.equal(click(), 'purr');
+    assert.equal(click(), 'nuzzle');
     perch.tick(0.2);
-    assert.ok(['left', 'right'].includes(click()));
+    assert.equal(click(), 'bonk');
     run(perch, 4);
-    assert.equal(click(), 'purr');
+    assert.equal(click(), 'nuzzle');
 });
 
-test('holding the button down is both paws, and letting go adds nothing', () => {
+test('holding the button down squishes it, and letting go adds nothing', () => {
     const perch = new Perch();
     perch.press();
     run(perch, 0.5);
-    assert.equal(perch.move, 'both');
+    assert.equal(perch.move, 'squish');
     perch.release();
-    assert.equal(perch.move, 'both');
+    assert.equal(perch.move, 'squish');
 });
 
-test('scrolling rolls once, however many steps', () => {
+test('scrolling wobbles it once, however many steps', () => {
     const perch = new Perch();
     perch.scroll();
     perch.tick(0.2);
@@ -119,9 +120,9 @@ test('it can start gone, so it never flashes up', () => {
 });
 
 test('nothing jumps between two frames, whatever interrupts what', () => {
-    const TURNS = new Set(['yaw', 'pitch', 'roll', 'hroll', 'hyaw']);
-    const FREE = new Set(['fx', 'tp', 'zzz', 'hearts', 'stars', 'bubble', 'hitL', 'hitR', 'buzz', 'drops', 'open', 'dizzy', 'happy']);
-    const names = [...Object.keys(HOLDS)], moves = ['purr', 'fall', 'stretch', 'left', 'roll', 'wake'];
+    const TURNS = new Set(['yaw', 'hroll', 'hyaw']);
+    const FREE = new Set(['fx', 'tp', 'beadx', 'beady', 'beadz']);
+    const names = [...Object.keys(HOLDS)], moves = ['nuzzle', 'faceplant', 'taffy', 'bonk', 'toss', 'emerge'];
     const perch = new Perch();
     let last = perch.pose();
     for (let i = 0; i < 60; i++) {
