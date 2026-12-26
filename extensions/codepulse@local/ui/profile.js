@@ -5,11 +5,14 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
+import {initials} from '../git.js';
 import * as Contract from '../lib/contract.js';
 import * as Fmt from '../lib/format.js';
 import * as W from './widgets.js';
 
 const HEAT = ['#18181b', '#0e3a5c', '#155e8f', '#1d8fd1', '#4fc3ff'];
+
+const colour = lang => lang.color || Fmt.languageColor(lang.name) || '#71717a';
 
 function stat(value, name) {
     const b = W.vbox('cp-stat');
@@ -102,7 +105,7 @@ function languageBar(langs, width) {
         cr.clip();
         for (const l of langs) {
             const lw = w * l.share / 100;
-            cr.setSourceRGBA(...W.rgba(l.color || Fmt.languageColor(l.name) || '#71717a'));
+            cr.setSourceRGBA(...W.rgba(colour(l)));
             cr.rectangle(x, 0, lw + 0.5, 10);
             cr.fill();
             x += lw;
@@ -112,7 +115,7 @@ function languageBar(langs, width) {
     for (const l of langs) {
         const item = W.box('cp-lang');
         item.add_child(new St.Widget({style_class: 'cp-lang-dot',
-            style: `background-color: ${l.color || Fmt.languageColor(l.name) || '#71717a'};`, y_align: Clutter.ActorAlign.CENTER}));
+            style: `background-color: ${colour(l)};`, y_align: Clutter.ActorAlign.CENTER}));
         item.add_child(W.label(`${l.name} ${Math.round(l.share)}%`, 'cp-lang-name'));
         legend.add_child(item);
     }
@@ -142,7 +145,7 @@ export class ProfileTab {
         // left: identity and stats
         const left = W.card('', '', 'cp-profile-left');
         const who = W.box('cp-who');
-        who.add_child(W.avatar(Fmt.humanise((p?.name || viewer?.name || viewer?.login || '?')).split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase(), true, 'cp-avatar-big'));
+        who.add_child(W.avatar(initials(p?.name || viewer?.name || viewer?.login), true, 'cp-avatar-big'));
         const names = W.vbox('cp-who-text');
         names.add_child(W.label(p?.name || viewer?.name || viewer?.login, 'cp-who-name'));
         names.add_child(W.label(`@${p?.login || viewer?.login}`, 'cp-who-login cp-mono'));

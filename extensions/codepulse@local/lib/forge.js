@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Ported from Gitpulse package/contents/code/Forge.js (https://github.com/Muddyblack/kde-gitpulse, commit a4045d4).
 // Copyright (c) 2026 muddyblack. MIT License, see NOTICE. Changes: ES module imports/exports for GJS; GitHub is the
-// only provider for now (the GitLab and Forgejo rows and imports are left out, the dispatch table is unchanged).
+// only provider for now (the GitLab and Forgejo rows and imports are left out, as are the calls nothing here uses).
 
 import * as Http from './http.js';
 import * as GitHub from './github.js';
@@ -60,22 +60,6 @@ export function capabilities(acct) {
 
 // ── the account list ────────────────────────────────────────────────────────
 
-export function blank(providerId) {
-    var d = descriptor(providerId || GitHub.ID);
-    return {
-        // Random rather than sequential: an id is a cache and de-duplication
-        // key, and reusing a removed account's id would resurrect its rows.
-        id: "acc" + Math.floor(Math.random() * 0x7fffffff).toString(36) + Date.now().toString(36).slice(-4),
-        provider: d.id,
-        host: "",
-        token: "",
-        graphqlToken: "",
-        label: "",
-        useCli: false,
-        enabled: true
-    };
-}
-
 export function normalise(acct) {
     var d = descriptor(acct && acct.provider);
     var host = Http.trimHost(acct && acct.host) || d.defaultHost;
@@ -93,40 +77,6 @@ export function normalise(acct) {
         userId: (acct && acct.userId) || 0,
         avatarUrl: (acct && acct.avatarUrl) || ""
     };
-}
-
-/** Persisted JSON → accounts. Anything unparseable yields an empty list. */
-export function parse(json) {
-    if (!json)
-        return [];
-    var raw = json;
-    if (typeof raw === "string") {
-        try {
-            raw = JSON.parse(raw);
-        } catch (e) {
-            return [];
-        }
-    }
-    if (!raw || !raw.length)
-        return [];
-    return raw.map(normalise);
-}
-
-export function stringify(accounts) {
-    return JSON.stringify((accounts || []).map(function (a) {
-        // Only the persisted half. Writing `login` back would make the config
-        // file change on every poll.
-        return {
-            id: a.id,
-            provider: a.provider,
-            host: a.host,
-            token: a.token,
-            graphqlToken: a.graphqlToken,
-            label: a.label,
-            useCli: a.useCli,
-            enabled: a.enabled
-        };
-    }));
 }
 
 /**
@@ -235,54 +185,10 @@ export function activity(acct, hint, cb) {
     });
 }
 
-export function languages(acct, hint, cb) {
-    var mod = moduleFor(acct);
-    if (!mod.languages)
-        return Http.empty(cb, []);
-    return mod.languages(acct, hint, cb);
-}
-
-export function markRead(acct, item, cb) {
-    return moduleFor(acct).markRead(acct, item, cb);
-}
-
 export function markAllRead(acct, stamp, cb) {
     return moduleFor(acct).markAllRead(acct, stamp, cb);
 }
 
-export function unsubscribe(acct, item, cb) {
-    return moduleFor(acct).unsubscribe(acct, item, cb);
-}
-
-export function rerun(acct, item, cb) {
-    return moduleFor(acct).rerun(acct, item, cb);
-}
-
 export function notificationsUrl(acct) {
     return moduleFor(acct).notificationsUrl(acct);
-}
-
-export function repoUrl(acct, fullName) {
-    return moduleFor(acct).repoUrl(acct, fullName);
-}
-
-// ── URLs from an item ───────────────────────────────────────────────────────
-//
-// An item already carries the host and provider it came from, so the row
-// menus can build a link without looking its account back up — which also
-// means a link still works for an item whose account was removed while the
-// popup was open.
-
-export function itemRepoUrl(item) {
-    if (!item || !item.repo)
-        return "";
-    return (item.host || descriptor(item.provider).defaultHost) + "/" + item.repo;
-}
-
-/** The three forges spell "pull request number N" three different ways. */
-export function itemPullUrl(item) {
-    if (!item || !item.repo || !item.pullNumber)
-        return "";
-    var base = itemRepoUrl(item);
-    return base + "/pull/" + item.pullNumber;
 }

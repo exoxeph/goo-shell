@@ -5,6 +5,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {initials} from '../git.js';
 import * as Fmt from '../lib/format.js';
 import {ActionsTab, InboxTab, IssuesTab, PullsTab} from './lists.js';
 import {ProfileTab, StatusTab} from './profile.js';
@@ -19,6 +20,8 @@ export const TABS = [
     ['issues', 'Issues', IssuesTab], ['tree', 'Tree', TreeTab], ['profile', 'Profile', ProfileTab],
     ['status', 'Status', StatusTab],
 ];
+
+const ago = ms => Fmt.since(new Date(ms).toISOString());
 
 export class FullView {
     constructor(ctx) {
@@ -145,10 +148,10 @@ export class FullView {
             title = h.title;
             subtitle = h.subtitle;
             status = h.status;
-            avatar = v ? (v.name || v.login).split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase() : h.avatar;
+            avatar = v ? initials(v.name || v.login) : h.avatar;
         } else if (v) {
             title = v.name || v.login;
-            avatar = title.split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase();
+            avatar = initials(title);
             const more = Math.max(0, this.engine.badge.unread - needs);
             subtitle = `${v.login} · ${needs ? `${needs} need${needs === 1 ? 's' : ''} you` : 'nothing needs you'}${local}${more ? ` · ${more} more` : ''}`;
         } else if (this.engine.configured) {
@@ -221,18 +224,15 @@ export class FullView {
             const t = this.tabs.get('tree');
             const d = t.data.get(t.current?.path);
             const L = this.ctx.local;
-            if (!t.current) {
-                text = L?.scannedAt ? `scanned ${Fmt.since(new Date(L.scannedAt).toISOString())} · ${L.repos.length} repos · ` +
-                    `${this.ctx.settings.get_boolean('auto-fetch') ? 'checks GitHub every 5 min (fetch only)' : 'background fetch is off'}`
-                    : 'looking for repos…';
-            } else {
-                text = d ? `read ${Fmt.since(new Date(d.at).toISOString())} · ${this.ctx.settings.get_boolean('auto-fetch')
-                    ? 'checks GitHub every 5 min (fetch only)' : 'background fetch is off'}` : 'reading…';
-            }
+            const check = t.checkEvery ? `checks GitHub ${t.checkEvery} (fetch only)` : 'background fetch is off';
+            if (t.current)
+                text = d ? `read ${ago(d.at)} · ${check}` : 'reading…';
+            else
+                text = L?.scannedAt ? `scanned ${ago(L.scannedAt)} · ${L.repos.length} repos · ${check}` : 'looking for repos…';
         } else if (!e.configured) {
-            text = e.statusSummary ? `status ${Fmt.since(new Date(e.lastStatus).toISOString())}` : 'not signed in';
+            text = e.statusSummary ? `status ${ago(e.lastStatus)}` : 'not signed in';
         } else {
-            text = e.lastUpdateMs ? `updated ${Fmt.since(new Date(e.lastUpdateMs).toISOString())}` : 'loading…';
+            text = e.lastUpdateMs ? `updated ${ago(e.lastUpdateMs)}` : 'loading…';
         }
         if (e.busy)
             text += ' · refreshing';
@@ -255,15 +255,21 @@ export class FullView {
                 this._footer.add_child(W.button('Mark all read on GitHub?', 'cp-button-warn cp-footer-button', b => {
                     b.reactive = false;
                     this._confirmRead = false;
-                    e.markAllRead(() => this.queue());
+                    e.markAllRead(ok => {
+                        this._readFailed = !ok;
+                        this.queue();
+                    });
                 }));
                 this._footer.add_child(W.button('Cancel', 'cp-footer-button', () => {
                     this._confirmRead = false;
                     this._renderFooter();
                 }));
             } else {
+                if (this._readFailed)
+                    this._footer.add_child(W.label('GitHub did not mark them read', 'cp-footer-text cp-text-amber'));
                 this._footer.add_child(W.button('✓ Mark all read', 'cp-footer-button', () => {
                     this._confirmRead = true;
+                    this._readFailed = false;
                     this._renderFooter();
                 }));
             }

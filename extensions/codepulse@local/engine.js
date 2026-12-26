@@ -40,8 +40,7 @@ export class Engine {
         this.actionsIntervalSec = 300;
         this.profileIntervalSec = 1800;
         this.statusIntervalSec = 180;
-        this.watchRepoCount = 6;
-        this.includeOrgRepos = false;
+        this.retrySec = 60;
         this.quietFrom = '';
         this.quietTo = '';
 
@@ -58,7 +57,6 @@ export class Engine {
         this.badge = Contract.badge(emptySections());
         this.profiles = {};
         this.errors = {};
-        this.accountErrors = {};
         this.pushes = {};
         this._pending = 0;
         this.everLoaded = false;
@@ -73,7 +71,7 @@ export class Engine {
         this.lastDetails = 0;
     }
 
-    // ── tiny emitter: 'changed' (what), 'arrived' (items), 'action-failed' (what, message) ─────────────────────
+    // ── tiny emitter: 'changed' (what), 'arrived' (items) ─────────────────────
 
     connect(name, callback) {
         const id = this._nextHandler++;
@@ -199,9 +197,7 @@ export class Engine {
         this.cancel();
         const gen = this._gen;
         Http.clearCache();
-        const keep = {summary: this.statusSummary, comps: this.statusComponents, inc: this.incidents};
         this._reset();
-        Object.assign(this, {statusSummary: keep.summary, statusComponents: keep.comps, incidents: keep.inc});
         this._changed('all');
 
         const list = this.accounts;
@@ -221,7 +217,7 @@ export class Engine {
                 if (res.ok && res.data)
                     this.identities = Object.assign({}, this.identities, {[acct.id]: res.data});
                 else
-                    this._absorbAccount(acct, 'inbox', res);
+                    this._absorbRate(res);
                 if (--left > 0)
                     return;
                 this._pending -= 1;
@@ -299,7 +295,7 @@ export class Engine {
                 if (gen !== this._gen)
                     return;
                 results[i] = res;
-                this._absorbAccount(acct, slot, res);
+                this._absorbRate(res);
                 if (--left > 0)
                     return;
                 this._pending -= 1;
@@ -344,17 +340,12 @@ export class Engine {
             this._sourceSeen('search');
             if (!any)
                 return; // keep the previous list rather than blanking it
-            const next = this._cloneSections();
-            next.pulls = pulls;
-            next.issues = issues;
-            this._publish(next, 'pulls');
+            this._publish({...this.sections, pulls, issues}, 'pulls');
         });
     }
 
     refreshActions() {
-        this._fanOut('actions', 'pipelines', (acct, done) => Forge.pipelines(acct, {
-            count: this.watchRepoCount, includeOrgs: this.includeOrgRepos,
-        }, done), results => {
+        this._fanOut('actions', 'pipelines', (acct, done) => Forge.pipelines(acct, {count: 6}, done), results => {
             let runs = [], any = false;
             results.forEach(res => {
                 if (!res.ok || !res.data)
@@ -443,7 +434,7 @@ export class Engine {
                     return;
                 this.pushes[repo] = {at: Date.now(), loading: false, data: res.ok ? res.data : entry?.data ?? null,
                     error: res.ok ? '' : res.error};
-                this._absorbAccount(acct, 'pushes', res);
+                this._absorbRate(res);
                 this._changed('pushes');
             }));
         }
@@ -451,22 +442,6 @@ export class Engine {
     }
 
     // ── mutations (only ever started by a button) ───────────────────────────
-
-    markRead(item) {
-        if (!item || item.kind !== Contract.KIND.NOTIFICATION || !item.unread)
-            return;
-        const acct = this.accountFor(item.account);
-        if (!acct)
-            return;
-        this._setUnread(item.id, false);
-        const gen = this._gen;
-        this._track(Forge.markRead(acct, item, res => {
-            if (gen === this._gen && !res.ok) {
-                this._setUnread(item.id, true); // put it back, honestly
-                this._emit('action-failed', 'mark-read', res.message || res.error);
-            }
-        }));
-    }
 
     markAllRead(cb) {
         const stamp = new Date().toISOString();
@@ -480,41 +455,13 @@ export class Engine {
         list.forEach(acct => this._track(Forge.markAllRead(acct, stamp, res => {
             if (gen !== this._gen)
                 return;
-            if (!res.ok) {
-                allOk = false;
-                this._emit('action-failed', 'mark-all-read', res.message || res.error);
-            }
+            allOk &&= res.ok;
             if (--left > 0)
                 return;
             if (allOk)
                 this.refreshInbox();
             cb?.(allOk);
         })));
-    }
-
-    rerun(item, cb) {
-        const acct = item ? this.accountFor(item.account) : null;
-        if (!acct || item.kind !== Contract.KIND.RUN || !Forge.capabilities(acct).rerun) {
-            cb?.(false);
-            return;
-        }
-        const gen = this._gen;
-        this._track(Forge.rerun(acct, item, res => {
-            if (gen !== this._gen)
-                return;
-            if (!res.ok)
-                this._emit('action-failed', 'rerun', res.message || res.error);
-            else
-                this.refreshActions();
-            cb?.(res.ok);
-        }));
-    }
-
-    _setUnread(id, unread) {
-        const next = this._cloneSections();
-        next.inbox = next.inbox.map(i => i.id !== id ? i
-            : Object.assign({}, i, {unread, tone: unread ? Contract.reasonTone(i.reason) : 'muted'}));
-        this._publish(next, 'inbox');
     }
 
     // ── plumbing ────────────────────────────────────────────────────────────
@@ -526,15 +473,8 @@ export class Engine {
         this._inflight.push(handle);
     }
 
-    _cloneSections() {
-        const s = this.sections;
-        return {inbox: s.inbox || [], actions: s.actions || [], pulls: s.pulls || [], issues: s.issues || []};
-    }
-
     _commit(slot, items) {
-        const next = this._cloneSections();
-        next[slot] = items;
-        this._publish(next, slot);
+        this._publish({...this.sections, [slot]: items}, slot);
     }
 
     _publish(next, what) {
@@ -551,15 +491,11 @@ export class Engine {
         this.lastUpdateMs = Date.now();
     }
 
-    get _expectedSources() {
-        return ['inbox', 'search', 'actions'];
-    }
-
     _sourceSeen(name) {
         if (this._seeded || this._seenSources[name])
             return;
         this._seenSources = Object.assign({}, this._seenSources, {[name]: true});
-        this._seeded = this._expectedSources.every(s => this._seenSources[s]);
+        this._seeded = ['inbox', 'search', 'actions'].every(s => this._seenSources[s]);
     }
 
     /** Fire 'arrived' for needs-you items this session has not reported yet; the first full pass is backlog. */
@@ -580,18 +516,12 @@ export class Engine {
             this._emit('arrived', fresh);
     }
 
-    _absorbAccount(acct, slot, res) {
-        if (res.rate && res.rate.limit > 0) {
+    _absorbRate(res) {
+        if (res.rate?.limit > 0) {
             this.rateLimit = res.rate.limit;
             this.rateRemaining = res.rate.remaining;
             this.rateResetMs = res.rate.reset > 0 ? res.rate.reset * 1000 : 0;
         }
-        const next = Object.assign({}, this.accountErrors);
-        if (res.ok || !res.error)
-            delete next[acct.id];
-        else
-            next[acct.id] = {error: res.error, message: res.message || '', slot};
-        this.accountErrors = next;
     }
 
     /** One error per source; a slot only reports failure when nothing came back at all. */
@@ -654,6 +584,10 @@ export class Engine {
         want.inbox = polling ? [Math.max(30, this.inboxIntervalSec) * 1000, () => this.refreshInbox()] : null;
         want.search = polling ? [Math.max(60, this.searchIntervalSec) * 1000, () => this.refreshSearch()] : null;
         want.actions = polling ? [Math.max(60, this.actionsIntervalSec) * 1000, () => this.refreshActions()] : null;
+        // no Wi-Fi yet at login, or GitHub down: the sign-in is tried again until it gets an answer
+        want.retry = this.active && this.configured && !this._bootstrapped &&
+            [Http.ERR.OFFLINE, Http.ERR.SERVER].includes(this.errors.inbox)
+            ? [this.retrySec * 1000, () => this.start()] : null;
         want.slow = polling && this.popupOpen
             ? [Math.max(300, this.profileIntervalSec) * 1000, () => this.refreshDetails()] : null;
         want.status = this.active && this.popupOpen

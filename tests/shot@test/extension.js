@@ -2899,10 +2899,6 @@ async function codepulse() {
         await wait(1800);
         await shot(`c-tab-${tab}`);
     }
-    H.show('actions');
-    note(`expanded ${H.expandRun()}`);
-    await wait(1500);
-    await shot('c-tab-actions-drawer');
     H.show('tree');
     for (let i = 0; i < 30 && !H.overviewLoaded(); i++)
         await wait(500);

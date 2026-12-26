@@ -3,7 +3,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as GitHub from '../lib/github.js';
 import * as W from './widgets.js';
-import {button, entry, line, web} from './page.js';
+import {button, entry, isRepo, line, web} from './page.js';
 
 export function widgets() {
     const ext = Main.extensionManager.lookup('deskwidgets@local');
@@ -89,7 +89,7 @@ export function cardControls(engine, parent, data, link, actions) {
         const check = button(row, 'Check repository', () => {
             const name = repo.text.trim();
             if (!current() || pending) return;
-            if (!/^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/.test(name)) {
+            if (!isRepo(name)) {
                 status.text = 'Enter owner/repository';
                 return;
             }

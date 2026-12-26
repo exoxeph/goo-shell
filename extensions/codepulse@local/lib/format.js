@@ -67,29 +67,6 @@ export function since(iso, now) {
     return r === "now" ? "just now" : r + " ago";
 }
 
-/** "in 4m" / "in 12s" — used for rate-limit resets and the next-poll countdown. */
-export function until(seconds) {
-    if (seconds === undefined || seconds === null || seconds <= 0)
-        return "now";
-    if (seconds < 60)
-        return Math.round(seconds) + "s";
-    var m = Math.floor(seconds / 60);
-    if (m < 60)
-        return m + "m";
-    return Math.floor(m / 60) + "h " + (m % 60) + "m";
-}
-
-/** Local wall-clock time for the "new since" divider. */
-export function clock(date) {
-    var d = date || new Date();
-    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
-}
-
-/** "06" — a zero-padded hour, for clock ticks and bucket ranges. */
-export function hourLabel(hour) {
-    return ("0" + Math.max(0, Math.min(23, hour))).slice(-2) + ":00";
-}
-
 /**
  * The viewer's own UTC offset, spelled the way the profile card spells it:
  * "utc+2", "utc-5:30", "utc". Everything time-of-day in Gitpulse is in local
@@ -142,6 +119,14 @@ export function localDate(date) {
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
 }
 
+/** The last `count` days up to `now`, oldest first. By the calendar: a day can have 23 or 25 hours. */
+export function lastDays(count, now) {
+    var d = now || new Date();
+    return Array.from({length: count}, function (_, i) {
+        return localDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (count - 1 - i)));
+    });
+}
+
 // ── numbers ─────────────────────────────────────────────────────────────────
 
 /** 1420 → "1.4k", 1_240_000 → "1.2M". Keeps stat tiles a fixed width. */
@@ -158,12 +143,6 @@ export function compact(n) {
 
 export function trimZero(s) {
     return s.replace(/\.0$/, "");
-}
-
-export function percent(part, whole) {
-    if (!whole)
-        return 0;
-    return Math.max(0, Math.min(100, Math.round(part / whole * 100)));
 }
 
 /** "+1.4k" / "+12" — compact additions count for diff badges. */
@@ -214,30 +193,6 @@ export var REASON_LABEL = {
 
 export function reasonLabel(reason) {
     return REASON_LABEL[reason] || humanise(reason);
-}
-
-/**
- * Icon-theme name per reason. Verified against Breeze; anything missing falls
- * back to a name Breeze definitely ships, so a sparse icon theme degrades to a
- * generic glyph instead of an empty box.
- */
-export var REASON_ICON = {
-    assign: "view-task",
-    author: "document-edit",
-    ci_activity: "media-playback-start",
-    comment: "irc-voice",
-    invitation: "list-add-user",
-    mention: "mail-message",
-    review_requested: "vcs-merge-request",
-    security_alert: "security-medium",
-    security_advisory_credit: "security-medium",
-    state_change: "vcs-merge",
-    subscribed: "view-visible",
-    team_mention: "system-users"
-};
-
-export function reasonIcon(reason) {
-    return REASON_ICON[reason] || "mail-message";
 }
 
 /**
@@ -305,25 +260,6 @@ export function runLabel(status, conclusion) {
     return humanise(conclusion || status || "unknown");
 }
 
-export function runIcon(status, conclusion) {
-    if (status === "in_progress" || status === "pending")
-        return "state-sync";
-    if (status === "queued" || status === "waiting" || status === "requested")
-        return "clock";
-    switch (conclusion) {
-    case "success":
-        return "dialog-ok";
-    case "failure":
-    case "timed_out":
-    case "startup_failure":
-        return "dialog-error";
-    case "action_required":
-        return "dialog-warning";
-    default:
-        return "dialog-cancel";
-    }
-}
-
 // ── pull requests ───────────────────────────────────────────────────────────
 
 export function pullTone(state, draft, merged) {
@@ -340,14 +276,6 @@ export function pullLabel(state, draft, merged) {
     if (draft)
         return "draft";
     return state === "closed" ? "closed" : "open";
-}
-
-export function pullIcon(state, draft, merged) {
-    if (merged)
-        return "vcs-merge";
-    if (draft)
-        return "vcs-branch";
-    return state === "closed" ? "vcs-removed" : "vcs-merge-request";
 }
 
 // ── githubstatus.com ────────────────────────────────────────────────────────

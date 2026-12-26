@@ -26,8 +26,8 @@ import * as W from './ui/widgets.js';
 
 const noAnimation = menu => menu._getPopupAnimationFromParams ? {animate: false} : false;
 
-const GITHUB_TEST = GLib.getenv('SHOT_SCENARIO') === 'github' && GLib.getenv('SHOT_OUT') !== null;
 const TESTING = GLib.getenv('SHOT_OUT') !== null;
+const GITHUB_TEST = TESTING && GLib.getenv('SHOT_SCENARIO') === 'github';
 
 const Badge = GObject.registerClass(
 class CodepulseBadge extends PanelMenu.Button {
@@ -72,7 +72,7 @@ export default class Codepulse extends Extension {
         Http.open();
         this._git = new Git();
         if (!GITHUB_TEST) this._migrateFolders();
-        this._local = new LocalRepos(this._git, this._settings, what => this._onLocal(what));
+        this._local = new LocalRepos(this._git, this._settings, () => this._onLocal());
         this._engine = new Engine();
         this._applySettings();
         this._engineIds = [
@@ -140,11 +140,7 @@ export default class Codepulse extends Extension {
         this._unwatchKeyring();
         this._cancellable?.cancel();
         this._cancellable = null;
-        for (const name of ['_fetchTimer', '_treeTimer', '_tickTimer', '_staggerTimer']) {
-            if (this[name])
-                GLib.Source.remove(this[name]);
-            this[name] = 0;
-        }
+        this._stopTimers('_fetchTimer', '_treeTimer', '_tickTimer', '_staggerTimer');
         this._signals?.clear();
         this._signals = null;
         for (const id of this._engineIds ?? [])
@@ -172,6 +168,14 @@ export default class Codepulse extends Extension {
             delete globalThis.__codepulseTest;
         this._test = null;
         this._settings = null;
+    }
+
+    _stopTimers(...names) {
+        for (const name of names) {
+            if (this[name])
+                GLib.Source.remove(this[name]);
+            this[name] = 0;
+        }
     }
 
     // ── settings and token ──────────────────────────────────────────────────
@@ -235,9 +239,8 @@ export default class Codepulse extends Extension {
         this._button.setCount(this._engine.badge.needsYou, local);
     }
 
-    _onLocal(what) {
-        if (what === 'local' || what === 'repos')
-            this._updateBadge();
+    _onLocal() {
+        this._updateBadge();
         if (this._button?.menu.isOpen)
             this._view?.queue('tree');
     }
@@ -286,17 +289,13 @@ export default class Codepulse extends Extension {
         if (this._keyringSub)
             Gio.DBus.session.signal_unsubscribe(this._keyringSub);
         this._keyringSub = 0;
-        if (this._keyringIdle)
-            GLib.Source.remove(this._keyringIdle);
-        this._keyringIdle = 0;
+        this._stopTimers('_keyringIdle');
     }
 
     // ── background fetch (opt-in, fetch only) ───────────────────────────────
 
     _scheduleFetch(first) {
-        if (this._fetchTimer)
-            GLib.Source.remove(this._fetchTimer);
-        this._fetchTimer = 0;
+        this._stopTimers('_fetchTimer');
         if (TESTING || !this._settings.get_boolean('auto-fetch'))
             return;
         // the first round waits a minute so it never competes with the login
@@ -412,11 +411,7 @@ export default class Codepulse extends Extension {
         } else {
             this._view?.dropPage();
             this._engine.setPopupOpen(false);
-            for (const name of ['_treeTimer', '_tickTimer']) {
-                if (this[name])
-                    GLib.Source.remove(this[name]);
-                this[name] = 0;
-            }
+            this._stopTimers('_treeTimer', '_tickTimer');
             if (!TESTING)
                 this._settings.set_int64('last-looked', Date.now());
             this._lastLooked = null;
@@ -551,14 +546,6 @@ export default class Codepulse extends Extension {
             show: tab => {
                 this._ensureView().show(tab);
                 return this._view.tab;
-            },
-            expandRun: () => {
-                const tab = this._ensureView().tabs.get('actions');
-                const run = this._engine.sections.actions.find(r => r.tone === 'negative');
-                tab.open = run?.id ?? '';
-                tab.confirm = run?.id ?? '';
-                this._view.render();
-                return tab.open;
             },
             picker: open => {
                 this._ensureView().tabs.get('tree').pickerOpen = open;

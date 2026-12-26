@@ -62,10 +62,8 @@ export function item(spec) {
         subjectKey: s.subjectKey || "",
         tone: s.tone || "muted",
         label: s.label || "",
-        icon: s.icon || "mail-message",
         reason: s.reason || "",
         actor: s.actor || "",
-        avatarUrl: s.avatarUrl || "",
         updatedAt: s.updatedAt || "",
         unread: !!s.unread,
         number: s.number || "",
@@ -312,15 +310,6 @@ export function applyChip(items, chip) {
     }
 }
 
-export function search(items, query) {
-    var q = String(query || "").trim().toLowerCase();
-    if (!q)
-        return items || [];
-    return (items || []).filter(function (i) {
-        return (i.title + " " + i.repo + " " + (i.detail || "")).toLowerCase().indexOf(q) >= 0;
-    });
-}
-
 // ── profile ─────────────────────────────────────────────────────────────────
 
 /**
@@ -428,32 +417,18 @@ export function calendar(days, totalOverride) {
         return n + d.count;
     }, 0) : totalOverride;
 
+    var longest = longestStreak(flat);
     return {
         total: total,
         weeks: weeks,
-        days: flat,
-        ceiling: ceiling,
-        busiest: counts.length ? counts[counts.length - 1] : 0,
-        busiestDate: busiestDate(flat),
         activeDays: counts.length,
-        average: flat.length ? total / flat.length : 0,
-        streak: longestStreak(flat),
-        streakSpan: longestStreakSpan(flat),
+        streak: longest.days,
+        streakSpan: longest.span,
         current: currentStreak(flat),
         currentFrom: currentStreakStart(flat),
         first: flat.length ? flat[0].date : "",
-        last: flat.length ? flat[flat.length - 1].date : "",
         recent: flat.slice(-30)
     };
-}
-
-export function busiestDate(flat) {
-    var best = null;
-    flat.forEach(function (d) {
-        if (!best || d.count > best.count)
-            best = d;
-    });
-    return best ? best.date : "";
 }
 
 /**
@@ -490,23 +465,8 @@ export function currentStreakStart(flat) {
     return start >= 0 ? flat[start].date : flat[0].date;
 }
 
+/** The record streak: how many days, and the dates it ran between for the caption under it. */
 export function longestStreak(flat) {
-    var best = 0;
-    var cur = 0;
-    (flat || []).forEach(function (d) {
-        if (d.count > 0) {
-            cur++;
-            if (cur > best)
-                best = cur;
-        } else {
-            cur = 0;
-        }
-    });
-    return best;
-}
-
-/** The dates the record streak ran between, for the caption under it. */
-export function longestStreakSpan(flat) {
     var best = 0;
     var span = ["", ""];
     var cur = 0;
@@ -525,7 +485,7 @@ export function longestStreakSpan(flat) {
             start = "";
         }
     });
-    return span;
+    return {days: best, span: span};
 }
 
 export function level(count, ceiling) {
@@ -568,17 +528,13 @@ export function clock(samples) {
         return null;
 
     var peak = 0;
-    var peakHour = 0;
     for (var h = 0; h < 24; h++) {
-        if (hours[h] > peak) {
+        if (hours[h] > peak)
             peak = hours[h];
-            peakHour = h;
-        }
     }
     return {
         hours: hours,
         peak: peak,
-        peakHour: peakHour,
         total: total,
         tz: Fmt.tzLabel()
     };

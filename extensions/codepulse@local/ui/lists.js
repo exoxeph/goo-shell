@@ -32,8 +32,8 @@ function pullIcon(it) {
 }
 
 /** One list row in Gitpulse's layout: accent bar, icon tile, title, meta line with pills, time. */
-export function itemRow(it, {onClick, icon, pills = [], selected = false} = {}) {
-    const r = W.row(`cp-item ${selected ? 'cp-item-open' : ''}`, onClick);
+export function itemRow(it, {onClick, icon, pills}) {
+    const r = W.row('cp-item', onClick);
     const tone = W.TONE[it.tone] ?? 'grey';
     r.inner.add_child(new St.Widget({style_class: `cp-item-bar cp-bar-${it.counts || it.tone === 'negative' ? tone : 'none'}`}));
     const tile = new St.Bin({style_class: `cp-item-tile cp-tile-${tone}`, y_align: Clutter.ActorAlign.CENTER,
@@ -56,16 +56,6 @@ export function itemRow(it, {onClick, icon, pills = [], selected = false} = {}) 
     return r;
 }
 
-function chips(defs, current, onPick) {
-    const b = W.box('cp-chips');
-    for (const [id, text, count] of defs) {
-        const c = W.button(count === null ? text : `${text}  ${count}`, `cp-chip ${id === current ? 'cp-chip-on' : ''}`,
-            () => onPick(id));
-        b.add_child(c);
-    }
-    return b;
-}
-
 function signedOut(ctx) {
     return W.placeholder('Sign in to GitHub in settings',
         'Paste a token (notifications, repo including writes, read:org, read:user). It is kept in GNOME Keyring. ' +
@@ -86,18 +76,31 @@ class ListTab {
     constructor(ctx) {
         this.ctx = ctx;
         this.chip = 'all';
-        this.open = '';
     }
 
     get engine() {
         return this.ctx.engine;
     }
 
+    get items() {
+        return this.engine.sections[this.section];
+    }
+
+    /** What the chosen chip leaves, most pressing first. */
+    get shown() {
+        return Contract.sortItems(Contract.applyChip(this.items, this.chip), this.section);
+    }
+
     build() {
         if (!this.engine.configured)
             return signedOut(this.ctx);
         const page = W.vbox('cp-page', {x_expand: true, y_expand: true});
-        page.add_child(this.chipRow());
+        const row = W.box('cp-chips');
+        for (const [id, text] of this.chips) {
+            row.add_child(W.button(`${text}  ${Contract.applyChip(this.items, id).length}`,
+                `cp-chip ${id === this.chip ? 'cp-chip-on' : ''}`, () => this.pick(id)));
+        }
+        page.add_child(row);
         const err = errorLine(this.ctx, this.slot);
         if (err)
             page.add_child(err);
@@ -119,20 +122,14 @@ class ListTab {
 
 export class InboxTab extends ListTab {
     slot = 'inbox';
+    section = 'inbox';
     emptyText = 'Inbox zero';
     emptyIcon = 'mail-read-symbolic';
 
-    chipRow() {
-        const items = this.engine.sections.inbox;
-        return chips([
-            ['all', 'All', items.length], ['needs', 'Needs you', Contract.applyChip(items, 'needs').length],
-            ['mention', 'Mentions', Contract.applyChip(items, 'mention').length],
-            ['unread', 'Unread', Contract.applyChip(items, 'unread').length],
-        ], this.chip, c => this.pick(c));
-    }
+    chips = [['all', 'All'], ['needs', 'Needs you'], ['mention', 'Mentions'], ['unread', 'Unread']];
 
     fill(list) {
-        const items = Contract.sortItems(Contract.applyChip(this.engine.sections.inbox, this.chip), 'inbox');
+        const items = this.shown;
         // Gitpulse: unread and inside the freshness window → "new since you last looked"
         const looked = this.ctx.lastLooked() || Date.now() - 3600000;
         const fresh = items.filter(i => i.unread && Date.parse(i.updatedAt) >= looked);
@@ -155,95 +152,32 @@ export class InboxTab extends ListTab {
 
 export class ActionsTab extends ListTab {
     slot = 'actions';
+    section = 'actions';
     emptyText = 'No recent workflow runs';
     emptyIcon = 'media-playback-start-symbolic';
 
-    chipRow() {
-        const items = this.engine.sections.actions;
-        return chips([
-            ['all', 'All', items.length], ['failed', 'Failed', Contract.applyChip(items, 'failed').length],
-            ['active', 'Running', Contract.applyChip(items, 'active').length],
-        ], this.chip, c => this.pick(c));
-    }
+    chips = [['all', 'All'], ['failed', 'Failed'], ['active', 'Running']];
 
     fill(list) {
-        const items = Contract.sortItems(Contract.applyChip(this.engine.sections.actions, this.chip), 'actions');
-        for (const it of items) {
-            const isOpen = this.open === it.id;
+        for (const it of this.shown) {
             list.add_child(itemRow(it, {
-                icon: runIcon(it), selected: isOpen,
-                pills: [W.pill(it.label, W.TONE[it.tone])],
-                onClick: () => {
-                    if (it.runId) return this.ctx.openPage(it);
-                    this.open = isOpen ? '' : it.id;
-                    this.confirm = '';
-                    this.ctx.rerender();
-                },
-            }));
-            if (isOpen)
-                list.add_child(this.drawer(it));
-        }
-    }
-
-    drawer(it) {
-        const d = W.vbox('cp-drawer');
-        const facts = [['branch', it.detail || '—'], ['job', it.raw?.display_title || it.title],
-            ['by', it.actor || '—'], ['updated', Fmt.since(it.updatedAt)]];
-        for (const [k, v] of facts) {
-            const line = W.box('cp-drawer-line');
-            line.add_child(W.label(k, 'cp-mono cp-drawer-key'));
-            line.add_child(W.label(v, 'cp-mono cp-drawer-value'));
-            d.add_child(line);
-        }
-        const actions = W.box('cp-drawer-actions');
-        actions.add_child(W.button('Open', 'cp-button-primary', () => W.openUrl(it.url)));
-        if (it.pullNumber)
-            actions.add_child(W.button(`Pull request #${it.pullNumber}`, '', () => W.openUrl(Forge.itemPullUrl(it))));
-        // Re-run is the only write Gitpulse has: always behind a second click.
-        if (this.confirm === it.id) {
-            actions.add_child(W.button('Re-run this workflow?', 'cp-button-warn', b => {
-                b.reactive = false;
-                b.label = 'Asking GitHub…';
-                this.engine.rerun(it, ok => {
-                    this.confirm = '';
-                    this.note = ok ? 'Re-run requested' : 'Re-run failed';
-                    this.ctx.rerender();
-                });
-            }));
-            actions.add_child(W.button('Cancel', '', () => {
-                this.confirm = '';
-                this.ctx.rerender();
-            }));
-        } else if (!it.running) {
-            actions.add_child(W.button('Re-run', '', () => {
-                this.confirm = it.id;
-                this.note = '';
-                this.ctx.rerender();
+                icon: runIcon(it), pills: [W.pill(it.label, W.TONE[it.tone])],
+                onClick: () => this.ctx.openPage(it),
             }));
         }
-        actions.add_child(W.button('Repository', '', () => W.openUrl(Forge.itemRepoUrl(it))));
-        if (this.note)
-            actions.add_child(W.label(this.note, 'cp-note'));
-        d.add_child(actions);
-        return d;
     }
 }
 
 export class PullsTab extends ListTab {
     slot = 'search';
+    section = 'pulls';
     emptyText = 'No open pull requests';
     emptyIcon = 'mail-send-symbolic';
 
-    chipRow() {
-        const items = this.engine.sections.pulls;
-        return chips([
-            ['all', 'All', items.length], ['review', 'Review asked', Contract.applyChip(items, 'review').length],
-            ['mine', 'Yours', Contract.applyChip(items, 'mine').length],
-        ], this.chip, c => this.pick(c));
-    }
+    chips = [['all', 'All'], ['review', 'Review asked'], ['mine', 'Yours']];
 
     fill(list) {
-        const items = Contract.sortItems(Contract.applyChip(this.engine.sections.pulls, this.chip), 'pulls');
+        const items = this.shown;
         const review = items.filter(i => i.reviewRequested);
         const mine = items.filter(i => !i.reviewRequested && i.yours);
         const other = items.filter(i => !review.includes(i) && !mine.includes(i));
@@ -268,26 +202,20 @@ export class IssuesTab extends ListTab {
     }
 
     slot = 'search';
+    section = 'issues';
     emptyText = 'No open issues involving you';
     emptyIcon = 'emblem-ok-symbolic';
 
-    chipRow() {
-        const items = this.engine.sections.issues;
-        return chips([
-            ['all', 'All', items.length], ['assigned', 'Assigned', Contract.applyChip(items, 'assigned').length],
-            ['mine', 'Opened by you', Contract.applyChip(items, 'mine').length],
-        ], this.chip, c => this.pick(c));
-    }
+    chips = [['all', 'All'], ['assigned', 'Assigned'], ['mine', 'Opened by you']];
 
     fill(list) {
-        const items = Contract.sortItems(Contract.applyChip(this.engine.sections.issues, this.chip), 'issues');
-        for (const it of items) {
+        for (const it of this.shown) {
             const pills = [W.pill(it.label, W.TONE[it.tone])];
             if (it.detail)
                 pills.push(W.pill(it.detail, 'grey'));
             const row = W.box('cp-item-meta');
             list.add_child(row);
-            row.add_child(itemRow(Object.assign({}, it, {additions: null, deletions: null, detail: ''}), {
+            row.add_child(itemRow(it, {
                 icon: it.assigned ? 'avatar-default-symbolic' : 'dialog-information-symbolic', pills,
                 onClick: () => this.ctx.openPage(it),
             }));

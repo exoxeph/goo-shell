@@ -125,9 +125,6 @@ export function notification(acct, raw) {
     var subject = raw.subject || {};
     var repo = (raw.repository && raw.repository.full_name) || "";
     return C.item({
-        // The owner's picture is what turns a wall of text into something
-        // scannable — the same trick GitHub's own inbox uses.
-        avatarUrl: (raw.repository && raw.repository.owner && raw.repository.owner.avatar_url) || "",
         id: acct.id + ":n:" + raw.id,
         threadId: raw.id,
         kind: C.KIND.NOTIFICATION,
@@ -137,7 +134,6 @@ export function notification(acct, raw) {
         subjectKey: C.subjectKey(acct.id, subject.url),
         tone: raw.unread ? C.reasonTone(raw.reason) : "muted",
         label: Fmt.reasonLabel(raw.reason),
-        icon: Fmt.reasonIcon(raw.reason),
         reason: raw.reason || "",
         updatedAt: raw.updated_at || "",
         unread: !!raw.unread,
@@ -325,7 +321,6 @@ export function searchItem(acct, raw) {
 
     if (isPull)
         return C.item({
-            avatarUrl: (raw.user && raw.user.avatar_url) || "",
             id: acct.id + ":p:" + raw.id,
             kind: C.KIND.PULL,
             repo: repo,
@@ -334,7 +329,6 @@ export function searchItem(acct, raw) {
             subjectKey: C.subjectKey(acct.id, raw.pull_request.url || raw.url),
             tone: Fmt.pullTone(raw.state, draft, merged),
             label: Fmt.pullLabel(raw.state, draft, merged),
-            icon: Fmt.pullIcon(raw.state, draft, merged),
             actor: author,
             updatedAt: raw.updated_at || "",
             number: "#" + raw.number,
@@ -353,7 +347,6 @@ export function searchItem(acct, raw) {
         });
 
     return C.item({
-        avatarUrl: (raw.user && raw.user.avatar_url) || "",
         id: acct.id + ":i:" + raw.id,
         kind: C.KIND.ISSUE,
         repo: repo,
@@ -362,7 +355,6 @@ export function searchItem(acct, raw) {
         subjectKey: C.subjectKey(acct.id, raw.url),
         tone: raw.state === "closed" ? "muted" : assigned ? "accent" : "positive",
         label: raw.state === "closed" ? "closed" : assigned ? "assigned" : "open",
-        icon: raw.state === "closed" ? "dialog-ok" : "view-task",
         actor: author,
         updatedAt: raw.updated_at || "",
         number: "#" + raw.number,
@@ -457,7 +449,6 @@ export function run(acct, raw, fallbackRepo) {
     var prs = raw.pull_requests || [];
     return C.item({
         pullNumber: prs.length ? prs[0].number : 0,
-        avatarUrl: (raw.actor && raw.actor.avatar_url) || (raw.repository && raw.repository.owner && raw.repository.owner.avatar_url) || "",
         id: acct.id + ":r:" + raw.id,
         runId: raw.id,
         kind: C.KIND.RUN,
@@ -466,7 +457,6 @@ export function run(acct, raw, fallbackRepo) {
         url: raw.html_url || (webBase(acct) + "/" + repo + "/actions/runs/" + raw.id),
         tone: Fmt.runTone(raw.status, raw.conclusion),
         label: Fmt.runLabel(raw.status, raw.conclusion),
-        icon: Fmt.runIcon(raw.status, raw.conclusion),
         actor: actor,
         updatedAt: raw.updated_at || raw.created_at || "",
         number: raw.run_number ? "#" + raw.run_number : "",
@@ -484,13 +474,6 @@ export function run(acct, raw, fallbackRepo) {
 
 // ── mutations ───────────────────────────────────────────────────────────────
 
-export function markRead(acct, it, cb) {
-    return Http.request(_get(acct, "/notifications/threads/" + it.threadId, {
-        method: "PATCH",
-        conditional: false
-    }), cb);
-}
-
 export function markAllRead(acct, lastReadAt, cb) {
     return Http.request(_get(acct, "/notifications", {
         method: "PUT",
@@ -499,20 +482,6 @@ export function markAllRead(acct, lastReadAt, cb) {
             last_read_at: lastReadAt || new Date().toISOString(),
             read: true
         }
-    }), cb);
-}
-
-export function unsubscribe(acct, it, cb) {
-    return Http.request(_get(acct, "/notifications/threads/" + it.threadId + "/subscription", {
-        method: "DELETE",
-        conditional: false
-    }), cb);
-}
-
-export function rerun(acct, it, cb) {
-    return Http.request(_get(acct, "/repos/" + it.repo + "/actions/runs/" + it.runId + "/rerun", {
-        method: "POST",
-        conditional: false
     }), cb);
 }
 
@@ -771,14 +740,9 @@ export function pushEvents(acct, repo, days, cb) {
         return Http.noToken(cb);
     return Http.request(_get(acct, "/users/" + encodeURIComponent(acct.login) + "/events?per_page=100"), function (res) {
         if (res.ok && res.data) {
-            var span = days || 14;
-            var buckets = [];
-            var today = new Date();
-            today.setHours(0, 0, 0, 0);
-            for (var i = span - 1; i >= 0; i--) {
-                var d = new Date(today.getTime() - i * 86400000);
-                buckets.push({ date: Fmt.localDate(d), count: 0 });
-            }
+            var buckets = Fmt.lastDays(days || 14).map(function (date) {
+                return { date: date, count: 0 };
+            });
             var index = {};
             buckets.forEach(function (b, i) { index[b.date] = i; });
             (res.data || []).forEach(function (e) {

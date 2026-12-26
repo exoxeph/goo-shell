@@ -38,6 +38,9 @@ export function entry(parent, hint, multi = false, text = '') {
     return field;
 }
 
+/** Whether this is "owner/name", as GitHub allows it. */
+export const isRepo = name => /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/.test(name);
+
 export function web(parent, title, url) {
     if (/^https?:\/\//i.test(url))
         button(parent, title, () => W.openUrl(url));
@@ -141,7 +144,7 @@ export class IssuePage extends Page {
         const labels = entry(card, 'Labels, separated by commas');
         button(card, 'Create issue', b => this.write(b, async () => {
             const name = repo.text.trim();
-            if (!/^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/.test(name) || !title.text.trim())
+            if (!isRepo(name) || !title.text.trim())
                 throw new Error('Enter owner/repository and a title.');
             const tags = labels.text.split(',').map(x => x.trim()).filter(Boolean);
             const issue = await this.call('/repos/' + name + '/issues', {method: 'POST',

@@ -205,7 +205,6 @@
 .cp-bar-green { background-color: #22c55e; }
 .cp-bar-grey { background-color: #3f3f46; }
 .cp-bar-none, .cp-bar-purple { background-color: transparent; }
-.cp-item-open { background-color: #1b1b1e; border-radius: 16px 16px 4px 4px; }
 .cp-item-tile { width: 34px; height: 34px; border-radius: 99px; background-color: #1c1c1f; }
 .cp-tile-blue { background-color: #172554; color: #60a5fa; }
 .cp-tile-red { background-color: #3a1214; color: #f87171; }
@@ -228,15 +227,6 @@
     padding: 8px 4px 2px 4px;
 }
 .cp-divider-accent { color: #60a5fa; }
-.cp-drawer {
-    background-color: #111113;
-    border-radius: 4px 4px 16px 16px;
-    padding: 12px 18px 14px 60px;
-    spacing: 4px;
-}
-.cp-drawer-line { spacing: 16px; }
-.cp-drawer-key { color: #71717a; font-size: 12px; min-width: 70px; }
-.cp-drawer-value { color: #d4d4d8; font-size: 12px; }
 .cp-drawer-actions { spacing: 8px; padding-top: 10px; }
 
 .cp-placeholder { spacing: 10px; padding: 40px; max-width: 520px; }

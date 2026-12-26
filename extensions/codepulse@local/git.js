@@ -9,7 +9,7 @@ const RS = '\x1e';
 const DAY = 86400;
 export const STALE_DAYS = 60;
 
-function expand(path) {
+export function expand(path) {
     const p = String(path || '').trim();
     if (p === '~' || p.startsWith('~/'))
         return GLib.build_filenamev([GLib.get_home_dir(), p.slice(2)]);
@@ -266,21 +266,12 @@ export class Git {
             path, name: GLib.path_get_basename(path), branch: detached ? '' : head, detached, initial,
             upstream: hasUpstream ? upstream : '', hasUpstream, notCommitted,
             toPush: hasUpstream ? toPush : 0, toPull: hasUpstream ? toPull : 0,
-            others, noUpstream, unpushed, hasRemote: remotes.size > 0, hasOrigin: remotes.has('origin'),
+            others, noUpstream, unpushed, hasRemote: remotes.size > 0,
             lastCommit, age: lastCommit ? now - lastCommit : null, at: Date.now(),
         };
     }
 
     // ── one repo ────────────────────────────────────────────────────────────
-
-    /** The small summary the desktop card and the picker use: branch, not committed, to push, to pull. */
-    async summary(path) {
-        const head = (await this.try(path, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
-        const dirty = (await this.try(path, ['status', '--porcelain'])).split('\n').filter(Boolean).length;
-        const counts = (await this.try(path, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}'])).trim();
-        const [push, pull] = counts ? counts.split(/\s+/).map(n => +n) : [null, null];
-        return {path, branch: head, notCommitted: dirty, toPush: push, toPull: pull, upstream: !!counts};
-    }
 
     /** Everything the Tree tab draws. `me` is {name, email} or null (then read from git config). */
     async tree(path, {limit = 40, me = null} = {}) {
@@ -418,36 +409,29 @@ export class Git {
 /**
  * Lane layout for a topo-ordered list of commits (newest first). Lanes keep their column for their whole life, so
  * a line never jumps sideways; a merge gets a ring and a curve into the lane of its second parent.
- * Each commit gets: col, color (lane colour index), and `edges` to the next row: [{from, to, color}] where `from` and
- * `to` are columns, `from === col` meaning "leaves the dot".
+ * Each commit gets: col, color (lane colour index), forks (lanes a merge opens) and lanesAfter (every lane below it).
  */
 export function layout(commits) {
     const lanes = []; // sha each lane is waiting for
     const colors = [];
     let nextColor = 0;
-    const index = new Map(commits.map((c, i) => [c.sha, i]));
     const free = () => {
         const i = lanes.indexOf(null);
         return i < 0 ? lanes.length : i;
     };
     let width = 0;
-    commits.forEach((c, row) => {
+    commits.forEach(c => {
         let col = lanes.indexOf(c.sha);
-        const fresh = col < 0;
-        if (fresh) {
+        if (col < 0) {
             col = free();
             colors[col] = nextColor++;
         }
         c.col = col;
         c.color = colors[col];
-        c.tip = fresh;
         // other lanes that waited for this commit converge into it
-        c.into = [];
         lanes.forEach((sha, j) => {
-            if (sha === c.sha && j !== col) {
-                c.into.push({from: j, color: colors[j]});
+            if (sha === c.sha && j !== col)
                 lanes[j] = null;
-            }
         });
         lanes[col] = c.parents[0] ?? null;
         c.merge = c.parents.length > 1;
@@ -462,10 +446,9 @@ export function layout(commits) {
             c.forks.push({to: j, color: colors[j]});
         }
         // a parent outside the window: keep the lane so it runs off the bottom
-        c.lanesAfter = lanes.map((sha, j) => sha ? {col: j, color: colors[j], sha, offscreen: !index.has(sha)} : null)
+        c.lanesAfter = lanes.map((sha, j) => sha ? {col: j, color: colors[j], sha} : null)
             .filter(Boolean);
         width = Math.max(width, lanes.length, col + 1);
-        void row;
     });
     commits.lanes = width;
     return commits;
