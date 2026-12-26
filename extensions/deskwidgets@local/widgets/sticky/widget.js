@@ -6,6 +6,7 @@ import St from 'gi://St';
 import Pango from 'gi://Pango';
 import {starter, row, text, action} from '../../host/starter.js';
 import {scroll} from '../../dashboard/ui.js';
+import {ink} from '../../dashboard/tone.js';
 import {VERTICAL} from '../../box.js';
 import {dueOf, dueState, dueLabel, dueTokens} from '../../agents/model.js';
 import {inked, dots, penColor} from '../../notes/paint.js';
@@ -155,7 +156,7 @@ export function create(context) {
             pen.reactive = !preview;
             pen.add_style_class_name('dw-tool');
             pen.label = '●';
-            pen.style = 'color: ' + (penColor() ?? '#ffffff') + ';';
+            pen.style = 'color: ' + ink(penColor() ?? '#ffffff') + ';';
             button(bar, 'Add checklist item', 'view-list-bullet-symbolic', addItem);
             if (editing)
                 button(bar, 'Done writing', 'object-select-symbolic', finish).add_style_class_name('dw-new');

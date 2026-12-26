@@ -172,10 +172,10 @@ export default toned(class LockRice extends Extension {
         const back = this._track(new Clutter.Actor());
         dialog.insert_child_above(back, dialog._backgroundGroup);
         if (St.Settings.get().enable_animations)
-            rain(monitor, actor => back.add_child(this._track(actor)));
+            rain(monitor, actor => back.add_child(actor));
         this._scene = new Scene(monitor, scaleFactor());
         this._scene.hurry = this._strength.hurry;
-        back.add_child(this._track(this._scene.canvas));
+        back.add_child(this._scene.canvas);
 
         // over everything, taking no clicks: the column, the notch's content and the name pill
         const layer = this._track(new St.Widget({reactive: false}));

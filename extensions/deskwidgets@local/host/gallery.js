@@ -11,6 +11,7 @@ import {VERTICAL} from '../box.js';
 import {discover, iconFor} from './catalog.js';
 import {widgetAnchor} from './anchor.js';
 import {islandActor, islandRect} from '../dashboard/growth.js';
+import {ink} from '../dashboard/tone.js';
 import {Notch} from './notch.js';
 import {naturalHeight} from '../grid.js';
 import {smallWallpaper} from './wallpaper.js';
@@ -261,7 +262,7 @@ export class Gallery {
             return;
         }
         const title = box(detail, false, 'dw-caption');
-        title.style = 'color: ' + this.accent + ';';
+        title.style = ink('color: ' + this.accent + ';');
         if (kept)
             detail.set_child_below_sibling(title, kept);
         title.add_child(iconFor(entry, 22));

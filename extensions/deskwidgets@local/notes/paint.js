@@ -3,6 +3,7 @@
 import St from 'gi://St';
 import Pango from 'gi://Pango';
 import {parse, serialize, retype, runs} from './ink.js';
+import {ink as inTone} from '../dashboard/tone.js';
 
 export const inks = [null, '#a693ff', '#ff8fa4', '#ffb76c', '#f5dc75', '#77dfae', '#62d4e3', '#80abff'];
 const names = ['white', 'violet', 'pink', 'orange', 'yellow', 'green', 'teal', 'blue'];
@@ -16,7 +17,7 @@ export function attributes(text, ink) {
     const list = new Pango.AttrList();
     const chars = Array.from(text);
     for (const [start, end, color] of runs(ink)) {
-        const attr = foreground(color);
+        const attr = foreground(inTone(color));       // only as shown: the note keeps the colour that was chosen
         attr.start_index = bytes.encode(chars.slice(0, start).join('')).length;
         attr.end_index = attr.start_index + bytes.encode(chars.slice(start, end).join('')).length;
         list.insert(attr);
@@ -75,8 +76,8 @@ export const penColor = () => pen;
 export function dots(note, picked = () => {}) {
     const row = new St.BoxLayout({style_class: 'db-tabs'});
     const show = () => row.get_children().forEach((dot, i) => {
-        const color = inks[i] ?? '#ffffff';
-        dot.style = 'color: ' + color + (pen === inks[i] ? '; background-color: #38383f;' : ';');
+        const color = inTone(inks[i] ?? '#ffffff');
+        dot.style = 'color: ' + color + (pen === inks[i] ? inTone('; background-color: #38383f;') : ';');
     });
     inks.forEach((color, i) => {
         const dot = new St.Button({label: '●', can_focus: true, style_class: 'db-dot',

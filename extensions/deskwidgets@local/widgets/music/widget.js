@@ -7,6 +7,7 @@ import St from 'gi://St';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 import {starter, row, text, action} from '../../host/starter.js';
+import {ink} from '../../dashboard/tone.js';
 import {Signals} from '../../signals.js';
 import {Spectrum, levels} from './spectrum.js';
 
@@ -63,7 +64,7 @@ export function create(context) {
             const strip = row(parent, false, 'dw-bars');
             strip.x_expand = true;
             strip.x_align = Clutter.ActorAlign.CENTER;
-            const color = header.style?.match(/color: *([^;]+)/)?.[1] ?? '#ffffff';
+            const color = header.style?.match(/color: *([^;]+)/)?.[1] ?? ink('#ffffff');
             bars = Array.from({length: count}, () => {
                 const bar = new St.Widget({style_class: 'dw-bar-level', y_expand: false,
                     y_align: Clutter.ActorAlign.END, height: tall * St.ThemeContext.get_for_stage(global.stage).scale_factor});

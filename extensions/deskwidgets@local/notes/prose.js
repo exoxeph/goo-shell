@@ -4,7 +4,8 @@ import {parse, inline} from './markdown.js';
 const escape = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const tags = {bold: 'b', italic: 'i', strike: 's', code: 'tt', link: 'u'};
 export const yellow = '#f5dc75';
-export function prose(text, links = []) {
+/** `tint` turns the colours for the theme that is on. */
+export function prose(text, links = [], tint = color => color) {
     let plain = '', markup = '';
     function visit(parts) {
         for (const part of parts) {
@@ -12,7 +13,7 @@ export function prose(text, links = []) {
             if (type === 'done') continue;
             if (url) links.push(part);
             let tag = tags[type];
-            if (color) tag = 'span foreground="' + color + '"';
+            if (color) tag = 'span foreground="' + tint(color) + '"';
             if (type === 'highlight') tag = 'span foreground="#15151a" background="' + (part.shade ?? yellow) + '"';
             if (tag) markup += '<' + tag + '>';
             if (children?.length) visit(children);
@@ -74,10 +75,11 @@ export function tokens(line, language) {
     return found;
 }
 
-export function codeMarkup(line, language) {
+/** `tint` as above. */
+export function codeMarkup(line, language, tint = color => color) {
     let out = '', at = 0;
     for (const {start, end, color} of tokens(line, language)) {
-        out += escape(line.slice(at, start)) + '<span foreground="' + color + '">' + escape(line.slice(start, end)) + '</span>';
+        out += escape(line.slice(at, start)) + '<span foreground="' + tint(color) + '">' + escape(line.slice(start, end)) + '</span>';
         at = end;
     }
     return out + escape(line.slice(at));

@@ -6,6 +6,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {Spring} from '../dashboard/spring.js';
+import {ink} from '../dashboard/tone.js';
 import {tempo} from '../tempo.js';
 
 const ISLE = {stiffness: 155, damping: 25};
@@ -27,7 +28,7 @@ function shoulder(size, mirror) {
         cr.lineTo(w, h);
         cr.curveTo(w, h * 0.45, w * 0.55, 0, 0, 0);
         cr.closePath();
-        cr.setSourceRGB(0, 0, 0);
+        cr.setSourceRGB(...ink([0, 0, 0]));
         cr.fill();
         cr.$dispose();
     });
@@ -55,13 +56,14 @@ export class Notch {
         spring.target = opening ? 1 : 0;
         const clock = this.clock = new Clutter.Timeline({actor: this.actor, duration: 1000, repeat_count: -1});
         let last = 0;
+        const goo = ink('background-color: black;');
         const draw = this.draw = p => {
             const [x1, y1, x2, y2] = from.map((v, i) => v + (to[i] - v) * p);
             const x = Math.round(x1), y = Math.round(y1), w = Math.round(x2 - x1), h = Math.round(y2 - y1);
             const radius = Math.round((18 + 14 * p) * this.scale);
             this.body.set_position(x, y);
             this.body.set_size(w, h);
-            this.body.style = `background-color: black; border-radius: 0 0 ${radius / this.scale}px ${radius / this.scale}px;`;
+            this.body.style = `${goo} border-radius: 0 0 ${radius / this.scale}px ${radius / this.scale}px;`;
             this.left.set_position(x - this.left.width, y);
             this.right.set_position(x + w, y);
             const [cx, cy] = content.get_position();

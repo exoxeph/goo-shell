@@ -4,6 +4,7 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 import {VERTICAL} from '../box.js';
+import {ink} from '../dashboard/tone.js';
 import {stats} from '../wifi/verdict.js';
 
 const center = Clutter.ActorAlign.CENTER;
@@ -88,13 +89,13 @@ export class View {
 
     setAccent(accent) {
         this._accent = accent;
-        this.caption.style = 'color: ' + accent + ';';
+        this.caption.style = ink('color: ' + accent + ';');
         this._graphColors();
     }
 
     _graphColors() {
         // Use the legend itself as the palette for the plot, including after a wallpaper change.
-        this.dot.style = !this._warning && this._accent ? 'color: ' + this._accent + ';' : '';
+        this.dot.style = !this._warning && this._accent ? ink('color: ' + this._accent + ';') : '';
         this.dot.style_class = this._warnInternet ? 'dw-line' : this._warning || 'dw-line';
         this.internetDot.style_class = this._warnInternet ? this._warning : 'dw-line';
         this.delay.style_class = this._warning ? 'dw-title ' + this._warning : 'dw-title';

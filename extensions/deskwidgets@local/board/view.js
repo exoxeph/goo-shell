@@ -13,6 +13,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {today} from '../notes/store.js';
 import {ensure, parse, serialize, template, archive, cards, complete, newCard, insert} from './model.js';
 import {add, box, button, label, wrap, scroll, mask, editor, link, conflict, spacer} from '../dashboard/ui.js';
+import {ink} from '../dashboard/tone.js';
 
 const palette = ['#bcafff', '#82d9ff', '#fbb88d', '#eb9ac5', '#8ee7b6'];
 function chip(token, repo) {
@@ -25,7 +26,7 @@ function chip(token, repo) {
     }
     const pill = label(token.replace(/^branch:/, '⎇ '), 'db-chip');
     const hash = [...token].reduce((n, c) => n * 31 + c.codePointAt(0) | 0, 0);
-    pill.style = 'color: ' + palette[Math.abs(hash) % palette.length] + ';';
+    pill.style = ink('color: ' + palette[Math.abs(hash) % palette.length] + ';');
     return pill;
 }
 

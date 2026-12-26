@@ -10,6 +10,7 @@ import {VERTICAL} from '../box.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
 import {pour} from '../dashboard/motion.js';
+import {ink} from '../dashboard/tone.js';
 import {islandRect} from '../dashboard/growth.js';
 import {PRESETS} from './feel.js';
 
@@ -323,13 +324,13 @@ export class Picker {
             const on = card.path === current;
             const here = shown[this.cursor] === card;
             card.actor.style_class = 'lk-card' + (on ? ' lk-on' : '') + (here ? ' lk-cursor' : '');
-            card.actor.style = on || here ? `border-color: ${on ? accent : 'rgba(255,255,255,0.55)'};` : '';
+            card.actor.style = on || here ? ink(`border-color: ${on ? accent : 'rgba(255,255,255,0.55)'};`) : '';
         }
         const feel = this.looks.feel;
         this.auto.style_class = 'lk-chip' + (feel === 'auto' ? ' lk-on' : '');
         this.auto.style = feel === 'auto' ? filled : '';
         for (const swatch of this.swatches)
-            swatch.style = `background-color: ${swatch._color};` + (feel === swatch._color ? ' border-color: white;' : '');
+            swatch.style = `background-color: ${swatch._color};` + (feel === swatch._color ? ink(' border-color: white;') : '');
         const bar = barStyles();
         if (bar)
             this.barChip.label = bar.styles.find(([id]) => id === bar.mode)?.[1] ?? bar.mode;

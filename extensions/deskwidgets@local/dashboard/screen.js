@@ -4,6 +4,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Board} from '../board/view.js';
 import {Notes} from '../notes/view.js';
 import {box, button, add, label, spacer, scroll, center, wrap} from './ui.js';
+import {ink} from './tone.js';
 
 export class Screen {
     constructor(host, monitor) {
@@ -17,7 +18,7 @@ export class Screen {
         if (background)
             add(wall, new Clutter.Clone({source: background, x: -x, y: -y,
                 width: global.stage.width, height: global.stage.height}));
-        add(wall, new St.Widget({width, height, style: 'background-color: rgba(3,3,6,0.86);'}));
+        add(wall, new St.Widget({width, height, style: ink('background-color: rgba(3,3,6,0.86);')}));
         const top = (monitor.index === host.primary ? 68 : 28) * host.scale;
         this.content = box(true, 'db-space', {name: 'dashboard-content', y: top, width, height: height - top});
         this.notice = box(true);

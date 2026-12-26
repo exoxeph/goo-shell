@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {VERTICAL} from '../box.js';
+import {ink} from '../dashboard/tone.js';
 import {Signals} from '../signals.js';
 import {iconFor} from './catalog.js';
 
@@ -48,7 +49,7 @@ export function starter(context, start) {
     }
     return {
         actor, width, body,
-        setAccent(color) { header.style = 'color: ' + color + ';'; },
+        setAccent(color) { header.style = ink('color: ' + color + ';'); },
         setActive(active) {
             if (active === !!scope)
                 return;

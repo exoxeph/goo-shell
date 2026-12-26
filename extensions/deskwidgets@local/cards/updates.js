@@ -8,6 +8,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {VERTICAL} from '../box.js';
+import {ink} from '../dashboard/tone.js';
 import {Checker, loadCache, saveCache} from '../updates/sources.js';
 import {KINDS, KIND_LABELS, nextDue, summarize} from '../updates/summary.js';
 
@@ -61,7 +62,7 @@ export class UpdatesCard {
     }
 
     setAccent(accent) {
-        this._caption.style = 'color: ' + accent + ';';
+        this._caption.style = ink('color: ' + accent + ';');
     }
 
     _build() {

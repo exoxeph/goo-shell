@@ -3,6 +3,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import {action, row, starter, text} from '../../host/starter.js';
+import {ink} from '../../dashboard/tone.js';
 import {Toy, drawBall} from '../../yarn/toy.js';
 
 const WIDE = 96, HIGH = 62;     // the picture, css px
@@ -25,13 +26,13 @@ function basket(cr, k, full) {
         cr.closePath();
     };
     bowl();
-    cr.setSourceRGB(0.17, 0.17, 0.2);
+    cr.setSourceRGB(...ink([0.17, 0.17, 0.2]));
     cr.fill();
     cr.save();
     bowl();
     cr.clip();
     cr.setLineWidth(1.6);
-    cr.setSourceRGB(0.29, 0.29, 0.34);
+    cr.setSourceRGB(...ink([0.29, 0.29, 0.34]));
     for (let i = 0; i < 3; i++) {
         for (let x = 6 - (i % 2) * 7; x < 96; x += 14) {
             cr.moveTo(x, 38 + i * 8);
@@ -42,7 +43,7 @@ function basket(cr, k, full) {
     cr.restore();
     cr.setLineCap(1);
     cr.setLineWidth(5);
-    cr.setSourceRGB(0.36, 0.36, 0.42);
+    cr.setSourceRGB(...ink([0.36, 0.36, 0.42]));
     cr.moveTo(11, 31);
     cr.lineTo(85, 31);
     cr.stroke();

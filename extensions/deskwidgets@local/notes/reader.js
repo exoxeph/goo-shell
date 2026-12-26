@@ -5,6 +5,7 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import {add, box, button, label, link, spacer, wrap} from '../dashboard/ui.js';
+import {ink} from '../dashboard/tone.js';
 import {localFile} from './store.js';
 import {cells, lead, prose, rows, sourcePosition, codeMarkup} from './prose.js';
 import {size} from './style.js';
@@ -70,7 +71,7 @@ export function reader(note, block, edit, toggle) {
         add(panel, add(box(), label(block.info || 'Code', 'db-heading'), spacer(), button('Copy', () =>
             St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, lines.length > 1 ? source : ''))));
         // St drops a colour that starts at byte 0, so begin with a zero-width space.
-        add(body, words('\u200b' + code.map(line => codeMarkup(line, block.info)).join('\n')));
+        add(body, words('\u200b' + code.map(line => codeMarkup(line, block.info, ink)).join('\n')));
     } else if (type === 'table') {
         const grid = new Clutter.GridLayout({column_homogeneous: true});
         const table = new St.Widget({layout_manager: grid, x_expand: true,
@@ -78,7 +79,7 @@ export function reader(note, block, edit, toggle) {
         lines.forEach((line, y) => {
             if (y === 1) return;
             cells(line).forEach((cell, x) => {
-                const value = prose(cell, links).markup;
+                const value = prose(cell, links, ink).markup;
                 const text = words(y ? value : '<b>' + value + '</b>');
                 text.add_style_class_name('md-cell');
                 grid.attach(text, x, y ? y - 1 : 0, 1, 1);
@@ -91,7 +92,7 @@ export function reader(note, block, edit, toggle) {
         if (type === 'callout') add(body, label(block.kind.toUpperCase(), 'db-heading'));
         let start = 0;
         for (const line of lines) {
-            const {markup} = prose(line.replace(lead, ''), links);
+            const {markup} = prose(line.replace(lead, ''), links, ink);
             // a line that is only pictures needs no words above them
             if (markup && !/^\s*(?:!\[[^\]]*\]\([^)\s]+\.(?:png|jpe?g|webp|gif)\)\s*)+$/i.test(line)) {
                 const text = words(checked ? '<s>' + markup + '</s>' : markup);

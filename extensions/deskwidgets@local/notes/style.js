@@ -3,9 +3,10 @@ import Pango from 'gi://Pango';
 import {attributes, foreground, rgb} from './paint.js';
 import {inline, parse} from './markdown.js';
 import {lead, rows, tokens, yellow} from './prose.js';
+import {ink as inTone} from '../dashboard/tone.js';
 
 const styles = {
-    color: part => foreground(part.color),
+    color: part => foreground(inTone(part.color)),
     bold: () => Pango.attr_weight_new(Pango.Weight.BOLD),
     italic: () => Pango.attr_style_new(Pango.Style.ITALIC),
     strike: () => Pango.attr_strikethrough_new(true),
@@ -41,18 +42,18 @@ export function paint(field, text, ink) {
         lines.forEach((line, i) => {
             const end = start + line.length;
             const active = start <= caret && caret <= end;
-            const marker = (a, b) => set(active ? foreground('#858597') : Pango.attr_size_new_absolute(1), a, b);
+            const marker = (a, b) => set(active ? foreground(inTone('#858597')) : Pango.attr_size_new_absolute(1), a, b);
             if (block.type === 'code') {
                 set(styles.code(), start, end);
                 if (!i || (block.closed && i === lines.length - 1)) marker(start, end);
-                else for (const t of tokens(line, block.info)) set(foreground(t.color), start + t.start, start + t.end);
+                else for (const t of tokens(line, block.info)) set(foreground(inTone(t.color)), start + t.start, start + t.end);
             } else {
                 const prefix = line.match(lead)?.[0] ?? '';
                 if (block.level) {
                     set(Pango.attr_scale_new(size(block.level)), start, end);
                     set(styles.bold(), start, end);
                 }
-                if (block.type === 'item') set(foreground('#858597'), start, start + prefix.length);
+                if (block.type === 'item') set(foreground(inTone('#858597')), start, start + prefix.length);
                 else marker(start, start + prefix.length);
                 function visit(parts) {
                     for (const part of parts) {
