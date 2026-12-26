@@ -67,7 +67,7 @@ try {
 const pods = load();
 const app = new Gtk.Application({flags: Gio.ApplicationFlags.NON_UNIQUE});
 app.connect('activate', () => {
-    const edge = new Edge(app, Number(ARGV[0]), pods, save, accent);
+    const edge = new Edge(app, Number(ARGV[0]), pods, save, accent, ARGV[1] === 'light');
     // A renamed, trashed or restored file: the pods and the sorted list change together,
     // or the next look at the desktop would sort it as something new.
     edge.follow = change => {

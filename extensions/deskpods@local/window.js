@@ -18,7 +18,7 @@ const later = (ms, fn) => GLib.timeout_add(0, ms, () => {
 const stop = timer => { if (timer) GLib.Source.remove(timer); return 0; };
 
 export class Edge {
-    constructor(app, height, pods, save, accent) {
+    constructor(app, height, pods, save, accent, light) {
         this.height = height;
         this.pods = pods;
         this.save = save;
@@ -29,9 +29,9 @@ export class Edge {
         this.offset = 0;
         this.win = new Gtk.ApplicationWindow({application: app, title: 'Desk Pods',
             decorated: false, resizable: false, default_width: 460, default_height: height});
-        style(this.win, accent);
+        style(this.win, accent, light);
         this.skin = new Skin({width_request: 460, height_request: height});
-        this.skin.setAccent(accent);
+        this.skin.paint(accent, light);
         this.panel = new Panel({hexpand: true, vexpand: true});
         const overlay = new Gtk.Overlay({child: this.skin});
         overlay.add_overlay(this.panel);

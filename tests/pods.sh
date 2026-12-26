@@ -15,6 +15,11 @@ printf "[org/gnome/shell]\nenabled-extensions=['deskpods@local','pods@test']\ndi
     > "$home/config/glib-2.0/settings/keyfile"
 # the test pointer starts at 0,0, in the hot corner
 printf '\n[org/gnome/desktop/interface]\nenable-hot-corners=false\nscaling-factor=uint32 %s\n' "${PODS_SCALE:-1}" >> "$home/config/glib-2.0/settings/keyfile"
+if [ -n "${PODS_TONE:-}" ]; then # light or dark, read from Goo Shell's settings: there, but not switched on
+    cp -R ../extensions/goo-shell@local "$ext/"
+    glib-compile-schemas "$ext/goo-shell@local/schemas"
+    printf "\n[org/gnome/shell/extensions/goo-shell]\ntone='%s'\n" "$PODS_TONE" >> "$home/config/glib-2.0/settings/keyfile"
+fi
 printf 'XDG_DESKTOP_DIR="$HOME/Desktop"\nXDG_DOWNLOAD_DIR="$HOME/Downloads"\n' > "$home/config/user-dirs.dirs"
 printf 'first reference\n' > "$home/Downloads/notes.txt"
 printf 'second reference\n' > "$home/Downloads/other file.txt"

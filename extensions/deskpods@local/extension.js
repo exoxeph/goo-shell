@@ -6,7 +6,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {connect, look, switchTo} from './icons.js';
-import {toned} from './tone.js';
+import {isLight, toned} from './tone.js';
 
 export default toned(class DeskPods extends Extension {
     enable() {
@@ -89,7 +89,8 @@ export default toned(class DeskPods extends Extension {
         const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDIN_PIPE});
         launcher.setenv('GDK_BACKEND', 'wayland', true);
         const area = this.area();
-        const args = ['gjs', '-m', this.path + '/helper.js', String(area ? this.height(area) : 720)];
+        const args = ['gjs', '-m', this.path + '/helper.js', String(area ? this.height(area) : 720),
+            isLight() ? 'light' : 'dark'];
         this.pending = Promise.resolve();
         try {
             if (Meta.WaylandClient.new_subprocess) {

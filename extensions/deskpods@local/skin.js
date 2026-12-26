@@ -5,6 +5,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gsk from 'gi://Gsk?version=4.0';
 import Pango from 'gi://Pango';
+import {flipped, flippedSheet} from './flip.js';
 import {outline, web, region, thread, threadRegion, sag} from './outline.js';
 
 function color(hex) {
@@ -12,12 +13,11 @@ function color(hex) {
     rgba.parse(hex);
     return rgba;
 }
-const black = color('#000'), white = color('#fff'), dim = color('#b4b4b9');
 const rect = (x, y, w, h) => new Graphene.Rect().init(x, y, w, h);
 
-export function style(win, accent) {
+export function style(win, accent, light) {
     const css = new Gtk.CssProvider();
-    css.load_from_data(`
+    const sheet = `
         window.pods { background: transparent; box-shadow: none; border: none; }
         .pods { color: white; font-size: 13px; }
         .pods .title { font-weight: bold; font-size: 16px; }
@@ -26,8 +26,9 @@ export function style(win, accent) {
         .pods gridview, .pods scrolledwindow { background: transparent; color: white; }
         .pods gridview child { padding: 3px; border-radius: 14px; }
         .pods gridview child:hover { background: #1c1c20; }
-        .pods gridview child:selected { background: #27272c; box-shadow: inset 0 0 0 1px ${accent}; }
+        .pods gridview child:selected { background: #27272c; color: white; box-shadow: inset 0 0 0 1px ${accent}; }
         .pods popover > contents, .pods popover > arrow { background: #111114; color: white; border: none; }
+        /* both tones */
         .pods entry selection { background: ${accent}; color: black; }
         .pods popover > contents { font-size: 13px; }
         .pods popover button { background: transparent; }
@@ -40,7 +41,8 @@ export function style(win, accent) {
         .pods button:hover { background: #37373e; }
         .pods button:disabled { color: #777; }
         .pods entry:focus { box-shadow: inset 0 0 0 1px ${accent}; }
-    `, -1);
+    `;
+    css.load_from_data(light ? flippedSheet(sheet) : sheet, -1);
     Gtk.StyleContext.add_provider_for_display(win.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
     win.add_css_class('pods');
 }
@@ -121,12 +123,12 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
         if (!this.rows) return;
         this.frames = (this.frames ?? 0) + 1;
         if (this.alpha < 1) s.push_opacity(this.alpha);
-        s.append_color(black, rect(0, 0, 3, this.get_height()));
+        s.append_color(this.goo, rect(0, 0, 3, this.get_height()));
         for (const shape of this.shapes) {
-            if (shape.rect) s.append_color(black, rect(...shape.rect));
-            for (const path of shape.paths) fill(s, path, black);
+            if (shape.rect) s.append_color(this.goo, rect(...shape.rect));
+            for (const path of shape.paths) fill(s, path, this.goo);
         }
-        for (const path of this.threads) fill(s, path, black);
+        for (const path of this.threads) fill(s, path, this.goo);
         for (const {lump} of this.rows)
             if (lump) fill(s, blob(lump.x, lump.y, lump.radius * .63), this.accent);
         for (const shape of this.shapes)
@@ -148,13 +150,13 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
             s.append_layout(layout, ink);
             s.restore();
         };
-        if (r.more) text('+' + r.more, 10, r.y, dim, true);
+        if (r.more) text('+' + r.more, 10, r.y, this.dim, true);
         else if (r.id === '+') text('+', 23, r.y, this.accent);
         else if (r.h > 48) {
             const middle = r.y + sag(r.id);
             text(r.count ?? '·', Math.round(17 + 5 * r.pulse), middle - 10,
-                r.hot || r.pulse ? this.accent : white, true);
-            if (r.w >= 40 && r.name) text(r.name, 9, middle + 9, dim, false, r.naming ? 3 : 2);
+                r.hot || r.pulse ? this.accent : this.text, true);
+            if (r.w >= 40 && r.name) text(r.name, 9, middle + 9, this.dim, false, r.naming ? 3 : 2);
             // unnamed: a small picture of what is inside tells the pods apart
             else if (r.w >= 40 && r.takes) this.glyph(s, r.takes, (column - 13) / 2 + 2, middle + 4);
         }
@@ -186,11 +188,18 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
             null, 13, this.get_scale_factor(), Gtk.TextDirection.NONE, Gtk.IconLookupFlags.FORCE_SYMBOLIC);
         s.save();
         s.translate(new Graphene.Point({x: Math.round(x), y: Math.round(y)}));
-        icon.snapshot_symbolic(s, 13, 13, [dim]);
+        icon.snapshot_symbolic(s, 13, 13, [this.dim]);
         s.restore();
     }
 
-    setAccent(hex) { this.accent = color(hex); }
+    // like the sheet above: written for black goo, turned over for white
+    paint(accent, light) {
+        const tone = hex => color(light ? flipped(hex) : hex);
+        this.goo = tone('#000');
+        this.text = tone('#fff');
+        this.dim = tone('#b4b4b9');
+        this.accent = tone(accent);
+    }
 });
 
 // Overlay children don't contribute to the edge window's minimum size.
