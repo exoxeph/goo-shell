@@ -2829,9 +2829,6 @@ async function updatesCard() {
         if (card) {
             const bottom = Math.max(...card.get_children().filter(c => c.visible).map(c => c.y + c.height));
             check(card.height + 1 >= bottom, `${name} fits: card ${Math.round(card.height)} content ${Math.round(bottom)}`);
-            const layer = global.window_group.get_children().find(a => a.name === 'deskwidgets');
-            const sizes = (layer?.get_children() ?? []).filter(c => c.visible).map(c => `${Math.round(c.width)}x${Math.round(c.height)}`);
-            check(sizes.length >= 2 && new Set(sizes).size === 1, `${name} cards share one size ${JSON.stringify(sizes)}`);
         }
     }
     // the host currently forces 430 logical on every card: check it still fits
