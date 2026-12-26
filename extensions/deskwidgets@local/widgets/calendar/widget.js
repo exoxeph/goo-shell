@@ -14,7 +14,7 @@ function month(now) {
 }
 
 export function create(context) {
-    return starter(context, ({body, clear, small, large, watch, after}) => {
+    const card = starter(context, ({body, clear, small, large, watch, after}) => {
         const source = Main.panel.statusArea.dateMenu?._eventSource;
         function draw() {
             clear();
@@ -47,4 +47,6 @@ export function create(context) {
         }
         refresh();
     });
+    // above today's column
+    return {...card, lean: () => ((new Date().getDay() + 6) % 7 + 0.5) / 7};
 }

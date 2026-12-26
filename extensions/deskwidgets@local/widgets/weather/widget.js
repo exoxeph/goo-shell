@@ -4,6 +4,9 @@ import St from 'gi://St';
 import {weatherFeed} from './forecast.js';
 import {starter, row, text} from '../../host/starter.js';
 
+// what the weather is to a cat, by the icon for it
+const FEELS = [[/storm/, 'storm'], [/snow/, 'snow'], [/showers/, 'rain'], [/clear-symbolic|few-clouds-symbolic/, 'sun']];
+
 export function create(context) {
     let current;
     let cached;
@@ -25,7 +28,7 @@ export function create(context) {
             current?.paint(data);
         },
     });
-    return starter(context, ctx => {
+    const card = starter(context, ctx => {
         const {body, header, clear, end, empty, small, large, guard} = ctx;
         const city = text(header, place, 'dw-location');
         city.visible = context.settings['show-place'] && !small;
@@ -61,4 +64,5 @@ export function create(context) {
         });
         feed.start();
     });
+    return {...card, feel: () => FEELS.find(([icon]) => icon.test(cached?.symbol ?? ''))?.[1] ?? null};
 }

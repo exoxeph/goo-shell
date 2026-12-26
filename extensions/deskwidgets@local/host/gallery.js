@@ -231,7 +231,8 @@ export class Gallery {
         }
         kept?.destroy_all_children();
         const copies = type => [...host.live.values()].filter(s => s.item.type === type).length || '';
-        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'yarn', 'github', 'system', 'wifi', 'updates'];
+        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'yarn', 'github', 'system', 'wifi', 'updates',
+            'bed', 'box', 'sill', 'post', 'bowl'];
         const rank = e => order.includes(e.id) ? order.indexOf(e.id) : order.length;
         if (!this.choices) {
             this.choices = new Map();

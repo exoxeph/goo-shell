@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MOVES, REST, mix} from '../extensions/goocat@local/cat/moves.js';
+import {ALL as MOVES, HOUSE} from '../extensions/goocat@local/cat/house.js';
+import {REST, mix} from '../extensions/goocat@local/cat/moves.js';
 import {LOOKS, lift, shapes, outline} from '../extensions/goocat@local/cat/draw.js';
-import {FLOOR, HIGH, WIDE} from '../extensions/goocat@local/cat/size.js';
+import {DEEP, FLOOR, HIGH, WIDE} from '../extensions/goocat@local/cat/size.js';
 import {HOLDS} from '../extensions/goocat@local/perch.js';
 import {Cat} from '../extensions/goocat@local/cat/brain.js';
 
@@ -31,7 +32,7 @@ test('every pose is made of real numbers and draws a body', () => {
 
 test('loops close, and one-off moves end where the next begins', () => {
     for (const [name, move] of Object.entries(MOVES)) {
-        const [key, far] = apart(move.at(move.loop ? 0.99999 : 1), MOVES[move.loop ? name : move.ends ?? 'settle'].at(0), ['tw', 'zz']);
+        const [key, far] = apart(move.at(move.loop ? 0.99999 : 1), HOLDS[move.ends] ?? MOVES[move.loop ? name : move.ends ?? 'settle'].at(0), ['tw', 'zz']);
         assert.ok(far < 0.8, `${name}: ${key} jumps by ${far}`);
     }
 });
@@ -107,16 +108,17 @@ test('it runs to a far place, walks when near, stands a moment and sits down the
 });
 
 test('nothing is cut off at the edges of its picture, on the bar or on the desktop', () => {
+    const below = name => HOUSE[name] || ['ledge'].includes(name) ? DEEP : HIGH - FLOOR;        // those are for the desktop
     const facing = k => k * Math.PI / 4, about = [...Array(8).keys()].map(facing);
     const roams = ['linger', 'stroll', 'dash', 'settle', 'dabLeft', 'dabRight', 'pounce', 'haul'];
     const poses = Object.entries(MOVES).flatMap(([name, move]) => [-0.35, ...roams.includes(name) ? about : []].flatMap(yaw =>
         Array.from({length: 31}, (_, i) => [name, {...move.at(i / 30), yaw: move.at(i / 30).yaw + yaw}])));
     for (const [name, p] of [...poses, ...Object.entries(HOLDS).filter(([, p]) => p).map(([name, p]) => [name, {...p, yaw: -0.35}])]) {
-        const list = shapes(p, LOOKS.ink), up = lift(list, HIGH - FLOOR);
+        const list = shapes(p, LOOKS.ink), up = lift(list, below(name));
         for (const {paths, width = 0, fill} of list) {
             for (const [x, y] of fill === '#000000' ? [] : paths.flat()) {
                 const w = width / 2;
-                assert.ok(Math.abs(x) + w <= WIDE / 2 && y + w - up <= HIGH - FLOOR + 0.01 && y - w - up >= -FLOOR, `${name}: ${x.toFixed(1)}, ${(y - up).toFixed(1)}`);
+                assert.ok(Math.abs(x) + w <= WIDE / 2 && y + w - up <= below(name) + 0.01 && y - w - up >= -FLOOR, `${name}: ${x.toFixed(1)}, ${(y - up).toFixed(1)}`);
             }
         }
     }

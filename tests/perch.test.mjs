@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HOLDS, Perch} from '../extensions/goocat@local/perch.js';
+import {HOUSE} from '../extensions/goocat@local/cat/house.js';
 import {MOVES} from '../extensions/goocat@local/cat/moves.js';
 
 const FPS = 30;
@@ -17,8 +18,8 @@ test('at rest nothing has to be drawn', () => {
     assert.equal(perch.still, true);
 });
 
-test('every held pose but watching comes to rest, lying down and getting up included', () => {
-    for (const name of Object.keys(HOLDS).filter(n => n !== 'watch')) {
+test('every held pose comes to rest, lying down and getting up included', () => {
+    for (const name of Object.keys(HOLDS)) {
         const perch = new Perch(name === 'sit' ? 'flat' : 'sit');
         perch.hold(name);
         assert.equal(perch.still, false, name);
@@ -40,11 +41,11 @@ test('a move plays once and goes back to the held pose', () => {
 });
 
 test('no move takes over four seconds', () => {
-    for (const move of [...Object.keys(MOVES).filter(n => !MOVES[n].loop), 'happy']) {
+    for (const move of Object.keys(MOVES).filter(n => !MOVES[n].loop)) {
         const perch = new Perch();
         run(perch, 1);
         perch.play(move);
-        run(perch, move === 'happy' ? 5.2 : 4.4);
+        run(perch, 4.4);
         assert.equal(perch.still, true, move);
     }
 });
@@ -181,4 +182,46 @@ test('after a breath the sleeping picture does not run backwards', () => {
         assert.ok(p.fx >= last || p.fx === 0, `${last} to ${p.fx}`);
         last = p.fx;
     });
+});
+
+test('one that goes round is played so many times, and then it rests', () => {
+    const perch = new Perch('ledge'), {seconds} = HOUSE.pendulum;
+    perch.play('pendulum', 3);
+    run(perch, seconds * 3 - 0.2);
+    assert.equal(perch.move, 'pendulum');
+    run(perch, 1);
+    assert.equal(perch.move, null);
+    assert.equal(perch.still, true);
+});
+test('it walks as far as told, planted, and sits facing that way', () => {
+    for (const far of [60, -40]) {
+        const perch = new Perch();
+        let last = 0;
+        perch.walk(far);
+        run(perch, 6, () => {
+            assert.ok(Math.abs(perch.x - last) < 2 && Math.abs(perch.x) <= Math.abs(far) + 0.01);
+            last = perch.x;
+        });
+        assert.ok(Math.abs(perch.x - far) < 0.02, `${perch.x}`);
+        assert.equal(perch.still, true);
+        assert.equal(Math.sign(perch.pose().yaw), Math.sign(far));
+    }
+});
+test('turned away or to you, it comes to rest there', () => {
+    const perch = new Perch();
+    for (const side of [0, Math.PI, undefined]) {
+        perch.turn(side);
+        run(perch, 3);
+        assert.equal(perch.still, true, `${side}`);
+    }
+    assert.ok(Math.abs(Math.abs(perch.pose().yaw) - 0.35) < 1e-6);
+});
+test('asleep, a click only makes it stir', () => {
+    const perch = new Perch('sleep');
+    perch.press();
+    perch.tick(0.1);
+    perch.release();
+    assert.equal(perch.move, 'stir');
+    run(perch, 3.5);
+    assert.equal(perch.still, true, 'and it does not have to lie down again');
 });

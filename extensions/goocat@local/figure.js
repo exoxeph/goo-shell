@@ -11,16 +11,16 @@ import {Perch} from './perch.js';
 const FRAME = 33;                                   // ms
 const BODY = [52, 47];                              // what the pointer can touch
 
-/** A picture of `pose()` (its `sunk` presses it into the floor) at `unit` pixels a unit. */
-export function picture(pose, look, unit) {
-    const area = new St.DrawingArea({width: Math.ceil(WIDE * unit), height: Math.ceil(HIGH * unit)});
+/** A picture of `pose()` (its `sunk` presses it into the floor) at `unit` pixels a unit, with so much room under the floor. */
+export function picture(pose, look, unit, below = HIGH - FLOOR) {
+    const area = new St.DrawingArea({width: Math.ceil(WIDE * unit), height: Math.ceil((FLOOR + below) * unit)});
     area.connect('repaint', () => {
         const cr = area.get_context(), p = pose(), {sunk = 0} = p;
         cr.translate(WIDE / 2 * unit, FLOOR * unit);
         cr.scale(unit, unit * Math.max(0.02, 1 - sunk));
         if (sunk < 1) {
             const list = shapes(p, look());
-            cr.translate(0, -lift(list, HIGH - FLOOR));
+            cr.translate(0, -lift(list, below));
             paint(cr, list);
         }
         cr.$dispose();
@@ -34,13 +34,16 @@ export class Figure {
     /** Called each time it comes to rest. */
     onRest = () => {};
 
-    constructor(unit, look, perch = new Perch('gone')) {
+    /** Called when it is pressed. */
+    onTouch = () => {};
+
+    constructor(unit, look, perch = new Perch('gone'), below = undefined) {
         this.unit = unit;
         this.perch = perch;
         const area = this._area = picture(() => {
             this.drawn++;
             return Object.assign(this.perch.pose(), {sunk: this.perch.sunk});
-        }, look, unit);
+        }, look, unit, below);
         // a drawing area lays nothing out, so what can be touched lies beside it in a plain box
         this.actor = new St.Widget({layout_manager: new Clutter.FixedLayout(), width: area.width, height: area.height});
         this.hit = new St.Widget({reactive: true, visible: perch.held !== 'gone', accessible_name: 'Cat', x: (WIDE - BODY[0]) / 2 * unit, y: (FLOOR - BODY[1]) * unit,
@@ -59,7 +62,12 @@ export class Figure {
     /** Stands it at (x, y), its feet's middle, in its parent's pixels. */
     put(x, y) {
         [this.x, this.y] = [x, y];
-        this.actor.set_position(Math.round(x - WIDE / 2 * this.unit), Math.round(y - FLOOR * this.unit));
+        this._place();
+    }
+
+    // with how far it has walked
+    _place() {
+        this.actor.set_position(Math.round(this.x + (this.perch.x - WIDE / 2) * this.unit), Math.round(this.y - FLOOR * this.unit));
     }
 
     hold(name) {
@@ -68,8 +76,8 @@ export class Figure {
         this.go();
     }
 
-    play(move) {
-        this.perch.play(move);
+    play(move, rounds) {
+        this.perch.play(move, rounds);
         this.go();
     }
 
@@ -100,6 +108,7 @@ export class Figure {
                 this.onMenu?.();
             else
                 this.perch.press();
+            this.onTouch();
         });
         on('button-release-event', () => this.perch.release());
         on('scroll-event', () => this.perch.scroll());
@@ -111,6 +120,7 @@ export class Figure {
         if (!St.Settings.get().enable_animations) {
             for (let i = 0; i < 60 && !this.perch.still; i++)
                 this.perch.tick(0.1);
+            this._place();
             this._area.queue_repaint();
             // not from inside whatever asked for it
             this._ticker = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
@@ -124,7 +134,10 @@ export class Figure {
         this._ticker = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRAME, () => {
             const now = GLib.get_monotonic_time();
             if (this._area.mapped) {
+                const {x} = this.perch;
                 this.perch.tick((now - last) / 1e6);
+                if (this.perch.x !== x)
+                    this._place();
                 this._area.queue_repaint();
             }
             last = now;

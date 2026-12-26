@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Your boards: what changes on them and what falls due. Files are read the way the dashboard reads them: in the background,
+// Your boards: what falls due on them. Files are read the way the dashboard reads them: in the background,
 // no links, nothing that is not a plain file.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {diffBoards, reminders} from './boards.js';
+import {reminders} from './boards.js';
 
 const FRESH = 12 * 3600 * 1000;                 // ms; a reminder older than this is not brought up any more
-const WORDS = {started: t => `Working on: ${t}`, finished: t => `Finished: ${t}`, cleared: (_, board) => `Everything on ${board} is done`};
 const isBoard = name => name.endsWith('.md') && !name.startsWith('.');
 
 export class Watch {
@@ -76,7 +75,6 @@ export class Watch {
     async _read() {
         for (const name of this._pending) {
             this._pending.delete(name);
-            const before = this._boards.get(name);
             let after;
             try {
                 after = await this._load(name);
@@ -93,11 +91,6 @@ export class Watch {
             if (this._cancel.is_cancelled())
                 return;
             this._boards.set(name, after);
-            const board = name.slice(0, -3);
-            for (const {kind, title} of before ? diffBoards(before, after, this._kit).slice(0, 3) : []) {
-                if (this._settings.get_boolean(kind === 'started' ? 'coding' : 'reminders'))
-                    this._tell(kind, {text: WORDS[kind](title, board), open: {board}});
-            }
         }
         this.remind();
     }

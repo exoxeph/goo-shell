@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the cat notices. Every source is optional and only listened to: nothing here asks on a timer, except for the
-// moments already known ahead (a card falling due, bedtime, the end of a nap). What is so already at the start is taken
+// moments already known ahead (a card falling due, the end of a nap). What is so already at the start is taken
 // as known, since all this is set up anew at every unlock.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {Builds} from './builds.js';
 import {Heat, degrees} from './heat.js';
 import {Signals} from './signals.js';
 import {Watch} from './watch.js';
 
 const AWAY = 4 * 60 * 1000;                     // ms without a key or the pointer
 const LONG = 90 * 60;                           // seconds at it without such a pause
-const LOW = 20;                                 // percent
-const LATE = [23.5, 5];                         // from, to, in hours
-const SETTLE = 6;                               // seconds a network may be gone before it counts
 
 const lookup = uuid => {
     const ext = Main.extensionManager.lookup(uuid);
@@ -31,19 +27,16 @@ export class Senses {
     /** `set(state, why)` and `tell(event, {text, open})` are the mind's; `settings` has a switch per group. */
     constructor(settings, {set, tell}) {
         Object.assign(this, {_settings: settings, _set: set, _tell: tell});
-        for (const start of [this._battery, this._network, this._quiet, this._away, this._clock, this._nap])
+        for (const start of [this._quiet, this._away, this._nap])
             this._try(() => start.call(this));
         this._others = [
             ['barstats@local', ['laptop'], ext => this._heat(ext)],
-            ['codepulse@local', ['coding'], ext => this._builds(ext)],
-            ['deskwidgets@local', ['coding', 'reminders'], ext => this._boards(ext)],
+            ['deskwidgets@local', ['reminders'], ext => this._boards(ext)],
         ];
         const bind = () => this._try(() => this._bind());
         this._signals.on(Main.extensionManager, 'extension-state-changed', (_, ext) => this._others.some(([uuid]) => uuid === ext.uuid) && bind());
-        for (const key of ['laptop', 'coding', 'reminders', 'you'])
+        for (const key of ['laptop', 'reminders', 'you'])
             this._signals.on(settings, `changed::${key}`, () => {
-                if (key === 'laptop' && !settings.get_boolean(key))
-                    ['hot', 'warm', 'low', 'offline'].forEach(state => set(state, null));
                 this._again.forEach(look => this._try(look));
                 bind();
             });
@@ -111,8 +104,7 @@ export class Senses {
             return null;
         const heat = new Heat();
         const show = is => {
-            this._set('hot', is === 'hot' ? 'Too hot: melted until it cools down' : null);
-            this._set('warm', is === 'cool' ? null : 'Warm in here');
+            this._set('hot', is === 'hot' ? 'Too hot to move' : null);
         };
         const end = stateObj.watchStats(stats => {
             const was = heat.is;
@@ -123,59 +115,6 @@ export class Senses {
             end();
             show('cool');
         };
-    }
-
-    _battery() {
-        let proxy = null, id = 0, plugged = null;
-        this._ends.push(() => id && proxy.disconnect(id));
-        const read = () => {
-            const get = name => proxy.get_cached_property(name)?.deepUnpack();
-            if (!get('IsPresent') || !this._wants('laptop'))
-                return;
-            const drains = get('State') === 2, percent = Math.round(get('Percentage'));
-            this._set('low', drains && percent <= (this._low ? LOW + 3 : LOW) ? `Battery at ${percent}%` : null);
-            this._low = drains && percent <= (this._low ? LOW + 3 : LOW);
-            if (plugged === false && !drains)
-                this._tell('plugged');
-            plugged = !drains;
-        };
-        this._again.push(() => proxy && read());
-        Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null, 'org.freedesktop.UPower',
-            '/org/freedesktop/UPower/devices/DisplayDevice', 'org.freedesktop.UPower.Device', this._cancel, (_, result) => {
-                try {
-                    proxy = Gio.DBusProxy.new_for_bus_finish(result);
-                    id = proxy.connect('g-properties-changed', () => this._try(read));
-                    read();
-                } catch (e) {
-                    if (!this._cancel.is_cancelled())
-                        console.log(`goocat: no battery to feel: ${e.message}`);
-                }
-            });
-    }
-
-    _network() {
-        const net = this._net ?? Gio.NetworkMonitor.get_default();
-        let gone = false;
-        const look = seconds => {
-            const off = !net.get_network_available() && this._wants('laptop');
-            if (off && !gone && !this._timers.has('network')) {
-                this._after('network', seconds, () => {
-                    gone = !net.get_network_available();
-                    if (gone)
-                        this._set('offline', 'No network');
-                });
-            } else if (!off) {
-                this._stop('network');
-                if (gone) {
-                    this._set('offline', null);
-                    this._tell('plugged');
-                }
-                gone = false;
-            }
-        };
-        this._signals.on(net, 'network-changed', () => this._try(() => look(SETTLE)));
-        this._again.push(() => look(SETTLE));
-        look(20);       // right after logging in or waking up it is often not there yet
     }
 
     // ── you ─────────────────────────────────────────────────────────────────
@@ -193,7 +132,7 @@ export class Senses {
         const rest = () => this._after('rest', LONG, () => {
             // the timer stands still while the computer sleeps, the clock does not
             if (Date.now() - since < LONG * 1500)
-                this._tell('rest', {text: 'An hour and a half without a break'});
+                this._tell('rest');
             since = Date.now();
             rest();
         });
@@ -220,17 +159,6 @@ export class Senses {
         rest();
     }
 
-    _clock() {
-        const look = () => {
-            const now = new Date(), hour = now.getHours() + now.getMinutes() / 60, late = hour >= LATE[0] || hour < LATE[1];
-            this._set('late', late && this._wants('you') ? 'It is late' : null);
-            const next = late ? LATE[1] : LATE[0];
-            this._after('clock', (((next - hour + 24) % 24) || 24) * 3600 + 30, look);
-        };
-        this._again.push(look);
-        look();
-    }
-
     _nap() {
         const look = () => {
             const left = this._settings.get_int64('asleep-until') - Date.now() / 1000;
@@ -245,35 +173,7 @@ export class Senses {
         look();
     }
 
-    // ── your work ───────────────────────────────────────────────────────────
-
-    _builds({stateObj}) {
-        const engine = stateObj._engine;
-        if (typeof engine?.connect !== 'function')
-            return null;
-        const builds = new Builds(), needs = new Map();
-        const count = slot => (engine.sections?.[slot] ?? []).filter(item => item.counts).length;
-        // each list arrives in its own time, and what it brings first is not new
-        const need = slot => {
-            const was = needs.get(slot), now = count(slot);
-            needs.set(slot, now);
-            if (was === undefined || now <= was)
-                return;
-            const all = count('inbox') + count('pulls');
-            this._tell('needs', {text: all === 1 ? 'Something on GitHub needs you' : `${all} things on GitHub need you`, open: {code: true}});
-        };
-        const look = what => this._try(() => {
-            if (!engine.everLoaded)
-                return needs.clear();
-            ['inbox', 'pulls'].forEach(slot => (what === slot || what === 'all') && need(slot));
-            if (what === 'all' || what === 'badge')
-                builds.read(engine.sections?.actions ?? []).forEach(({event, ...of}) => this._tell(event, of));
-        });
-        const id = engine.connect('changed', look);
-        ['inbox', 'pulls'].forEach(slot => count(slot) && needs.set(slot, count(slot)));
-        look('badge');
-        return () => engine.disconnect(id);
-    }
+    // ── your cards ──────────────────────────────────────────────────────────
 
     _boards(ext) {
         const {root, settings} = ext.stateObj.dashboard ?? {};

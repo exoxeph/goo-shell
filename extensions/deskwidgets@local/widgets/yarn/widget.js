@@ -89,7 +89,7 @@ export function create(context) {
     });
     if (!context.preview)
         toy = new Toy(context.id, card.actor, context.grid);
-    return {...card, destroy() {
+    return {...card, toy, destroy() {
         toy?.destroy();
         card.destroy();
     }};

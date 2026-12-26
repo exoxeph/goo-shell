@@ -278,14 +278,27 @@ export class Grid {
         this.laid.forEach(fn => fn());
     }
 
-    /** Where something may roll about and what stands in its way, in stage pixels; null when there is no desktop to roll on. */
+    /** Where something may roll about and what stands in its way ({id, type, card, x, y, width, height}), in stage pixels; null when
+     *  there is no desktop to roll on. */
     walls() {
         if (this._dock || !this._area)
             return null;
         const {x, y, width, height} = this._area;
         const left = Main.extensionManager.lookup(PODS)?.state === 1 ? PODS_WIDTH * this._theme.scale_factor : 0;
         return {room: {x: x + left, y, width: width - left, height}, scale: this._theme.scale_factor, parent: this._layer.actor,
-            walls: [...this._items.values()].filter(({actor}) => actor.visible).map(({actor: a}) => ({x: a.x, y: a.y, width: a.width, height: a.height}))};
+            walls: [...this._items.values()].filter(({actor}) => actor.visible).map(({id, card, actor: a}) =>
+                ({id, type: card.type, card: card.instance, x: a.x, y: a.y, width: a.width, height: a.height}))};
+    }
+
+    /** The same for an animal that lives there: with the desktop's icons and the windows over it. */
+    room() {
+        const place = this._sharing ? null : this.walls();
+        if (!place)
+            return null;
+        const {scale} = place, {x, y, width, height} = this._area;
+        const icons = iconRects(width / scale, height / scale).map(r =>
+            ({x: x + r.x * scale, y: y + r.y * scale, width: r.width * scale, height: r.height * scale}));
+        return {...place, icons, windows: this._layer.windows(), editing: this.editing};
     }
 
     positions() {
@@ -313,6 +326,7 @@ export class Grid {
         this._release();
         item.stop?.();
         this._items.delete(id);
+        this._layer.queue();
         closeMenu(item.menu);
         item.menu.destroy();
         item.card.setActive(false);
@@ -332,6 +346,7 @@ export class Grid {
         this._release();
         item.stop?.();
         this._items.delete(id);
+        this._layer.queue();         // the others, the ball and the cat have to know
         closeMenu(item.menu);
         item.menu.destroy();
         item.card.destroy();

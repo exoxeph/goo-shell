@@ -59,7 +59,7 @@ export function bones(p, look) {
         const up = p.tl + p.tc * i, side = p.ts + p.tsc * i + sin(p.tp - i * 0.65) * p.tw * (0.4 + i * 0.22);
         at = [at[0] + sin(side) * cos(up) * 4.1, at[1] + sin(up) * 4.1, at[2] - cos(side) * cos(up) * 4.1];
         const next = place(at);
-        next[1] = max(next[1], look.tail * flat);
+        next[1] = max(next[1], look.tail * flat - p.hang * 60);         // over an edge there is no floor under it
         const r = k => look.tail * (1.35 - 0.75 * k / N);
         add('tail', last, r(i), next, r(i + 1));
         last = next;
@@ -335,12 +335,5 @@ function effects(p, look, {head, screen, skull}, fill, line) {
             const k = frac(p.fx + 0.3 + lag), r = 1.5 + k * 1.8, x = hx + 5 + k * 9 + sin(k * TAU) * 1.4, y = hy - look.head - 3 - k * 15;
             mark([[x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]], sin(k * PI) * p.zz);
         }
-    }
-    if (p.lost > 0.02) {                    // a signal that does not come through: two waves, the second broken
-        const y = hy - look.head * 2;
-        fill([ring(hx, y, 1.2, 1.2, 10)], look.rim, p.lost);
-        mark(arc(hx, y, 5, -PI / 2, 0.7), p.lost);
-        for (const way of [-0.62, 0.62])
-            mark(arc(hx, y, 9, -PI / 2 + way, 0.24), 0.7 * p.lost);
     }
 }

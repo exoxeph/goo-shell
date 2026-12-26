@@ -44,6 +44,22 @@ export default toned(class DesktopWidgets extends Extension {
         }
     }
 
+    // ── for the cat, which lives here ───────────────────────────────────────
+
+    /** The desktop as somewhere to live (grid.js, room()), or null while it is not there: in the dashboard, or on a shared
+     *  screen. `busy`: its cards are being changed for others. */
+    room() {
+        const room = this._grid?.room();
+        return room && {...room, busy: this.widgets.changing};
+    }
+
+    /** `fn` is called whenever something in there moved. Returns what ends that. */
+    onRoom(fn) {
+        const {laid} = this._grid;
+        laid.add(fn);
+        return () => laid.delete(fn);
+    }
+
     disable() {
         if (!this._on)
             return;

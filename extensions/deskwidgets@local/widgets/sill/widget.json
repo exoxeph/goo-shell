@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "sill",
+  "name": "Window",
+  "icon": "face-smile-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small"
+  ],
+  "settings": []
+}

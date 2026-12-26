@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "post",
+  "name": "Scratching post",
+  "icon": "face-smile-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small"
+  ],
+  "settings": []
+}

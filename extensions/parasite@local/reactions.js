@@ -24,16 +24,15 @@ const LOW = 20;                 // percent
 const cut = v => Math.max(0, Math.min(1, v));
 const ease = t => (t = cut(t), t * t * (3 - 2 * t));
 
-// The cat on the taskbar shows some of this itself: one reaction to one thing. It says so only while it can be seen.
-function askCat(what, ...args) {
+// The cat greets you itself: one reaction to one thing. It says so only while it can be seen.
+function catMinds(kind) {
     const cat = Main.extensionManager.lookup('goocat@local');
     try {
-        return cat?.state === 1 && cat.stateObj?.[what]?.(...args) === true;
+        return cat?.state === 1 && cat.stateObj?.minds?.(kind) === true;
     } catch {
         return false;
     }
 }
-const catMinds = kind => askCat('minds', kind), catShowed = event => askCat('showed', event);
 
 // Set when the lock screen turns this off, so that turning back on afterwards is known to be an unlock.
 let wasLocked = false;
@@ -406,7 +405,7 @@ export class Reactions extends Part {
             engine = now;
             id = now.connect('arrived', items => this._try(() => {
                 if (Array.isArray(items) && items.some(item => item.runId && item.tone === 'negative'))
-                    this._later(300, () => catShowed('failed') || this._spike());     // the cat hears of it just after this
+                    this._spike();
             }));
         };
         look();
@@ -450,7 +449,7 @@ export class Reactions extends Part {
             return;
         this._tired = tired;
         setTired(tired);
-        if (tired && !catMinds('laptop'))
+        if (tired)
             this._sag();
     }
 

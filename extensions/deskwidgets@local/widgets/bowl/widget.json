@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "bowl",
+  "name": "Food bowl",
+  "icon": "face-smile-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small"
+  ],
+  "settings": []
+}

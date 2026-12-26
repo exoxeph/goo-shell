@@ -86,6 +86,14 @@ export class Layer {
         this._refresh(this.actor.visible && this.actor.mapped, covers);
     }
 
+    /** Where windows lie over the desktop now. */
+    windows() {
+        const workspace = global.workspace_manager.get_active_workspace();
+        return global.get_window_actors().map(actor => actor.get_meta_window())
+            .filter(win => win && !desktop(win) && win.located_on_workspace(workspace) && win.showing_on_its_workspace())
+            .map(win => win.get_frame_rect());
+    }
+
     order() {
         return global.window_group.get_children().map(actor => {
             const win = actor.get_meta_window?.();

@@ -2,7 +2,7 @@
 import Cairo from 'cairo';
 import System from 'system';
 import {HOLDS, Perch} from '../../extensions/goocat@local/perch.js';
-import {MOVES} from '../../extensions/goocat@local/cat/moves.js';
+import {ALL as MOVES} from '../../extensions/goocat@local/cat/house.js';
 import {LOOKS, shapes} from '../../extensions/goocat@local/cat/draw.js';
 import {paint} from '../../extensions/goocat@local/cat/paint-cairo.js';
 

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.goocat" path="/org/gnome/shell/extensions/goocat/">
+    <key name="desktop" type="b">
+      <default>true</default>
+      <summary>Live on the desktop among the widgets, and on the bar only while windows cover them</summary>
+    </key>
     <key name="laptop" type="b">
       <default>true</default>
-      <summary>Show heat, battery and Wi-Fi</summary>
-    </key>
-    <key name="coding" type="b">
-      <default>true</default>
-      <summary>React to builds, GitHub and board cards</summary>
+      <summary>Lie flat while the computer runs hot</summary>
     </key>
     <key name="reminders" type="b">
       <default>true</default>
@@ -15,11 +15,11 @@
     </key>
     <key name="you" type="b">
       <default>true</default>
-      <summary>Greet you, nod at night and stretch when a break is due</summary>
+      <summary>Greet you when you come back and stretch when a break is due</summary>
     </key>
     <key name="yarn" type="b">
       <default>true</default>
-      <summary>Come out to play with the ball of yarn</summary>
+      <summary>Play with the ball of yarn, and ask you to now and then</summary>
     </key>
     <key name="coat" type="s">
       <default>'auto'</default>
@@ -37,9 +37,9 @@
       <default>0</default>
       <summary>Sleep for today: until then, in seconds since 1970</summary>
     </key>
-    <key name="history" type="s">
-      <default>'[]'</default>
-      <summary>What it reacted to lately</summary>
+    <key name="invited" type="s">
+      <default>''</default>
+      <summary>The day it last asked you to play, and how often</summary>
     </key>
     <key name="reminded" type="as">
       <default>[]</default>

@@ -1144,8 +1144,8 @@ async function run() {
         states('end');
         return;
     }
-    if (/^(cat|yarn|guide)/.test(GLib.getenv('SHOT_SCENARIO') ?? '')) {
-        const name = GLib.getenv('SHOT_SCENARIO'), module = await import(`./${name.match(/^(cat|yarn|guide)/)[0]}.js`);
+    if (/^(cat|yarn|guide|pet)/.test(GLib.getenv('SHOT_SCENARIO') ?? '')) {
+        const name = GLib.getenv('SHOT_SCENARIO'), module = await import(`./${name.match(/^(cat|yarn|guide|pet)/)[0]}.js`);
         await module[name]({note, wait, shot, out: OUT}).catch(e => note(`FAIL ${name} ${e} ${e.stack}`));
         states('end');
         return;

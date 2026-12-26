@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Right click on the cat: what it reacted to, and how to have it quiet.
+// Right click on the cat: what it is up to, a bed for it, and how to have it quiet.
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';

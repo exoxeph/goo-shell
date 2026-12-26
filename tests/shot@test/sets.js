@@ -42,13 +42,14 @@ export async function sets({note, wait, shot}) {
         return text(rest);
     };
     const shown = () => {
-        const layer = global.window_group.get_children().find(a => a.name === 'deskwidgets');
+        const cards = global.window_group.get_children().find(a => a.name === 'deskwidgets').get_children()
+            .filter(a => a.accessible_name !== 'Cat' && a.has_style_class_name?.('dw-card'));     // the cat lives there too
         const off = key => key === 'wifi' ? !prefs.get_boolean('wifi-enabled')
             : key === 'updates' && !prefs.get_boolean('updates-enabled');
         const wanted = host.snapshot().items.filter(i => !off(i.id)).map(i => i.id).sort();
         const live = [...host.live.keys()].sort();
-        return text(wanted) === text(live) && layer.get_n_children() === live.length &&
-            layer.get_children().every(a => a.opacity === 255 && a.scale_x === 1 && a.translation_y === 0);
+        return text(wanted) === text(live) && cards.length === live.length &&
+            cards.every(a => a.opacity === 255 && a.scale_x === 1 && a.translation_y === 0);
     };
 
     await wall(A);

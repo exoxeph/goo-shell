@@ -238,6 +238,10 @@ export class Widgets {
         this.building = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 320, next);
     }
 
+    get changing() {
+        return !!(this.building || this.switching);
+    }
+
     stopBuilding() {
         if (this.building)
             GLib.Source.remove(this.building);

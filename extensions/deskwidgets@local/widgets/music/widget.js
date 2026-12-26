@@ -41,7 +41,8 @@ function fileTitle(url) {
 }
 
 export function create(context) {
-    return starter(context, ({actor, body, header, clear, empty, preview, small, large, end, guard}) => {
+    let playing = false;
+    const card = starter(context, ({actor, body, header, clear, empty, preview, small, large, end, guard}) => {
         const players = new Map();
         const cancel = new Gio.Cancellable();
         const session = new Soup.Session({timeout: 10});
@@ -116,6 +117,7 @@ export function create(context) {
             }
             list.sort((a, b) => (b.played ?? 0) - (a.played ?? 0));
             const current = list.find(p => p.playing) ?? list.find(p => state(p) === 'Paused');
+            playing = !!current?.playing;
             // listen only while something plays
             if (!current?.playing || preview)
                 sound.stop();
@@ -200,4 +202,5 @@ export function create(context) {
                     track(name, true);
             }));
     });
+    return {...card, feel: () => playing ? 'playing' : null};
 }

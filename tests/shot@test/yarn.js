@@ -65,7 +65,7 @@ async function setup({note, wait}) {
 
 export async function yarn({note, wait, shot}) {
     const {check, grid, card, free, throwTo, rest, picture, to, button} = await setup({note, wait});
-    globalThis.__goocatTest._set('coding', 'Busy');         // this part is about the ball alone
+    // this part is about the ball alone
     globalThis.__goocatTest.cat.away('test', true);
     check(!!card && !ball(), 'the card is there, its ball in the basket');
     await shot('yarn-1-basket');
@@ -212,7 +212,7 @@ export async function yarncat({note, wait, shot}) {
         home = T.cat.available && !guest();
         await wait(300);
     }
-    check(home, `it goes home when nothing happens (${T.cat.perch.held}, wants ${T._mind.hold}, guest ${!!guest()}, hidden ${[...T.cat._why]})`);
+    check(home, `it goes home when nothing happens (${T.cat.perch.held}, wants ${T._mind.hold}, guest ${!!guest()}, hidden ${[...T.cat.bar._why]})`);
     note('info settled again');
 }
 
@@ -263,5 +263,5 @@ export async function yarnaway({note, wait, shot}) {
     const {cat} = globalThis.__goocatTest;
     for (let i = 0; i < 20 && !cat.available; i++)
         await wait(200);
-    check(!guest() && !ball() && cat.available, `widgets switched off: no ball, and the cat is home (${cat.perch.held}, trip ${cat._trip}, x ${cat._x}, hidden ${[...cat._why]})`);
+    check(!guest() && !ball() && cat.available, `widgets switched off: no ball, and the cat is home (${cat.perch.held}, out ${cat._out}, x ${cat.bar._x}, hidden ${[...cat.bar._why]})`);
 }

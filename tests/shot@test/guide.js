@@ -81,7 +81,7 @@ export async function guidenew({note, wait, shot}) {
     check(['island', 'dashboard', 'widgets', 'cat', 'settings', 'keys'].every(s => seen.includes(s)), 'every part that is on had its turn');
     check(!tour._actor && !S.get_boolean('tour-due') && !Main.modalCount, 'it ends, and the keyboard is free');
     const {cat} = Main.extensionManager.lookup('goocat@local').stateObj;
-    check(await until(wait, () => cat.available, 20) && cat._home.measure().low === !!global.zorinTaskbar, 'the cat is home, on the taskbar if there is one');
+    check(await until(wait, () => cat.available, 20) && (cat.on === 'desk' || cat.bar._home.measure().low === !!global.zorinTaskbar), 'the cat is home, on the desktop or on the taskbar');
     await wait(3000);
     check(!T.sheet._actor && !T.news._actor, 'nothing else comes after it');
 }

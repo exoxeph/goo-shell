@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The goo cat's moves, after how cats move. No GNOME in here: a move is a function from time (0 to 1) to a pose, and a
 // pose is a flat list of numbers, so any two poses can be mixed.
+// What it does about the house is in house.js.
 // Units: the cat stands about 45 high. x is its left, y up, z forward; y = 0 is the floor.
 const PI = Math.PI, TAU = PI * 2;
 const {sin, cos, max, min, exp} = Math;
 export const clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 export const smooth = t => t * t * (3 - 2 * t);
-const bump = (t, a, b) => t <= a || t >= b ? 0 : sin((t - a) / (b - a) * PI) ** 2;      // 0, up to 1, back to 0
+export const bump = (t, a, b) => t <= a || t >= b ? 0 : sin((t - a) / (b - a) * PI) ** 2;      // 0, up to 1, back to 0
 /** 0, up between a and b, 1, and down again between c and d. */
 export const window01 = (t, a, b, c, d) => smooth(clamp((t - a) / (b - a))) * (1 - smooth(clamp((t - c) / (d - c))));
 
@@ -17,7 +18,7 @@ export const REST = Object.freeze({
     flx: 5.2, fly: 3, flz: 9.5, frx: -5.2, fry: 3, frz: 9.5, blx: 5.8, bly: 3, blz: -11, brx: -5.8, bry: 3, brz: -11,
     tl: 0.55, tc: 0.17, ts: 0, tsc: 0, tw: 0.08, tp: 0,
     open: 1, smile: 0, lookx: 0, looky: 0, mouth: 0,
-    motex: 0, motey: 0, mote: 0, hum: 0, puff: 0, lost: 0, daze: 0, zz: 0, fx: 0,
+    motex: 0, motey: 0, mote: 0, hum: 0, puff: 0, hang: 0, daze: 0, zz: 0, fx: 0,
 });
 export const pose = (over, base = REST) => ({...base, ...over});
 
@@ -58,7 +59,7 @@ const END = 0.9;            // the last pose is reached here, so that what comes
 
 /** A move through [time, pose] stops, in one flow: it slows down only where it turns back or waits, and never
  *  shoots past a pose. `more(pose, t)` adds what is no pose. */
-function through(seconds, stops, more = null) {
+export function through(seconds, stops, more = null) {
     const at = stops.map(([t]) => t * END), n = stops.length, lines = [];
     for (const key in REST) {
         const v = stops.map(([, p]) => p[key]);
@@ -89,7 +90,7 @@ function through(seconds, stops, more = null) {
 }
 // what a landing leaves in the body: a dip that dies away
 const give = (t, from, seconds, size, beat = 0.24) => t < from ? 0 : -size * sin((t - from) * seconds / beat * TAU) * exp(-(t - from) * seconds * 7);
-const blink = (t, at, wide = 0.03) => 1 - 0.95 * bump(t, at - wide, at + wide);
+export const blink = (t, at, wide = 0.03) => 1 - 0.95 * bump(t, at - wide, at + wide);
 
 // ── on its feet
 

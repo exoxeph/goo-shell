@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "bed",
+  "name": "Bed",
+  "icon": "face-smile-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small"
+  ],
+  "settings": []
+}

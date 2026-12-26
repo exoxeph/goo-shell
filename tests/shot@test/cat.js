@@ -44,18 +44,22 @@ export async function windows(wait, count) {
 const maximize = win => win.set_maximize_flags ? win.maximize() : win.maximize(Meta.MaximizeFlags.BOTH);
 
 // What every part starts with. `now()` is the cat of the moment: a lock makes a new one.
-export async function begin({note, wait}) {
+// `desktop`: whether it may live there; most of these are about the bar.
+export async function begin({note, wait}, desktop = false) {
     const check = (ok, name) => note((ok ? 'PASS ' : 'FAIL ') + name);
     new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-hot-corners', false);
     Main.overview.hide();
     const hand = mouse(wait);
+    for (let i = 0; i < 40 && !globalThis.__goocatTest; i++)
+        await wait(300);
+    globalThis.__goocatTest?._settings.set_boolean('desktop', desktop);
     hand.to(600, 700);
     for (let i = 0; i < 40 && !globalThis.__goocatTest?.cat.available; i++)
         await wait(300);
     await wait(2500);
     if (!globalThis.__goocatTest)
         throw Error('the cat add-on does not run');
-    const bar = () => globalThis.__goocatTest.cat._home.measure();
+    const bar = () => globalThis.__goocatTest.cat.bar._home.measure();
     const inGap = () => {
         const {hit} = globalThis.__goocatTest.cat, [a, y1, b, y2] = rectOf(hit), {taken, top, bottom} = bar();
         return hit.mapped && taken.every(([from, end]) => b <= from || a >= end) && y1 >= top - 2 && y2 <= bottom + 2;
@@ -121,10 +125,10 @@ export async function cat({note, wait, shot}) {
     await wait(1200);
 
     // windows
-    const at = T.cat._x, had = JSON.stringify(bar().taken);
+    const at = T.cat.bar._x, had = JSON.stringify(bar().taken);
     const [win] = await windows(wait, 1);
-    note(`info ${at} to ${T.cat._x}: ${had} ${JSON.stringify(bar().taken)}`);
-    check(T.cat._x === at, 'opening an app does not move it');
+    note(`info ${at} to ${T.cat.bar._x}: ${had} ${JSON.stringify(bar().taken)}`);
+    check(T.cat.bar._x === at, 'opening an app does not move it');
     maximize(win);
     await wait(2500);
     check(T.cat.available && inGap(), 'still in the gap with a maximised window');
@@ -162,7 +166,7 @@ export async function cateyes({note, wait, shot}) {
 
 export async function catroom({note, wait, shot}) {
     const {check, bar, inGap, taskbar} = await begin({note, wait}), T = globalThis.__goocatTest;
-    const at = T.cat._x, [win] = await windows(wait, 1);
+    const at = T.cat.bar._x, [win] = await windows(wait, 1);
     win.make_fullscreen();
     await wait(1500);
     check(!T.cat.hit.mapped, 'gone in full screen');
@@ -171,7 +175,7 @@ export async function catroom({note, wait, shot}) {
     check(T.cat.hit.mapped, 'back after full screen');
     Main.overview.show();
     await wait(1500);
-    note(`info overview ${Main.overview.visible} why ${[...T.cat._why]}`);
+    note(`info overview ${Main.overview.visible} why ${[...T.cat.bar._why]}`);
     check(!T.cat.hit.mapped, 'gone in the overview');
     Main.overview.hide();
     await wait(1500);
@@ -179,12 +183,12 @@ export async function catroom({note, wait, shot}) {
     // the room fills up, and empties again
     const box = taskbar?._rightBox ?? Main.panel._rightBox;
     const block = new St.Widget({reactive: false, width: bar().to - bar().from, height: 4});
-    const free = bar().to - Math.max(...bar().taken.map(t => t[0]).filter(x => x < T.cat._x), bar().from);
+    const free = bar().to - Math.max(...bar().taken.map(t => t[0]).filter(x => x < T.cat.bar._x), bar().from);
     block.width = Math.max(10, free * 0.3);
     const wide = new St.Bin({child: block, width: block.width});
     box.insert_child_at_index(wide, 0);
     await wait(3500);
-    check(T.cat.available && inGap(), `the right side grew: it moved over (${Math.round(at)} to ${Math.round(T.cat._x ?? -1)})`);
+    check(T.cat.available && inGap(), `the right side grew: it moved over (${Math.round(at)} to ${Math.round(T.cat.bar._x ?? -1)})`);
     await shot('cat-5-pushed');
     wide.width = block.width = bar().to - bar().from;
     await wait(3500);
@@ -234,7 +238,7 @@ export async function catlock({note, wait, shot}) {
     for (let i = 0; i < 80 && !(globalThis.__goocatTest?.cat.available && !globalThis.__goocatTest._mind.has('away') && inGap()); i++)
         await wait(250);
     T = globalThis.__goocatTest;
-    note(`why ${[...T?.cat._why ?? []]} x ${T?.cat._x} held ${T?.cat.perch.held} on ${JSON.stringify([...T?._mind._on ?? []])} idle ${global.backend.get_core_idle_monitor().get_idletime()} gap ${T && inGap()} mapped ${T?.cat.hit?.mapped} trip ${!!T?.cat._trip}`);
+    note(`why ${[...T?.cat.bar._why ?? []]} x ${T?.cat.bar._x} held ${T?.cat.perch.held} on ${JSON.stringify([...T?._mind._on ?? []])} idle ${global.backend.get_core_idle_monitor().get_idletime()} gap ${T && inGap()} mapped ${T?.cat.hit?.mapped} trip ${!!T?.cat._out}`);
     check(T?.cat.available && !T._mind.has('away') && inGap(), 'back after unlocking');
     check(Main.layoutManager.uiGroup.get_children().filter(a => a.name === 'gooCat').length === 1, 'and only one of it');
 
@@ -242,9 +246,9 @@ export async function catlock({note, wait, shot}) {
     await wait(3000);
     for (let i = 0; i < 40 && T.cat.figure.busy; i++)
         await wait(250);
-    GLib.source_remove(T.cat._blink);
-    T.cat._blink = 0;
-    const before = T.cat.figure.drawn, spot = () => `${Math.round(T.cat._x)} of ${JSON.stringify(T.cat._home.measure().taken.map(t => t.map(Math.round)))}`, was = spot();
+    GLib.source_remove(T.cat.bar._blink);
+    T.cat.bar._blink = 0;
+    const before = T.cat.figure.drawn, spot = () => `${Math.round(T.cat.bar._x)} of ${JSON.stringify(T.cat.bar._home.measure().taken.map(t => t.map(Math.round)))}`, was = spot();
     await wait(15000);
     note(`info it sat at ${was}, now at ${spot()}`);
     check(T.cat.figure.drawn === before && !T.cat.figure.busy, `nothing drawn in 15 s of sitting (${T.cat.figure.drawn - before})`);
@@ -265,45 +269,30 @@ export async function catlock({note, wait, shot}) {
     check(globalThis.__goocatTest?.cat.available, 'switched on again');
 }
 
-// What it notices, with the real add-ons and made-up numbers in them.
+// What it notices, with the real add-ons and made-up numbers in them; and what it leaves to others.
 export async function catwork({note, wait, shot}) {
     const {check} = await begin({note, wait}), T = globalThis.__goocatTest, {cat: c} = T;
     const ext = uuid => Main.extensionManager.lookup(uuid)?.stateObj;
-
-    // builds
-    const engine = ext('codepulse@local')._engine;
-    const run = (id, tone) => ({id: `r${id}`, runId: id, tone, repo: 'me/shop', title: 'tests', detail: 'main', yours: true, counts: tone === 'negative',
-        updatedAt: `2026-12-25T10:0${id}:00Z`, url: 'https://example.com/run', kind: 'run'});
-    const say = actions => {
-        engine.everLoaded = true;
-        engine.sections = {...engine.sections, actions};
-        engine._emit('changed', 'all');
-    };
-    say([run(1, 'positive')]);
-    check(!c.perch.move, 'the first look at the builds is old news');
-    say([run(2, 'negative'), run(1, 'positive')]);
-    check(c.perch.move === 'topple', `a failed build: it falls over (${c.perch.move})`);
-    check(T.showed('failed') && !T.showed('fixed'), 'and the island leaves that to the cat');
-    await wait(1700);
-    await shot('cat-7-failed');
-    await wait(5000);
-    say([run(3, 'positive')]);
-    check(c.perch.move === 'rub', `fixed again: it rubs up (${c.perch.move}, ${c.perch.held})`);
+    T._life.is = {...T._life.is, what: 'explore'};
+    T._life.rest();
     await wait(4000);
-    T._open(c.hit, true);
-    await wait(700);
-    await shot('cat-8-what-happened');
-    check(T._mind.history.map(h => h.text).join('|') === 'Fixed in shop: tests|Build failed in shop: tests', `the menu knows why (${T._mind.history.map(h => h.text)})`);
-    T.menu.close();
-    await wait(1000);
+
+    // builds are the island's again: the cat is no status light
+    const engine = ext('codepulse@local')._engine, held = c.perch.held;
+    engine.everLoaded = true;
+    engine._emit('arrived', [{runId: 1, tone: 'negative', id: 'r1'}]);
+    await wait(400);
+    check(!c.perch.move && c.perch.held === held, 'a failed build does not concern it');
+    const reactions = ext('parasite@local')?.parts?.reactions ?? null;
+    note(`info island ${reactions ? 'there' : 'not looked at'}`);
 
     // Do Not Disturb, for real
     const dnd = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
     dnd.set_boolean('show-banners', false);
     await wait(4800);       // it lies down first
     check(c.perch.held === 'sleep' && c.perch.still, 'Do Not Disturb: it sleeps');
-    say([run(4, 'negative')]);
-    check(!c.perch.move && T._mind.history.length === 3 && !T.showed('failed'), 'a failure then is only noted, and the island may show it');
+    T.tell('rest');
+    check(!c.perch.move, 'and nothing wakes it');
     await shot('cat-9-sleeps');
     dnd.set_boolean('show-banners', true);
     await wait(1500);
@@ -312,8 +301,14 @@ export async function catwork({note, wait, shot}) {
     T._settings.set_int64('asleep-until', Math.floor(Date.now() / 1000) + 3);
     await wait(500);
     check(c.perch.held === 'sleep', 'asleep for today');
+    T._open(c.hit, true);
+    await wait(700);
+    const words = actor => (actor.text ?? '') + actor.get_children().map(words).join(' ');
+    check(/Sleeping for today/.test(words(T.menu.actor)) && /Wake up/.test(words(T.menu.actor)), `its menu says so (${words(T.menu.actor)})`);
+    await shot('cat-8-menu');
+    T.menu.close();
     await wait(5500);
-    check(c.perch.held !== 'sleep', 'and it wakes when that is over');
+    check(!T._mind.hold, 'and it is over when that is over');
 
     // heat: the real add-on's listeners, made-up degrees
     const stats = ext('barstats@local');
@@ -326,11 +321,11 @@ export async function catwork({note, wait, shot}) {
         }
     };
     await feed('97°C', 24);
-    check(c.perch.held === 'puddle', `hot: a puddle (${c.perch.held})`);
+    check(c.perch.held === 'puddle', `hot: flat out (${c.perch.held})`);
     await wait(500);
     await shot('cat-10-hot');
     await feed('70°C', 14);
-    check(!['puddle', 'flat'].includes(c.perch.held), `cooled down (${c.perch.held})`);
+    check(c.perch.held !== 'puddle', `cooled down (${c.perch.held})`);
     stats._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => GLib.SOURCE_CONTINUE);
 }
 
@@ -341,22 +336,9 @@ export async function catdue({note, wait, shot}) {
     const write = text => GLib.file_set_contents(`${root}/boards/cat-test.md`, `---\nkanban-plugin: board\n---\n\n${text}`);
     GLib.mkdir_with_parents(`${root}/boards`, 0o700);
     const id = n => `  <!-- card: 00000000-0000-0000-0000-00000000000${n} -->\n`;
-    const old = `- [x] A\n${id(8)}- [x] B\n${id(9)}`, stamp = GLib.DateTime.new_now_local().format('%Y-%m-%dT%H:%M');
+    const old = `- [x] A\n${id(8)}- [x] B\n${id(9)}`;
     write(`## Todo\n- [ ] Fix login\n${id(1)}\n## Doing\n\n## Done\n${old}`);
     await wait(7500);         // the first board of all: GNOME takes up to 4 s to notice its folder, and a file settles for 2
-    write(`## Todo\n\n## Doing\n- [/] Fix login @working(Claude ${stamp})\n${id(1)}\n## Done\n${old}`);
-    for (let i = 0; i < 60 && c.perch.held !== 'watch'; i++)
-        await wait(100);
-    check(c.perch.held === 'watch', `an agent takes a card (${c.perch.held})`);
-    await shot('cat-11-working');
-    await wait(4500);
-    check(c.perch.held !== 'watch', 'only briefly');
-    write(`## Todo\n\n## Doing\n\n## Done\n${old}- [x] Fix login\n${id(1)}`);
-    for (let i = 0; i < 12 && !c.perch.move; i++)
-        await wait(250);
-    check(T._mind.history[0]?.text === 'Everything on cat-test is done' && !!c.perch.move, `the last card: a happy roll (${c.perch.move}, ${T._mind.history[0]?.text})`);
-    await wait(3000);
-
     // due in a moment
     const minute = GLib.DateTime.new_now_local().format('%Y-%m-%d} @@{%H:%M');
     write(`## Todo\n- [ ] Call Ana @{${minute}}\n${id(2)}\n## Done\n${old}`);
@@ -375,16 +357,15 @@ export async function catdue({note, wait, shot}) {
     // a card opens its own board; a link in the folder is not followed
     const {dashboard} = Main.extensionManager.lookup('deskwidgets@local').stateObj;
     const secret = `${GLib.get_tmp_dir()}/goo-secret-${GLib.random_int()}.md`;
-    GLib.file_set_contents(secret, `## Todo\n- [ ] Secret\n${id(5)}`);
+    const told = [], bring = T._bring;
+    T._bring = what => told.push(what.text);
+    GLib.file_set_contents(secret, `## Todo\n- [ ] Secret @{${minute}}\n${id(5)}`);
     Gio.File.new_for_path(`${root}/boards/linked.md`).make_symbolic_link(secret, null);
     await wait(2500);
-    GLib.file_set_contents(secret, `## Todo\n## Done\n- [x] Secret\n${id(5)}- [x] B\n${id(6)}- [x] C\n${id(7)}`);
-    GLib.unlink(`${root}/boards/linked.md`);
-    Gio.File.new_for_path(`${root}/boards/linked.md`).make_symbolic_link(secret, null);
-    await wait(2500);
-    check(!/linked|Secret/.test(JSON.stringify(T._mind.history)), 'a link among the boards is not read');
+    check(!told.some(text => /Secret/.test(text)), `a link among the boards is not read (${told})`);
     GLib.unlink(`${root}/boards/linked.md`);
     GLib.unlink(secret);
+    T._bring = bring;
     T._go({board: 'cat-test'});
     await wait(1500);
     check(dashboard.active?.board?.name === 'cat-test', `its own board opened (${dashboard.active?.board?.name})`);
@@ -411,11 +392,6 @@ export async function catdue({note, wait, shot}) {
     // it is seen there now, so no card may be read off it
     const words = actor => (actor.text ?? '') + actor.get_children().map(words).join(' ');
     check(dashboard.hidden, 'the dashboard hides its cards');
-    T._open(c.hit, true);
-    await wait(400);
-    const listed = words(T.menu.actor);
-    check(listed.includes('Hidden on a shared screen') && !/Fix login|Call Ana/.test(listed), 'its menu names no card');
-    T.menu.close();
     T._bring({text: 'Due: Call Ana', open: {board: 'cat-test'}});
     for (let i = 0; i < 40 && !T._trip; i++)
         await wait(100);
@@ -454,7 +430,7 @@ export async function catedge({note, wait}) {
     // on X11 everything the shell tracks for input takes the clicks of the windows under it
     const x11 = parseInt(PACKAGE_VERSION) < 50;
     const ours = () => Main.layoutManager._trackedActors.filter(({actor, affectsInputRegion}) => affectsInputRegion && actor.mapped &&
-        [c.actor, c.hit, T._trip?.actor, T._trip?.note].includes(actor)).map(({actor}) => actor.get_transformed_size());
+        [c.bar.actor, c.hit, T._trip?.actor, T._trip?.note].includes(actor)).map(({actor}) => actor.get_transformed_size());
     check(!x11 || ours().length && ours().every(([w, h]) => w < 60 * scale && h < 60 * scale), `it takes clicks only where it is (${JSON.stringify(ours())})`);
 
     // away while a card falls due
@@ -473,25 +449,25 @@ export async function catedge({note, wait}) {
     await until(() => c.available);
 
     // no room
-    const measure = c._home.measure;
-    c._home.measure = function () {
+    const measure = c.bar._home.measure;
+    c.bar._home.measure = function () {
         const bar = measure.call(this);
         return bar && {...bar, taken: [[bar.from, bar.to]]};
     };
-    c.sync();
+    c.bar.sync();
     await wait(2000);
     check(!c.available && !c.hit.mapped, 'no room: gone, and nothing left there to click on');
-    c._home.measure = measure;
-    c.sync();
+    c.bar._home.measure = measure;
+    c.bar.sync();
     check(await until(() => c.available && c.hit.mapped), 'room again: back');
 
     // called back out of the tour
     shell.tour.open();
     check(await until(() => shell.tour._figure), 'it stands on the tour');
-    T._set('offline', 'No connection');
+    T._set('hot', 'Too hot');
     await wait(1200);
     check(!shell.tour._figure, 'something matters more');
-    T._set('offline', null);
+    T._set('hot', null);
     shell.tour.close();
     check(await until(() => c.available), 'and it is home after that');
 
