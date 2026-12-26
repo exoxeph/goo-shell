@@ -1275,6 +1275,8 @@ async function run() {
     await shot('2-lock');
     Main.screenShield.showDialog();
     await wait(5000);
+    Main.screenShield._dialog._showPrompt();
+    await wait(3000);
     await shot('3-password');
     Main.screenShield.deactivate(false);
     await wait(8000);
