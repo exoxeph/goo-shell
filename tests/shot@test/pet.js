@@ -99,7 +99,7 @@ export async function pethome({note, wait, shot}) {
     await shot('deskcat-3-covered');
     win.minimize();
     check(await until(() => c.on === 'desk' && c.available), `the desktop is back, and so is it (${c.desk.seat?.type})`);
-    check(c.desk.seat?.id === seat.id, 'where it was');
+    check(c.desk.seat?.id === seat.id, `where it was (${seat.type}, ${state()}, ${T._life._seats().map(({type, on}) => `${type} ${on}`)})`);
     win.delete(global.get_current_time());
     await wait(500);
 

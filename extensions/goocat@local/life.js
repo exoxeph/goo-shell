@@ -156,7 +156,9 @@ export class Life {
         const seat = by(stays) ?? by(is.place) ?? null;
         const news = seat?.id !== here?.id || is.key !== this.is?.key, came = seat?.id !== here?.id;
         this.is = {...is, place: seat?.id ?? null};
-        last = seat ? {key: is.key, id: seat.id} : last;
+        // a window sends it elsewhere for a while: that is not where it wants to be
+        if (seat && (is.key !== last.key || !this._has(last)))
+            last = {key: is.key, id: seat.id};
         if (seat)
             seat.left = this._room.walls.find(({id}) => id === seat.id).x;
         if (came || !cat.on || !seat)
