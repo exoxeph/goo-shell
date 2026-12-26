@@ -13,7 +13,7 @@ export async function starters(scenario, {note, wait, shot}) {
     const hook = globalThis.__deskwidgetsTest;
     const host = hook.widgets;
     async function settled() {
-        for (let i = 0; i < 100 && host.gallery.page?.stop; i++)
+        for (let i = 0; i < 100 && host.gallery.moving; i++)
             await wait(50);
     }
     const check = (ok, name) => note((ok ? 'PASS ' : 'FAIL ') + name);
@@ -70,13 +70,9 @@ export async function starters(scenario, {note, wait, shot}) {
             frames.push(content);
         };
         async function motion() {
-            let last = null;
-            for (let n = 0; n < 400 && host.gallery.page?.stop; n++) {
-                const progress = host.gallery.page.progress;
-                if (progress !== last && frames.length < 80) {
-                    last = progress;
+            for (let n = 0; n < 400 && host.gallery.moving; n++) {
+                if (frames.length < 80)
                     await capture();
-                }
                 await wait(12);
             }
         }
@@ -94,7 +90,7 @@ export async function starters(scenario, {note, wait, shot}) {
         await wait(200);
         await capture();
         note('opened frame ' + (frames.length - 1));
-        check(host.gallery.root?.mapped && !host.gallery.page?.stop, 'film opened');
+        check(host.gallery.root?.mapped && !host.gallery.moving, 'film opened');
         tab.emit('clicked', 1);
         await motion();
         await capture();
@@ -396,7 +392,7 @@ export async function starters(scenario, {note, wait, shot}) {
     }
     const tab = await openTab();
     await settled();
-    check(host.gallery.root?.mapped && !host.gallery.page?.stop, 'gallery opened and settled');
+    check(host.gallery.root?.mapped && !host.gallery.moving, 'gallery opened and settled');
     await shot('tab-gallery');
     tab?.emit('clicked', 1);
     await settled();
