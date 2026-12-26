@@ -4,6 +4,7 @@ import Gio from 'gi://Gio';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Shade, button, panel as makePanel, scaleFactor, scrolling, wrapped} from './shade.js';
+import {isLight} from './tone.js';
 import {VERTICAL} from './vertical.js';
 import {newsSince} from '../whatsnew.js';
 
@@ -19,7 +20,7 @@ async function catPicture(bin, scale) {
     if (!bin.get_stage())
         return;
     // the drawing has room around it for jumps; here only the cat counts
-    const unit = 0.72 * scale, cat = picture(() => HOLDS.sit, () => LOOKS.ink, unit), size = SIZE * scale;
+    const unit = 0.72 * scale, cat = picture(() => HOLDS.sit, () => isLight() ? LOOKS.snow : LOOKS.ink, unit), size = SIZE * scale;
     const frame = new St.Widget({layout_manager: new Clutter.FixedLayout(), clip_to_allocation: true, width: size, height: size});
     cat.set_position(Math.round((size - WIDE * unit) / 2), Math.round(size - 3 * scale - FLOOR * unit));
     frame.add_child(cat);

@@ -13,7 +13,8 @@ import {HOLDS} from './perch.js';
 import {Senses} from './senses.js';
 import {Trip} from './trip.js';
 import {Visit} from './visit.js';
-import {toned} from './tone.js';
+import {flipped} from './flip.js';
+import {isLight, toned} from './tone.js';
 
 const BRIEFLY = 4;      // seconds it shows that something has begun
 const other = uuid => {
@@ -36,11 +37,11 @@ export default toned(class GooCat extends Extension {
         this.cat.onShown = () => this._shown();
         this.cat.onAway = hidden => hidden && (this._trip?.destroy(), this.menu?.destroy(), this._recall());
         this._senses = new Senses(this._settings, {set: (...a) => this._set(...a), tell: (...a) => this.tell(...a)});
-        this._eyes();
+        this._coat();
         // the wallpaper's colour is worked out a moment after the picture changed
         const eyes = () => this._settings.get_boolean('wallpaper-eyes') && this._after('eyes', 2500, () => this._eyes());
         this._wallpaper = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
-        this._changed = [[this._settings, 'changed::wallpaper-eyes', () => this._eyes()],
+        this._changed = [[this._settings, 'changed::wallpaper-eyes', () => this._eyes()], [this._settings, 'changed::coat', () => this._coat()],
             [this._settings, 'changed::yarn', () => this._visit && !this._settings.get_boolean('yarn') && this._recall()], [this._wallpaper, 'changed::picture-uri', eyes],
             [this._wallpaper, 'changed::picture-uri-dark', eyes],
             [Main.extensionManager, 'extension-state-changed', (_, {uuid}) => {
@@ -220,15 +221,22 @@ export default toned(class GooCat extends Extension {
         dashboard?.active?.board?.select(name);
     }
 
+    // Ink or Snow: as chosen, else the one that goes with the theme
+    _coat() {
+        const chosen = this._settings.get_string('coat');
+        this._own = LOOKS[chosen] ?? (isLight() ? LOOKS.snow : LOOKS.ink);
+        Object.assign(this.cat.look, this._own);
+        this._eyes();
+    }
+
     async _eyes() {
         const looks = this._settings.get_boolean('wallpaper-eyes') ? other('deskwidgets@local')?.looks : null;
         const color = await looks?.accent?.().catch(() => null);
         if (!this.cat)
             return;
-        if (/^#[0-9a-f]{6}$/i.test(color ?? ''))
-            this.cat.look.eye = color;
-        else
-            this.cat.look.eye = '#f7f7f2';
+        // on a white face the wallpaper's colour has to be a dark one
+        const wanted = /^#[0-9a-f]{6}$/i.test(color ?? '') ? color : null;
+        this.cat.look.eye = wanted ? this._own === LOOKS.snow ? flipped(wanted) : wanted : this._own.eye;
         this.cat.figure?.redraw();
     }
 

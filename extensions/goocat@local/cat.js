@@ -27,7 +27,7 @@ export class TaskbarCat {
 
     constructor(settings, {menu}) {
         this._menu = menu;
-        this.look = {...LOOKS.ink};
+        this.look = {...LOOKS.ink};        // the add-on says which it is
         this.rest = 'sit';
         this.perch = new Perch('gone');
         // GNOME shows and hides the outer one for full-screen windows, the inner one is ours

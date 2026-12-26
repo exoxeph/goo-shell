@@ -5,10 +5,13 @@ const {sin, cos, sqrt, max, min, hypot, floor, ceil, PI} = Math;
 const TAU = PI * 2;
 const TILT = 0.36, ST = sin(TILT), CT = cos(TILT);
 
-// Three cats of our own, on the same bones.
+const SLIM = {pupil: null, gloss: null, rimWidth: 1.5, head: 10.4, wide: 1.05, torso: 7, leg: 2.7, ear: 1.4, tail: 1.9, tip: 1, eyes: 'almond',
+    eyeSize: 3.3};
+
+// Cats of our own, on the same bones. Ink is the dark theme's, Snow the light one's.
 export const LOOKS = {
-    ink: {label: 'Ink', body: '#101014', rim: '#f4f4f6', line: '#4a4a55', eye: '#f7f7f2', pupil: null, gloss: null,
-        rimWidth: 1.5, head: 10.4, wide: 1.05, torso: 7, leg: 2.7, ear: 1.4, tail: 1.9, tip: 1, eyes: 'almond', eyeSize: 3.3},
+    ink: {...SLIM, label: 'Ink', body: '#101014', rim: '#f4f4f6', line: '#4a4a55', eye: '#f7f7f2'},
+    snow: {...SLIM, label: 'Snow', body: '#f7f7f5', rim: '#17171b', line: '#b4b4c0', eye: '#17171b'},
     drop: {label: 'Drop', body: '#0b0c10', rim: '#7f8aa3', line: '#3d4354', eye: '#8fd8f2', pupil: '#0b0c10', gloss: '#ffffff',
         rimWidth: 0.9, head: 12, wide: 1.12, torso: 8.4, leg: 3.2, ear: 1.05, tail: 2.3, tip: 3.3, eyes: 'slit', eyeSize: 3.5},
     mochi: {label: 'Mochi', body: '#15141c', rim: '#a99bd6', line: '#4b4563', eye: '#ffffff', pupil: '#15141c', gloss: '#cdbfff',

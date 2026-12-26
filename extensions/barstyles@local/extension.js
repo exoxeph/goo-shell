@@ -10,7 +10,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {Bezel} from './bezel.js';
 import {Pills} from './pills.js';
 import {restore} from './settings.js';
-import {toned} from './tone.js';
+import {ink, toned} from './tone.js';
 
 const VERTICAL = 'orientation' in St.BoxLayout.prototype
     ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
@@ -41,7 +41,7 @@ function sketch(area, mode) {
         cr.setSourceRGB(0.17, 0.19, 0.24);
         cr.paint();
         const island = () => {
-            cr.setSourceRGB(0, 0, 0);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             round(26, mode === 'bezel' ? 5 : 0, 20, 9, 4.5);
             cr.fill();
         };
@@ -52,7 +52,7 @@ function sketch(area, mode) {
             cr.fill();
         };
         if (mode === 'bezel') {
-            cr.setSourceRGB(0, 0, 0);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             cr.rectangle(0, 0, 72, 40);
             round(4, 6, 64, 30, 5);
             cr.setFillRule(Cairo.FillRule.EVEN_ODD);
@@ -60,10 +60,10 @@ function sketch(area, mode) {
             cr.setFillRule(Cairo.FillRule.WINDING);
             island();
         } else if (mode === 'capsule') {
-            cr.setSourceRGB(0, 0, 0);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             round(8, 0, 56, 10, 5);
             cr.fill();
-            cr.setSourceRGB(0.91, 0.97, 1);
+            cr.setSourceRGB(...ink([0.91, 0.97, 1]));
             for (const x of [14, 18, 22, 50, 54, 58])
                 round(x - 1.2, 3.8, 2.4, 2.4, 1.2);
             cr.fill();
@@ -106,7 +106,7 @@ export default toned(class BarStyles extends Extension {
         this._restore();
 
         this._capsule = new St.Widget({
-            style: 'background-color: #000000; border-radius: 0 0 18px 18px;',
+            style: ink('background-color: #000000; border-radius: 0 0 18px 18px;'),
             visible: false,
         });
         Main.uiGroup.insert_child_below(this._capsule, Main.layoutManager.panelBox);
@@ -269,7 +269,7 @@ export default toned(class BarStyles extends Extension {
         for (const [id, tile] of this._tiles) {
             if (id === this._mode) {
                 tile.add_style_pseudo_class('checked');
-                tile.style = `border-color: ${accent};`;
+                tile.style = ink(`border-color: ${accent};`);
             } else {
                 tile.remove_style_pseudo_class('checked');
                 tile.style = null;

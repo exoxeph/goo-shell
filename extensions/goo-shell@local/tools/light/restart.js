@@ -24,7 +24,8 @@ function run() {
 export function restartOurs() {
     if (waiting)
         return;
-    waiting = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+    // not at the lowest priority: moving goo would hold it up for seconds on a busy computer
+    waiting = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
         waiting = 0;
         if (!Main.sessionMode.isLocked)
             run();

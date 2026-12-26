@@ -1,3 +1,4 @@
+/* both tones */
 .goo-update-glow {
     width: 18px;
     height: 18px;
@@ -5,6 +6,7 @@
     background-color: rgba(64, 220, 120, 0.9);
     box-shadow: 0 0 10px 6px rgba(64, 220, 120, 0.8);
 }
+/* both tones */
 .goo-update-icon { color: #06200f; }
 .goo-update-title { font-weight: bold; color: #ffffff; }
 .goo-update-small { opacity: 0.6; font-size: 0.9em; }
@@ -12,6 +14,7 @@
 .goo-version { color: #8a8f94; font-size: 0.85em; }
 
 /* The cheat sheet and the screen-text panel: black, like the island. */
+/* both tones */
 .goo-shade { background-color: rgba(0, 0, 0, 0.55); }
 .goo-sheet {
     background-color: #000000;
@@ -54,8 +57,10 @@
 .goo-primary { background-color: #f2f2f2; color: #000000; }
 .goo-primary:hover, .goo-primary:focus { background-color: #cfcfd2; }
 
-/* Additions to Isle's clipboard cards. */
+/* Additions to Isle's clipboard cards, on the island. */
+/* both tones */
 .goo-swatch { height: 26px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.25); }
+/* both tones */
 .goo-paused { background-color: #8a5a12; color: #ffffff; }
 
 /* The first-run choice. */

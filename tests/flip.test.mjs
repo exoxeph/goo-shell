@@ -35,4 +35,5 @@ test('a shadow stays a shadow, a hairline is drawn in the other ink', () => {
 test('a sheet: selectors are left alone, and so is a rule marked for both', () => {
     assert.equal(flippedSheet('/* white on black */\n#fff.black { color: #fff; }\n/* both tones */\n.note { background-color: #fff; }\n.b { color: #fff; }'),
         '/* white on black */\n#fff.black { color: #000000; }\n/* both tones */\n.note { background-color: #fff; }\n.b { color: #000000; }');
+    assert.equal(flippedSheet('#panel .x,\n#panel .y { color: #fff; }\n.b { color: #fff; }'), '#panel .x,\n#panel .y { color: #fff; }\n.b { color: #000000; }');
 });

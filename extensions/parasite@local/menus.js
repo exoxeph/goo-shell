@@ -9,6 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Growth, rectOf} from './growth.js';
 import {mood} from './mood.js';
 import {CLEAR, Part, opacityAt} from './part.js';
+import {ink} from './tone.js';
 
 export class Menus extends Part {
     enable() {
@@ -179,8 +180,10 @@ export class Menus extends Part {
         if (alpha === state.tint)
             return;
         state.tint = alpha;
+        // the top bar is turned over as a whole
+        const goo = `rgba(0, 0, 0, ${alpha})`, own = state.growth?.inside ? ink(goo) : goo;
         source.set_style(alpha > 0
-            ? `${state.oldSourceStyle ?? ''} background-color: rgba(0,0,0,${alpha}); box-shadow: none; border-color: transparent;`
+            ? `${state.oldSourceStyle ?? ''} background-color: ${own}; box-shadow: none; border-color: transparent;`
             : state.oldSourceStyle ?? null);
     }
 

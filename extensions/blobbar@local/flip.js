@@ -34,15 +34,17 @@ export function flipped(text) {
     return text.split(/((?:box|text)-shadow\s*:[^;]*)/).map((part, i) => i % 2 && !part.includes('inset') ? part : turned(part)).join('');
 }
 
-/** A stylesheet for the light theme. A rule after the comment "both tones" stays as it is. */
+/** A stylesheet for the light theme. A rule after the comment "both tones" stays as it is, and so do those of the top bar, which is
+ *  turned over as a whole. */
 export function flippedSheet(css) {
     let keep = false;
-    return css.replace(/\/\*[\s\S]*?\*\/|\{[^}]*\}/g, piece => {
+    return css.replace(/\/\*[\s\S]*?\*\/|[^{}/]*\{[^}]*\}/g, piece => {
         if (piece.startsWith('/*')) {
             keep ||= piece.includes('both tones');
             return piece;
         }
-        const rule = keep ? piece : flipped(piece);
+        const at = piece.indexOf('{'), names = piece.slice(0, at);
+        const rule = keep || names.trim().startsWith('#panel') ? piece : names + flipped(piece.slice(at));
         keep = false;
         return rule;
     });

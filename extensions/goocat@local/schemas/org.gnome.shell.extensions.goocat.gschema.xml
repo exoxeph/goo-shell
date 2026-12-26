@@ -21,6 +21,10 @@
       <default>true</default>
       <summary>Come out to play with the ball of yarn</summary>
     </key>
+    <key name="coat" type="s">
+      <default>'auto'</default>
+      <summary>ink: the black cat; snow: the white one; auto: the one that goes with the theme</summary>
+    </key>
     <key name="wallpaper-eyes" type="b">
       <default>false</default>
       <summary>Give its eyes the wallpaper colour</summary>

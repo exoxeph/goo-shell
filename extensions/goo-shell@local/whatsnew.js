@@ -9,6 +9,8 @@ export const NEWS = {
             cat: true, turnOn: 'goocat@local', step: 'cat'},
         {title: 'A ball of yarn', line: 'A new widget. Throw it: your widgets are the walls, and the cat comes to play.',
             icon: 'applications-games-symbolic', widget: 'yarn'},
+        {title: 'A light theme', line: 'White goo and dark text, with a white cat called Snow. In Goo Shell settings, under Theme.',
+            icon: 'weather-clear-symbolic'},
         {title: 'Desk pods', line: 'Desktop files folded away on the edge of the screen. In Goo Shell settings, under Desktop.',
             icon: 'folder-symbolic', step: 'pods'},
         {title: 'Widgets change with the wallpaper', line: 'Each wallpaper can have its own set, or keep one set everywhere.',

@@ -56,7 +56,8 @@ const GROUPS = [
             ['reminders', 'Boards', 'Cards that are due, and cards you finish', 'object-select'],
             ['you', 'You', 'A stretch when you come back or need a break, drowsy at night', 'avatar-default'],
             ['yarn', 'Yarn', 'Comes out to play when you throw the ball', 'applications-games'],
-            ['wallpaper-eyes', 'Eyes like the wallpaper', 'The wallpaper’s colour instead of white', 'preferences-desktop-wallpaper'],
+            ['coat', 'Which cat', 'Ink is black, Snow is white. Auto goes with the theme', 'preferences-other', ['auto', 'ink', 'snow']],
+            ['wallpaper-eyes', 'Eyes like the wallpaper', 'The wallpaper’s colour instead of its own', 'preferences-desktop-wallpaper'],
             ['in-pictures', 'Show it in screenshots', 'It is also in recordings and shared screens then', 'camera-photo'],
         ]],
         ['codepulse@local', 'Code / GitHub', 'Check GitHub and local branches from the top bar', 'utilities-terminal'],
@@ -79,6 +80,12 @@ function switchRow(title, subtitle, icon) {
     const row = new Adw.SwitchRow({
         title: GLib.markup_escape_text(title, -1), subtitle, sensitive: false,
     });
+    row.add_prefix(new Gtk.Image({icon_name: icon + '-symbolic'}));
+    return row;
+}
+
+function choiceRow(title, subtitle, icon, values) {
+    const row = new Adw.ComboRow({title, subtitle, model: Gtk.StringList.new(values.map(v => v[0].toUpperCase() + v.slice(1)))});
     row.add_prefix(new Gtk.Image({icon_name: icon + '-symbolic'}));
     return row;
 }
@@ -155,9 +162,9 @@ class Controller {
         });
         // a choice of a few words, not a switch
         const choices = parts.filter(part => part[4]).map(([key, label, hint, symbol, values]) => {
-            const choice = new Adw.ComboRow({title: label, subtitle: hint, sensitive: false, margin_start: 32,
-                model: Gtk.StringList.new(values.map(v => v[0].toUpperCase() + v.slice(1)))});
-            choice.add_prefix(new Gtk.Image({icon_name: symbol + '-symbolic'}));
+            const choice = choiceRow(label, hint, symbol, values);
+            choice.sensitive = false;
+            choice.margin_start = 32;
             group.add(choice);
             const part = {key, values, row: choice, settings: null};
             choice.connect('notify::selected', () => {
@@ -380,12 +387,27 @@ function modeGroup(controller, settings) {
     return group;
 }
 
+function themeGroup(window, settings) {
+    const group = new Adw.PreferencesGroup({title: 'Theme'}), values = ['dark', 'light'];
+    const row = choiceRow('Goo', 'Light also puts the desktop in its light style. Dark puts back what you had', 'weather-clear', values);
+    const show = () => (row.selected = values.indexOf(settings.get_string('tone')));
+    show();
+    row.connect('notify::selected', () => settings.set_string('tone', values[row.selected]));
+    const changed = settings.connect('changed::tone', show);
+    window.connect('close-request', () => {
+        settings.disconnect(changed);
+        return false;
+    });
+    group.add(row);
+    return group;
+}
+
 // The wallpaper's colour in other apps: each off until switched on.
 function coloursGroup(window, settings) {
     const chosen = readText(`${GLib.get_user_config_dir()}/goo-accent`)?.trim() ?? '';     // none yet: ''
     const accent = /^#[0-9a-f]{6}$/i.test(chosen) ? readable(chosen).colour : null;
     const group = new Adw.PreferencesGroup({title: 'Match apps to the wallpaper',
-        description: 'Only the accent colour. The shell stays black. Switching one off puts back what was there.'});
+        description: 'Only the accent colour. Switching one off puts back what was there.'});
     if (accent) {
         const swatch = new Gtk.DrawingArea({content_width: 64, content_height: 20, valign: Gtk.Align.CENTER});
         const [r, g, b] = rgb(accent).map(v => v / 255);
@@ -417,7 +439,7 @@ export default class GooPreferences extends ExtensionPreferences {
         const settings = this.getSettings(Updates.SCHEMA);
         const controller = new Controller(window, updatesGroup(window, settings,
             Updates.installedVersion(this.dir, this.metadata['version-name'])),
-        me => [modeGroup(me, settings), coloursGroup(window, settings)]);
+        me => [themeGroup(window, settings), modeGroup(me, settings), coloursGroup(window, settings)]);
         // GNOME's add-on windows come with search switched off
         window.search_enabled = true;
         try {

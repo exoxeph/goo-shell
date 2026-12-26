@@ -2,6 +2,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ISLE, enter} from './settings.js';
+import {ink} from './tone.js';
 
 // CSS pixels, like Isle's open notch shoulder. Set to zero for square corners.
 const RADIUS = 22;
@@ -37,7 +38,7 @@ function corner(right, bottom) {
         try {
             cr.translate(right ? w : 0, bottom ? h : 0);
             cr.scale(right ? -w : w, bottom ? -h : h);
-            cr.setSourceRGBA(0, 0, 0, 1);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             cr.moveTo(0, 0);
             cr.lineTo(1, 0);
             cr.arcNegative(1, 1, 1, -Math.PI / 2, -Math.PI);

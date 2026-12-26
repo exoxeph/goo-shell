@@ -1101,6 +1101,12 @@ async function run() {
         states('end');
         return;
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'tone') {
+        const {tone} = await import('./tone.js');
+        await tone({note, wait, shot}).catch(e => note(`FAIL tone ${e} ${e.stack}`));
+        states('end');
+        return;
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'stylemenu') {
         await styleMenu();
         states('end');

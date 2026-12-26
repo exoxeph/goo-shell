@@ -29,6 +29,12 @@ aside so Zorin's normal version shows again.
 
 ## Gallery
 
+### Dark or light
+
+Everything is black goo with light text until you choose **Light** in Goo Shell settings, under Theme. Then the goo is white, the
+desktop goes to its own light style with it, and the cat is Snow. Choosing Dark puts back what you had. GNOME's **Dark Style**
+switch takes the goo back to dark too. The login screen is always dark.
+
 ### Lock screen · `lockrice`
 <img src="assets/showcase/01-lock.webp" alt="Lock screen" width="100%">
 
@@ -186,7 +192,7 @@ The GitHub side is a GNOME port of [Gitpulse](https://github.com/Muddyblack/kde-
 
 ### The cat · `goocat`
 
-An ink cat sits in the empty part of the taskbar, or of the top bar where there is no taskbar. It is mostly asleep to the
+Ink, a black cat, sits in the empty part of the taskbar, or of the top bar where there is no taskbar. It is mostly asleep to the
 world and only moves when there is something to say:
 
 - **Laptop**: it lies flat when it gets warm, melts when it gets hot, and curls up on a low battery. No connection makes it dizzy.
@@ -195,6 +201,8 @@ world and only moves when there is something to say:
 - **You**: it stretches when you come back or need a break, and is drowsy at night. Pet it with a click; a right click tells
   what happened. It sleeps when you are away or do not want to be disturbed.
 - **Yarn**: throw the ball from the Yarn widget and it comes to play, then goes home.
+
+With the light theme Snow, a white cat, takes its place; you can also pick either one for good.
 
 It is not in screenshots, recordings or shared screens unless you say so. The cat is on from the start; Goo Shell settings has
 a switch for all of it and one for each part.

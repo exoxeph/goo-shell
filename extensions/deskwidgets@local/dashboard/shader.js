@@ -66,8 +66,7 @@ export function shaderEffect(name, uniforms, code, functions = '', turn = isLigh
                 super._init();
                 this._values = {};
                 this._locations = Object.fromEntries(Object.keys(uniforms).map(uniform => [uniform, this.get_uniform_location(uniform)]));
-                if (turn())
-                    this.setUniforms({turned: 1});
+                this.setUniforms({turned: turn() ? 1 : 0});      // always: the card keeps what the last effect of the kind set
             }
 
             vfunc_build_pipeline() {
@@ -83,8 +82,7 @@ export function shaderEffect(name, uniforms, code, functions = '', turn = isLigh
         _init() {
             super._init();
             this._values = {};
-            if (turn())
-                this.setUniforms({turned: 1});
+            this.setUniforms({turned: turn() ? 1 : 0});      // always: the card keeps what the last effect of the kind set
         }
 
         vfunc_get_static_snippet() {
