@@ -41,6 +41,13 @@ export async function tone({note, wait, shot}) {
     settings.set_string('tone', 'light');
     await is(true, 'light');
     await shot('2-light');
+    Main.extensionManager.lookup('goo-shell@local').stateObj.tools.openSettings('home');
+    const settingsWindow = () => global.get_window_actors().map(actor => actor.meta_window).find(win => win.get_title() === 'Goo Shell');
+    for (let i = 0; i < 40 && !settingsWindow(); i++)
+        await wait(250);
+    await wait(2500);
+    await shot('2b-settings');
+    settingsWindow()?.delete(global.get_current_time());
     Main.screenShield.lock(false);
     await wait(5000);
     await shot('3-locked');
