@@ -54,7 +54,7 @@ export function furniture({preview, width}, {high, spot: [sx, sy], back, front =
         front?.(cr, now);
     });
     actor.add_child(area);
-    let timer = 0;
+    let timer = 0, gone = false;
     const stop = () => {
         if (timer)
             GLib.source_remove(timer);
@@ -78,6 +78,7 @@ export function furniture({preview, width}, {high, spot: [sx, sy], back, front =
         },
         destroy() {
             stop();
+            gone = true;
             actor.destroy();
         },
         // ── for the cat: where its feet go in the card, what is in front of it, and that it is there ──
@@ -88,8 +89,10 @@ export function furniture({preview, width}, {high, spot: [sx, sy], back, front =
             return Object.assign(own, {spot: {x: sx * k, y: sy * k}});
         }),
         sit(pose) {
+            // the cat may leave after the card did
             Object.assign(state, {sat: pose, used: true});
-            area.queue_repaint();
+            if (!gone)
+                area.queue_repaint();
         },
     };
 }

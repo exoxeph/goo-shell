@@ -18,7 +18,8 @@ Some have checks, some only leave pictures in the results folder: compare those 
 
 | You touched | Scenarios |
 |---|---|
-| Cat, yarn | `cat catroom catlock catwork catedge catdue yarncat yarnaway` |
+| Cat, yarn | `cat catroom catlock catwork catedge catdue catnap yarn yarncat yarnaway` |
+| Cat on the desktop, its furniture | `pethome petout petlock petswap petroom petwork petdesk` |
 | Widgets, gallery, wallpapers | `deskwidgets gallery widget-sets sticky` |
 | Dashboard, notes | `dashboard editor cardclick` |
 | Goo: menus, dialogs, windows | `parasite dialogs parasite-switches` |

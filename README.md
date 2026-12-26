@@ -148,6 +148,7 @@ right-click the board button. Each card comes in two or three sizes, and you can
 | Today | Cards due today from your boards |
 | Sticky note | One of your notes |
 | Yarn | A ball to throw about the desktop. Your widgets are the walls |
+| Bed, box, window, scratching post, food bowl | Furniture for [the cat](#the-cat--goocat) |
 | GitHub | Reviews waiting for you and failed builds |
 | System | CPU, memory, battery and temperature |
 | Wi-Fi | The Wi-Fi doctor above |
