@@ -53,11 +53,12 @@ export default toned(class DesktopWidgets extends Extension {
         return room && {...room, busy: this.widgets.changing};
     }
 
-    /** `fn` is called whenever something in there moved. Returns what ends that. */
-    onRoom(fn) {
-        const {laid} = this._grid;
-        laid.add(fn);
-        return () => laid.delete(fn);
+    /** `moved()` is called whenever something in there moved, `used(id)` when a card was clicked in. Returns what ends that. */
+    onRoom(moved, use) {
+        const {laid, used} = this._grid;
+        laid.add(moved);
+        used.add(use);
+        return () => laid.delete(moved) && used.delete(use);
     }
 
     disable() {

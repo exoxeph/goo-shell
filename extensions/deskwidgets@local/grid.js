@@ -30,6 +30,8 @@ export class Grid {
     editing = false;
     /** Called each time the cards were laid out or one was dragged along. */
     laid = new Set();
+    /** Called with the id of a card that was clicked in. */
+    used = new Set();
 
     constructor(extension, settings, layer) {
         this._extension = extension;
@@ -110,6 +112,8 @@ export class Grid {
                 item.menu.toggle();
                 return Clutter.EVENT_STOP;
             }
+            if (!this.editing)
+                this.used.forEach(fn => fn(item.id));
             if (this.editing && event.get_button() === 1 && !item.done.contains(global.stage.get_event_actor(event))) {
                 this._drag = {item, dx: x - item.actor.x, dy: y - item.actor.y,
                     grab: global.stage.grab(item.actor)};
@@ -296,7 +300,8 @@ export class Grid {
         if (!place)
             return null;
         const {scale} = place, {x, y, width, height} = this._area;
-        const icons = iconRects(width / scale, height / scale).map(r =>
+        // reads the desktop folder: only when asked for
+        const icons = () => iconRects(width / scale, height / scale).map(r =>
             ({x: x + r.x * scale, y: y + r.y * scale, width: r.width * scale, height: r.height * scale}));
         return {...place, icons, windows: this._layer.windows(), editing: this.editing};
     }

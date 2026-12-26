@@ -52,6 +52,8 @@ export async function begin({note, wait}, desktop = false) {
     const hand = mouse(wait);
     for (let i = 0; i < 40 && !globalThis.__goocatTest; i++)
         await wait(300);
+    if (globalThis.__goocatTest)
+        globalThis.__goocatTest._life.stay = 0;
     globalThis.__goocatTest?._settings.set_boolean('desktop', desktop);
     hand.to(600, 700);
     for (let i = 0; i < 40 && !globalThis.__goocatTest?.cat.available; i++)
@@ -321,11 +323,11 @@ export async function catwork({note, wait, shot}) {
         }
     };
     await feed('97°C', 24);
-    check(c.perch.held === 'puddle', `hot: flat out (${c.perch.held})`);
+    check(c.perch.held === 'flat', `hot: flat out (${c.perch.held})`);
     await wait(500);
     await shot('cat-10-hot');
     await feed('70°C', 14);
-    check(c.perch.held !== 'puddle', `cooled down (${c.perch.held})`);
+    check(c.perch.held !== 'flat', `cooled down (${c.perch.held})`);
     stats._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => GLib.SOURCE_CONTINUE);
 }
 

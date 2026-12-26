@@ -39,4 +39,4 @@ function front(cr) {
     paint(cr, LINE);
 }
 
-export const create = context => furniture(context, {high: 116, spot: [88, 94], back, front});
+export const create = context => furniture(context, {high: 116, spot: [88, 80], back, front});

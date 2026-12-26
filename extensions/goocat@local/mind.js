@@ -2,7 +2,7 @@
 // What keeps the cat from its day (day.js): bedtime because you said so, heat, nobody there. Numbers and words only.
 
 // the first of these that is on decides the pose
-const STATES = [['asleep', 'sleep'], ['hot', 'puddle'], ['quiet', 'sleep'], ['away', 'sleep']];
+const STATES = [['asleep', 'sleep'], ['hot', 'flat'], ['quiet', 'sleep'], ['away', 'sleep']];
 
 export class Mind {
     _on = new Map();

@@ -30,7 +30,7 @@ export class Act {
             GLib.source_remove(this._timer);
         this._timer = 0;
         this._steps = [];
-        if (this._then && this._cat.figure)
+        if (this._then && this._cat.figure && this._cat.perch.held !== 'gone')
             this._ease();
         this._then = null;
     }

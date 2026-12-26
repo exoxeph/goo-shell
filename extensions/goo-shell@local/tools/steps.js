@@ -54,9 +54,12 @@ const STEPS = [
         }},
     {id: 'pods', title: 'Desk pods', text: 'Your desktop files, folded away. Click a pod to open it.',
         there: () => !!on('deskpods@local'), find: () => clear(podStrip())},
-    {id: 'cat', title: 'The cat', text: 'It shows when a build fails, a card is due or the laptop runs hot. Click it to pet it, right-click for more.',
+    {id: 'cat', title: 'The cat', text: 'It lives on your desktop and has its own day: it visits your widgets, plays and sleeps. Click it to pet it, right-click for more.',
         // right after the first choice it may still be on its way: the tour waits for it
-        there: () => !!on('goocat@local')?.cat, find: () => rectOf(on('goocat@local').cat.hit)},
+        there: () => !!on('goocat@local')?.cat, find: () => {
+            const {hit} = on('goocat@local').cat;
+            return hit?.mapped ? rectOf(hit) : null;
+        }},
     {id: 'settings', title: 'Settings', text: 'This menu changes the look of the bar and opens Goo Shell settings.',
         there: () => !!inBar('barstyles@local'), find: () => rectOf(inBar('barstyles@local'))},
     {id: 'keys', there: () => true, find: () => null,

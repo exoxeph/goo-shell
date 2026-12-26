@@ -18,6 +18,8 @@ export class Homes {
     onAway = () => {};
     onIdle = () => {};
     onTouch = () => {};
+    /** Called when it leaves where it is, for whatever reason. */
+    onLeave = () => {};
 
     constructor(settings, {menu}) {
         this.bar = new TaskbarCat(this.look, menu);
@@ -45,6 +47,8 @@ export class Homes {
     get on() { return this._at === this.desk ? 'desk' : this._at ? 'bar' : null; }
 
     get available() { return !this._out && !this._moving && !!this._at?.available; }
+
+    get out() { return this._out; }
 
     get hidden() { return this._at?.hidden ?? true; }
 
@@ -81,6 +85,7 @@ export class Homes {
         if (!from)
             return come();
         this._moving = true;
+        this.onLeave();
         if (!from.leave(come)) {
             from.vanish();
             come();
@@ -92,6 +97,7 @@ export class Homes {
         if (!this.available || !this._at.leave(then))
             return false;
         this._out = true;
+        this.onLeave();
         return true;
     }
 

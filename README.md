@@ -192,18 +192,22 @@ The GitHub side is a GNOME port of [Gitpulse](https://github.com/Muddyblack/kde-
 
 ### The cat · `goocat`
 
-Ink, a black cat, sits in the empty part of the taskbar, or of the top bar where there is no taskbar. It is mostly asleep to the
-world and only moves when there is something to say:
+Ink, a black cat, lives on your desktop, among your widgets. It is company, not a status light: it has its own day and asks
+nothing of you.
 
-- **Laptop**: it lies flat when it gets warm, melts when it gets hot, and curls up on a low battery. With no connection it
-  lies flat out and waits for a signal.
-- **Code**: it chases its tail and falls over when a build fails, and rubs up against you when it passes again, for the repos you
-  watch. While an agent works it follows a firefly.
-- **Boards**: when a card is due it goes up to the island and calls you. Finish a card and it has a good stretch.
-- **You**: it wakes up with a yawn when you come back, stretches when you need a break, and nods off at night. Pet it with a
-  click, click twice for a paw, hold for a pounce, scroll for a roll; a right click tells what happened. It sleeps when you are
-  away or do not want to be disturbed.
-- **Yarn**: throw the ball from the Yarn widget and it runs after it, bats it about, drags it a little way back, and goes home.
+- **Its day**: the clock decides what it does, the date decides where and how. It stretches in the morning, wanders from
+  widget to widget, naps for long, plays in the evening and is asleep before midnight. No two days are the same.
+- **At every widget something else**: its tail swings with the clock, it watches the rain and hides from thunder, sways to
+  your music, stalks the Wi-Fi line, walks along the GitHub squares and picks at the corner of your notes, never changing them.
+- **Furniture**: a bed, a box, a window with the sky of the hour, a scratching post and a food bowl that never needs filling.
+  They are widgets: right-click one, open the gallery, and put them where you like.
+- **Yarn**: throw the ball and it runs after it, bats it about and drags it a little way back. Twice a day at most it asks you
+  for a game. If you are busy, it plays alone.
+- **Never in the way**: it sits on the edges, clicks go to your widgets, and it moves when you use the one it is on. When
+  windows cover the desktop it naps in the empty part of the taskbar, or of the top bar where there is no taskbar.
+- **You**: it wakes up with a yawn when you come back, and stretches when you need a break. When a board card is due it goes up
+  to the island and calls you. Pet it with a click, click twice for a paw, hold for a pounce, scroll for a roll. It sleeps when
+  you are away or do not want to be disturbed.
 
 With the light theme Snow, a white cat, takes its place; you can also pick either one for good.
 

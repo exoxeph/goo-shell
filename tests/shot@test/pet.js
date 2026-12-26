@@ -129,6 +129,13 @@ export async function pethome({note, wait, shot}) {
     desk().dashboard.close();
     check(await until(() => c.available), `and home after it (${c.on})`);
 
+    // you use the card it is on
+    T._life._act.stop();
+    const busy = c.desk.seat, {x: bx, y: by, height: bh} = wall();
+    await click(bx + 30, by + bh - 24);
+    check(await until(() => c.available && c.desk.seat?.id !== busy.id, 60) || T._life._seats().length < 2, `you use its card: it moves over (${busy.type} to ${c.desk.seat?.type})`);
+    to(600, 1700);
+
     // moving widgets, taking its card away
     desk()._grid.edit(true);
     check(await until(() => c.on === 'bar' && c.available), 'out of the way while widgets are moved');
@@ -282,37 +289,53 @@ export async function petswap({note, wait, shot}) {
     check(eye.most === 1, `one cat at the most (${eye.most}, ${eye.frames} frames)`);
 }
 
-// Its furniture, by the hour: pictures to look at, and that it is in it.
-export async function petroom({note, wait, shot}) {
-    const {check, T, until, day} = await home({note, wait}), {cat: c} = T, {widgets, _settings: S} = desk();
+const HELD = {clock: 'ledge', box: 'boxed', today: 'loaf', calendar: 'loaf'};
+const FEELS = {weather: ['rain', 'snow', 'sun', 'storm'], music: ['playing'], system: ['warm']};
+async function room({note, wait, shot}, types, looks) {
+    const t = await home({note, wait}), {check, T, until} = t, {cat: c, _life: life} = T, {widgets, _settings: S} = desk();
     for (const id of [...widgets.items.keys()])
         widgets.remove(id);
-    const at = {bed: [420, 160], box: [720, 160], sill: [1020, 160], post: [1320, 160], bowl: [420, 420], yarn: [720, 420], clock: [1020, 460], weather: [1320, 460]}, places = {};
-    for (const type of Object.keys(at)) {
-        const id = widgets.add(widgets.catalog.get(type), 'small');
-        places[id] = {x: at[type][0], y: at[type][1]};
-    }
+    const places = {};
+    types.forEach((type, i) => (places[widgets.add(widgets.catalog.get(type), 'small')] = {x: 420 + i % 4 * 300, y: 160 + Math.floor(i / 4) * 300}));
     S.set_string('positions', JSON.stringify(places));
-    await wait(2500);
+    await wait(1500);
+    await until(() => widgets.live.size >= types.length && T._life._seats()?.length >= types.length, 20);
     await shot('room-0-empty');
-    const go = async (type, what) => {
-        const seat = T._life._seats().find(s => s.type === type);
+    // how warm this computer is, or the weather out there, is not what is asked here
+    for (const {card} of desk().room().walls)
+        card && Object.defineProperty(card, 'feel', {value: () => null, configurable: true});
+    // `when`: what it has to be doing for the picture
+    const go = async (type, feel = null) => {
+        const {what = 'explore', when, ms = 0} = looks[type] ?? {}, seat = life._seats().find(s => s.type === type);
         if (!seat)
             return check(false, `a seat at the ${type}`);
-        T._life._act.stop();
-        T._life.is = {...T._life.is, what, mood: 'curious', key: `x.${type}`, place: seat.id};
-        seat.left = desk().room().walls.find(({id}) => id === seat.id).x;
-        c.live(seat, T._life._room);
-        T._life._comes(seat, true);
-        const ok = await until(() => c.desk.seat?.id === seat.id && c.perch.sunk === 0, 40);
-        return check(ok, `at the ${type}${ok ? '' : ` ${state()}`}`);
+        life._act.stop();
+        ['look', 'home', 'day', 'beat', 'arrive', 'used'].forEach(name => life._stop(name));
+        life.is = {...life.is, what, mood: 'curious', key: `x.${type}`, place: seat.id};
+        Object.assign(seat, {feel, left: desk().room().walls.find(({id}) => id === seat.id).x});
+        const there = c.desk.place?.id === seat.id;
+        c.live(seat, life._room);
+        life._comes(seat, true);
+        if (there)
+            life._arrives();
+        const name = type + (feel ? `, ${feel}` : ''), ok = await until(() => c.desk.seat?.id === seat.id && c.perch.sunk === 0, 40);
+        check(ok && (what !== 'explore' || c.perch.held === (HELD[type] ?? c.perch.held)), `at the ${name} (${c.perch.held}${ok ? '' : ` ${state()}`})`);
+        check(await until(() => when ? c.perch.move === when : life._act.on && (c.perch.move || c.perch._want.some(Boolean)), 40), `does its thing there (${c.perch.move ?? `looks ${c.perch._want}`})`);
+        await wait(ms || 450);
+        await shot(`room-${type}${feel ? `-${feel}` : ''}`);
+        return true;
     };
-    for (const [type, what, ...looks] of [['bed', 'sleep', 3800, 10500], ['box', 'explore', 3600, 1500], ['sill', 'explore', 5200], ['post', 'play', 5200], ['bowl', 'eat', 5200], ['clock', 'explore', 4500], ['yarn', 'play', 4500]]) {
-        await go(type, what);
-        for (const [i, ms] of looks.entries()) {
-            await wait(ms);
-            await shot(`room-${type}-${i + 1}`);
-        }
-    }
-    void day;
+    for (const type of types)
+        for (const feel of FEELS[type] ?? [null])
+            await go(type, feel);
+    return {...t, go};
 }
+
+// Its furniture, and what it does at every widget: that it is in the pose for it, and a picture of each.
+export async function petroom(t) {
+    const {wait, shot} = t, {until, T} = await room(t, ['bed', 'box', 'sill', 'post', 'bowl', 'clock', 'yarn'],
+        {bed: {what: 'nap', when: 'knead'}, box: {when: 'peek', ms: 1300}, sill: {when: 'gaze', ms: 1500}, post: {what: 'play', when: 'scratch'}, bowl: {what: 'eat', when: 'eat'}, clock: {when: 'pendulum', ms: 900}});
+    void [wait, shot, until, T];
+}
+export const petwork = t => room(t, ['weather', 'music', 'system', 'wifi', 'updates'], {});
+export const petdesk = t => room(t, ['calendar', 'today', 'sticky', 'github'], {});

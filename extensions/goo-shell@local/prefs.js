@@ -50,12 +50,12 @@ const GROUPS = [
             ['wifi-enabled', 'Wi-Fi', 'Show connection details and diagnostics', 'network-wireless'],
             ['updates-enabled', 'Updates', 'Show available software updates', 'software-update-available'],
         ]],
-        ['goocat@local', 'Cat', 'It sits in the empty part of the bar and shows what is going on', 'face-smile', [
-            ['laptop', 'Laptop', 'Heat, battery and Wi-Fi', 'computer'],
-            ['coding', 'Code', 'Builds, reviews and pull requests', 'utilities-terminal'],
-            ['reminders', 'Boards', 'Cards that are due, and cards you finish', 'object-select'],
-            ['you', 'You', 'It gets up when you come back, stretches when you need a break and nods at night', 'avatar-default'],
-            ['yarn', 'Yarn', 'Comes out to play when you throw the ball', 'applications-games'],
+        ['goocat@local', 'Cat', 'It lives among your widgets, and naps in the bar while windows cover them', 'face-smile', [
+            ['desktop', 'On the desktop', 'Off: it stays in the bar', 'user-desktop'],
+            ['yarn', 'Yarn', 'It plays when you throw the ball, and asks you to, twice a day at most', 'applications-games'],
+            ['you', 'You', 'It gets up when you come back and stretches when you need a break', 'avatar-default'],
+            ['reminders', 'Reminders', 'It comes up to the island when a board card is due', 'alarm'],
+            ['laptop', 'Heat', 'It lies flat while the laptop runs hot', 'computer'],
             ['coat', 'Which cat', 'Ink is black, Snow is white. Auto goes with the theme', 'preferences-other', ['auto', 'ink', 'snow']],
             ['wallpaper-eyes', 'Eyes like the wallpaper', 'The wallpaper’s colour instead of its own', 'preferences-desktop-wallpaper'],
             ['in-pictures', 'Show it in screenshots', 'It is also in recordings and shared screens then', 'camera-photo'],

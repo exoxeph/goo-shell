@@ -12,10 +12,9 @@ const WALKS = 1.35;             // turned this far to walk along an edge
 export const HOLDS = {
     sit: SIT,
     alert: pose({hy: 33, cy: 19, earL: -0.12, earR: -0.12}, SIT),
-    // warm: as much of it on the cool floor as it can
+    // hot: as much of it on the cool floor as it can
     flat: pose({py: 6, cy: 6, cz: 5, hy: 13, hz: 13, open: 0.5, earL: 0.35, earR: 0.35, flz: 14, frz: 14, flx: 9, frx: -9,
         blx: 11, brx: -11, blz: -8, brz: -8, ts: 0.9}, SIT),
-    puddle: pose({melt: 1, dome: 1, pz: -4, cz: 3, hz: 6, hy: 34, open: 0.55, earL: 0.45, earR: 0.45, tl: -0.2, tc: 0, ts: 1.2, tsc: 0.5, tw: 0}),
     sleep: MOVES.doze.at(0),
     loaf: LOAF,
     ledge: LEDGE,
@@ -60,14 +59,14 @@ export class Perch {
             this.turn();
             return;
         }
-        this._leave(was === 'gone' || name === 'gone' ? 0.5 : name === 'puddle' || was === 'puddle' ? 1.3 : 0.7);
+        this._leave(was === 'gone' || name === 'gone' ? 0.5 : 0.7);
         this.held = name;
         if (name !== 'gone')
             this.turn();
         this._t = this._left = 0;
         this._rounds = 1;
         this._next = null;
-        this.move = down === up || [was, name].includes('gone') || name === 'puddle' ? null : down ? 'nestle' : 'rouse';
+        this.move = down === up || [was, name].includes('gone') ? null : down ? 'nestle' : 'rouse';
     }
 
     /** Gone at once, for when nobody sees it go. */

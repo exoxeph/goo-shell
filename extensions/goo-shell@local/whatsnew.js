@@ -5,10 +5,12 @@ import {isNewer} from './versions.js';
 
 export const NEWS = {
     '0.0.3': [
-        {title: 'A cat', line: 'It lives in the empty part of the bar and shows when a build fails, a card is due or the laptop runs hot.',
+        {title: 'A cat', line: 'It lives on your desktop: it visits your widgets, plays, and naps in the bar while windows are open.',
             cat: true, turnOn: 'goocat@local', step: 'cat'},
         {title: 'A ball of yarn', line: 'A new widget. Throw it: your widgets are the walls, and the cat comes to play.',
             icon: 'applications-games-symbolic', widget: 'yarn'},
+        {title: 'A room for the cat', line: 'New widgets: a bed, a box, a window, a scratching post and a food bowl.',
+            icon: 'user-home-symbolic', widget: 'bed'},
         {title: 'A light theme', line: 'White goo and dark text, with a white cat called Snow. In Goo Shell settings, under Theme.',
             icon: 'weather-clear-symbolic'},
         {title: 'Desk pods', line: 'Desktop files folded away on the edge of the screen. In Goo Shell settings, under Desktop.',

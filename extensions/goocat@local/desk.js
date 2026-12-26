@@ -16,6 +16,11 @@ export class DeskCat extends Stand {
         return !!this.seat;
     }
 
+    /** Where it is, or is on its way to. */
+    get place() {
+        return this._want ?? this.seat;
+    }
+
     /** Lives at `seat` (seats.js) in `room` (the widgets' room()) from now on; null: nowhere. */
     to(seat, room = this._room) {
         this._want = seat;
