@@ -50,7 +50,7 @@ export function pour(host, page, opening, done) {
             return finish();
         const p = start + (end - start) * Math.min(1, spring.value);
         if (!growth) {
-            growth = new Growth({inside: false, place: canvas => actor.insert_child_below(canvas, page.wall)});
+            growth = new Growth({inside: false, snug: true, place: canvas => actor.insert_child_below(canvas, page.wall)});
             growth.canvas.name = 'dashboard-goo';
             growth.grow(anchor, true);
             growth.target = target;

@@ -46,8 +46,10 @@ export function islandRect(scale) {
 
 export class Growth {
     /** `inside`: see above. `place(canvas)`: puts the canvas where it belongs among the screen's pieces. `mood`: `light` has no
-     * strands and no ripple, `hurry` is how much quicker than Isle it moves. */
-    constructor({inside, place, mood = {light: false, hurry: 1}}) {
+     * strands and no ripple, `hurry` is how much quicker than Isle it moves. `snug`: what grows to fill the screen, where
+     * painting every pixel of it from the start costs more than laying out again as it grows. */
+    constructor({inside, place, mood = {light: false, hurry: 1}, snug = false}) {
+        this.snug = snug;
         this.inside = inside;
         this.mood = mood;
         this.rect = [0, 1, 2, 3].map(() => new Spring(0, ISLAND));
@@ -136,8 +138,9 @@ export class Growth {
         const need = [Math.min(anchor[0], body[0]) - pad, Math.min(anchor[1], body[1]) - pad,
             Math.max(anchor[2], body[2]) + pad, Math.max(anchor[3], body[3]) + pad];
         // room for all of it from the start: every change of size makes GNOME lay the whole desktop out again
-        if (!all || need.some((v, i) => i < 2 ? v < all[i] : v > all[i])) {
-            const room = grow(this.open && this.target ? this.target : body, pad + 12 * s), old = all ?? need;
+        if (!all || this.snug || need.some((v, i) => i < 2 ? v < all[i] : v > all[i])) {
+            const room = this.snug ? need : grow(this.open && this.target ? this.target : body, pad + 12 * s);
+            const old = this.snug ? need : all ?? need;
             all = this._canvasBox = need.map((v, i) => Math.round(Math[i < 2 ? 'min' : 'max'](v, room[i], old[i])));
             // its parent fills the screen; a transformed position is NaN until that has been laid out
             const {x: px, y: py} = this.canvas.get_parent();
