@@ -2,7 +2,8 @@ import {ICONS, PODS, look, switchTo} from '../extensions/deskpods@local/icons.js
 import {sortDesktop, kinds} from '../extensions/deskpods@local/sort.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Spring, Motion, FAST, SLOW, BURST, FLINCH, advance} from '../extensions/deskpods@local/springs.js';
+import {Motion, FAST, BURST, FLINCH, advance} from '../extensions/deskpods@local/motion.js';
+import {Spring, SLOW} from '../extensions/deskpods@local/spring.js';
 import {capacity, reveal, layout} from '../extensions/deskpods@local/folds.js';
 import {seed, outline, region, web, thread, threadRegion} from '../extensions/deskpods@local/outline.js';
 import {shorten, add, remove, move, defaults, decode, encode, pod, handler, isFile, stem, badName, renamed, takeOut, putBack} from '../extensions/deskpods@local/store.js';

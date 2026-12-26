@@ -409,7 +409,7 @@ async function island(t) {
         engine._emit('arrived', [{runId: 1, tone: 'positive'}]);
         check(!acts(), 'a passing build does nothing');
         engine._emit('arrived', [{runId: 2, tone: 'negative'}]);
-        check(acts() === 'spike', 'a failing build (simulated) spikes');
+        check(await until(() => acts() === 'spike', 1500), 'a failing build (simulated) spikes');
         await until(() => !acts(), 3000);
     }
 

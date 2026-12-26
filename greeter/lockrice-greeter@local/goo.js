@@ -4,41 +4,10 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import {shaderEffect, effectPoint} from './shader.js';
+import {effectPoint, shaderEffect, shapes} from './shader.js';
+import {LIFE, Spring} from './spring.js';
 
-export const ISLAND = {stiffness: 155, damping: 18};   // Isle's size spring
-const SLOW = {stiffness: 60, damping: 11};             // the tendrils lag behind
 export const NOTCH = {width: 128, height: 28};          // Isle's closed island (CSS px)
-
-export class Spring {
-    constructor(value = 0, config = ISLAND) {
-        this.value = this.target = value;
-        this.speed = 0;
-        this.config = config;
-    }
-
-    reset(value) {
-        this.value = this.target = value;
-        this.speed = 0;
-    }
-
-    get settled() {
-        return Math.abs(this.value - this.target) < 0.25 && Math.abs(this.speed) < 2;
-    }
-
-    step(dt) {
-        for (let left = Math.min(dt, 0.1); left > 0 && !this.settled; left -= 1 / 240) {
-            const h = Math.min(left, 1 / 240);
-            this.speed += (-this.config.stiffness * (this.value - this.target) - this.config.damping * this.speed) * h;
-            this.value += this.speed * h;
-        }
-        if (this.settled) {
-            this.value = this.target;
-            this.speed = 0;
-        }
-        return this.settled;
-    }
-}
 
 const Goo = shaderEffect('Goo', {frame: 2, origin: 2, notch: 4, body: 4, goo: 4, look: 4}, `
     vec2 p = ${effectPoint('frame')} + origin;
@@ -70,17 +39,7 @@ const Goo = shaderEffect('Goo', {frame: 2, origin: 2, notch: 4, body: 4, goo: 4,
     float sheen = (1.0 - smoothstep(0.0, 26.0 * s, -d)) * fill * look.w;
     cogl_color_out = vec4(vec3(0.08) * rim + vec3(0.56, 0.85, 0.95) * sheen, fill);
 `, `
-    float box(vec2 p, vec4 r, float rad) {
-        vec2 c = (r.xy + r.zw) * 0.5;
-        vec2 h = (r.zw - r.xy) * 0.5;
-        rad = min(rad, min(h.x, h.y));
-        vec2 q = abs(p - c) - h + rad;
-        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
-    }
-    float smin(float a, float b, float k) {
-        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
-        return mix(b, a, h) - k * h * (1.0 - h);
-    }
+    ${shapes}
     // a strand hanging from a down to b: thick at both ends, pinched and writhing in the middle
     float strand(vec2 p, vec2 a, vec2 b, float r, float phase, float s, float life) {
         float t = clamp((p.y - a.y) / (b.y - a.y), 0.0, 1.0);
@@ -104,7 +63,7 @@ export class Scene {
         this._notch = [new Spring(NOTCH.width * scale), new Spring(NOTCH.height * scale)];
         this._radius = new Spring(14 * scale);
         this._body = [0, 1, 2, 3].map(() => new Spring());
-        this._life = new Spring(0, SLOW);
+        this._life = new Spring(0, LIFE);
         this._hasBody = false;
         this._time = 0;
         this._calmFor = 0;
@@ -171,6 +130,15 @@ export class Scene {
         }
     }
 
+    /** Flinches: a sudden pull up and in, and the springs bring it back. `power` 0 to 1. */
+    recoil(power) {
+        const s = this.scale * power;
+        [420, -520, -420, -760].forEach((speed, i) => (this._body[i].speed += speed * s));
+        this._notch[0].speed -= 620 * s;
+        this._notch[1].speed -= 380 * s;
+        this._life.speed += 3 * power;
+    }
+
     get bodyRect() {
         return this._hasBody ? this._body.map(spring => spring.target) : null;
     }
@@ -195,7 +163,7 @@ export class Scene {
         this._last = now;
         let moving = false;
         for (const spring of [...this._notch, this._radius, ...this._body, this._life])
-            moving = !spring.step(dt) || moving;
+            moving = !spring.step(dt * (this.hurry ?? 1)) || moving;
         // at rest it only breathes: fewer frames, slower still after a while
         this._calmFor = moving ? 0 : this._calmFor + dt;
         this._time += dt;

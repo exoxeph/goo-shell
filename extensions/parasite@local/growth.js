@@ -1,4 +1,4 @@
-// One goo body growing out of what summoned it, and swallowed back into it: the shape every part draws.
+// One goo body growing out of what summoned it, and swallowed back into it.
 // Two ways to join what it grows from:
 //  - inside: the anchor already sits in goo (blobbar's pills). The body starts in the anchor's middle, a little bud
 //    swells around it, and no hairline is drawn there, so the shapes join without a seam. Drawn under the anchor.
@@ -8,14 +8,15 @@
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {Goo, Spring, ISLAND, LIFE} from './goo.js';
-import {mood} from './mood.js';
+import {Goo} from './goo.js';
+import {ISLAND, LIFE, Spring} from './spring.js';
 
 const PILL = {width: 200, height: 32};   // where to hang from when Isle's island is not there
 
 export const NONE = [0, 0, 0, 0];
 export const grow = (r, by) => [r[0] - by, r[1] - by, r[2] + by, r[3] + by];
 export const area = r => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+export const validRect = rect => rect.length === 4 && rect.every(Number.isFinite) && rect[2] > rect[0] && rect[3] > rect[1];
 export const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /** An actor's rectangle on screen, or null when it is not there to measure. */
@@ -27,9 +28,12 @@ export function rectOf(actor) {
     return Number.isFinite(x) && Number.isFinite(y) && w > 1 && h > 1 ? [x, y, x + w, y + h] : null;
 }
 
+/** Isle's island on screen, whatever state it is in; undefined without Isle. */
+export const islandActor = () => Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+
 /** Isle's island (its shoulders left out), or a pill-sized spot in the middle of the top edge if it is not there. */
 export function islandRect(scale) {
-    const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+    const island = islandActor();
     const rect = island?.visible ? rectOf(island) : null;
     if (rect) {
         const shoulder = Math.max(0, island._shoulder?.value ?? 0);
@@ -41,9 +45,11 @@ export function islandRect(scale) {
 }
 
 export class Growth {
-    /** `inside`: see above. `place(canvas)`: puts the canvas where it belongs among the screen's pieces. */
-    constructor({inside, place}) {
+    /** `inside`: see above. `place(canvas)`: puts the canvas where it belongs among the screen's pieces. `mood`: `light` has no
+     * strands and no ripple, `hurry` is how much quicker than Isle it moves. */
+    constructor({inside, place, mood = {light: false, hurry: 1}}) {
         this.inside = inside;
+        this.mood = mood;
         this.rect = [0, 1, 2, 3].map(() => new Spring(0, ISLAND));
         this.life = new Spring(0, LIFE);
         this.open = this.shown = false;
@@ -72,7 +78,7 @@ export class Growth {
             this.rect.forEach((spring, i) => spring.reset(seed[i]));
             this.start = seed;
         }
-        this.life.reset(mood.light ? 0 : 1);
+        this.life.reset(this.mood.light ? 0 : 1);
         this.life.target = 0;
         if (!this.shown)
             this._canvasBox = null;
@@ -86,7 +92,7 @@ export class Growth {
             return;
         this.open = false;
         this.start = this.rect.map(s => s.value);
-        this.life.reset(mood.light ? 0 : 0.7);
+        this.life.reset(this.mood.light ? 0 : 0.7);
         this.life.target = 0;
     }
 
@@ -110,7 +116,7 @@ export class Growth {
                 if (still)
                     spring.reset(spring.target);
                 // the strands let go a little sooner than the body comes to rest, or they are what you wait for
-                moving = !spring.step(spring === this.life ? dt * Math.min(1.5, mood.hurry) : dt) || moving;
+                moving = !spring.step(spring === this.life ? dt * Math.min(1.5, this.mood.hurry) : dt) || moving;
             }
         }
         const body = this.rect.map(spring => spring.value);
@@ -123,6 +129,8 @@ export class Growth {
     }
 
     _draw(anchor, body, radius, s, time, left, grown) {
+        if (![...anchor, ...body].every(Number.isFinite))
+            return;
         const pad = 40 * s;
         let all = this._canvasBox;
         const need = [Math.min(anchor[0], body[0]) - pad, Math.min(anchor[1], body[1]) - pad,
@@ -131,7 +139,8 @@ export class Growth {
         if (!all || need.some((v, i) => i < 2 ? v < all[i] : v > all[i])) {
             const room = grow(this.open && this.target ? this.target : body, pad + 12 * s), old = all ?? need;
             all = this._canvasBox = need.map((v, i) => Math.round(Math[i < 2 ? 'min' : 'max'](v, room[i], old[i])));
-            const [px, py] = this.canvas.get_parent()?.get_transformed_position() ?? [0, 0];
+            // its parent fills the screen; a transformed position is NaN until that has been laid out
+            const {x: px, y: py} = this.canvas.get_parent();
             this.canvas.set_position(all[0] - px, all[1] - py);
             this.canvas.set_size(all[2] - all[0], all[3] - all[1]);
         }
@@ -150,7 +159,7 @@ export class Growth {
             root: this.inside ? NONE : local(this._root(anchor, s, left)),
             edge: this.inside ? [0, 0] : [(down ? anchor[3] : anchor[1]) - all[1], down ? 1 : -1],
             quiet: this.inside ? local(grow(anchor, 14 * s)) : NONE,
-            look: [corner, down ? 1 : -1, 22 * s, mood.light ? 0 : Math.min(1, speed / (900 * s) + life * 0.6)],
+            look: [corner, down ? 1 : -1, 22 * s, this.mood.light ? 0 : Math.min(1, speed / (900 * s) + life * 0.6)],
             goo: [Math.min(40, 14 + speed * 0.012) * s, life, time, s],
         });
         this.canvas.queue_redraw();
@@ -190,7 +199,7 @@ export class Growth {
         return to > from ? [mid - half, from, mid + half, to] : NONE;
     }
 
-    /** Tests only: puts the body `t` of the way from where it started to where it is going. */
+    /** Puts the body `t` of the way from where it started to where it is going. */
     freeze(t, anchor) {
         const goal = this.open ? this.target : anchor && this._seed(anchor);
         if (!goal || !this.start)

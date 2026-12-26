@@ -8,7 +8,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {shaderEffect, effectPoint} from './shader.js';
-import {ISLAND, GENTLE, Spring} from './spring.js';
+import {GENTLE, ISLAND, Spring} from './spring.js';
 import {Music} from './music.js';
 
 export const SLOTS = 6;     // drops the shader draws at once; one more app just appears

@@ -23,17 +23,22 @@ export default class Preferences extends ExtensionPreferences {
             group.add(row);
             settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
         }
-        const levels = ['off', 'subtle', 'full'];
-        const row = new Adw.ComboRow({title: 'Strength', subtitle: 'For Reactions and Living taskbar',
-            model: Gtk.StringList.new(['Off', 'Subtle', 'Full'])});
-        const show = () => (row.selected = levels.indexOf(settings.get_string('strength')));
-        show();
-        row.connect('notify::selected', () => settings.set_string('strength', levels[row.selected]));
-        const changed = settings.connect('changed::strength', show);
+        const changed = [];
+        for (const [key, title, subtitle, values] of [
+            ['strength', 'Strength', 'For Reactions and Living taskbar', ['off', 'subtle', 'full']],
+            ['speed', 'Speed', 'Everywhere. Light is fast, without strands, for slower computers', ['calm', 'normal', 'fast', 'light']],
+        ]) {
+            const row = new Adw.ComboRow({title, subtitle, model: Gtk.StringList.new(values.map(v => v[0].toUpperCase() + v.slice(1)))});
+            const show = () => (row.selected = values.indexOf(settings.get_string(key)));
+            show();
+            row.connect('notify::selected', () => settings.set_string(key, values[row.selected]));
+            changed.push(settings.connect(`changed::${key}`, show));
+            group.add(row);
+        }
         window.connect('close-request', () => {
-            settings.disconnect(changed);
+            for (const id of changed)
+                settings.disconnect(id);
             return false;
         });
-        group.add(row);
     }
 }

@@ -1,4 +1,4 @@
-// One goo body growing out of what summoned it, and swallowed back into it: the shape every part draws.
+// One goo body growing out of what summoned it, and swallowed back into it.
 // Two ways to join what it grows from:
 //  - inside: the anchor already sits in goo (blobbar's pills). The body starts in the anchor's middle, a little bud
 //    swells around it, and no hairline is drawn there, so the shapes join without a seam. Drawn under the anchor.
@@ -9,13 +9,14 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Goo} from './goo.js';
-import {Spring, ISLAND, LIFE, validRect} from './spring.js';
+import {ISLAND, LIFE, Spring} from './spring.js';
 
 const PILL = {width: 200, height: 32};   // where to hang from when Isle's island is not there
 
 export const NONE = [0, 0, 0, 0];
 export const grow = (r, by) => [r[0] - by, r[1] - by, r[2] + by, r[3] + by];
 export const area = r => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+export const validRect = rect => rect.length === 4 && rect.every(Number.isFinite) && rect[2] > rect[0] && rect[3] > rect[1];
 export const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 /** An actor's rectangle on screen, or null when it is not there to measure. */
@@ -44,9 +45,11 @@ export function islandRect(scale) {
 }
 
 export class Growth {
-    /** `inside`: see above. `place(canvas)`: puts the canvas where it belongs among the screen's pieces. */
-    constructor({inside, place}) {
+    /** `inside`: see above. `place(canvas)`: puts the canvas where it belongs among the screen's pieces. `mood`: `light` has no
+     * strands and no ripple, `hurry` is how much quicker than Isle it moves. */
+    constructor({inside, place, mood = {light: false, hurry: 1}}) {
         this.inside = inside;
+        this.mood = mood;
         this.rect = [0, 1, 2, 3].map(() => new Spring(0, ISLAND));
         this.life = new Spring(0, LIFE);
         this.open = this.shown = false;
@@ -75,8 +78,10 @@ export class Growth {
             this.rect.forEach((spring, i) => spring.reset(seed[i]));
             this.start = seed;
         }
-        this.life.reset(1);
+        this.life.reset(this.mood.light ? 0 : 1);
         this.life.target = 0;
+        if (!this.shown)
+            this._canvasBox = null;
         this.shown = true;
         this.canvas.show();
     }
@@ -87,7 +92,7 @@ export class Growth {
             return;
         this.open = false;
         this.start = this.rect.map(s => s.value);
-        this.life.reset(0.7);
+        this.life.reset(this.mood.light ? 0 : 0.7);
         this.life.target = 0;
     }
 
@@ -106,8 +111,13 @@ export class Growth {
         this.rect.forEach((spring, i) => (spring.target = goal[i]));
         let moving = false;
         if (!frozen) {
-            for (const spring of [...this.rect, this.life])
-                moving = !spring.step(dt) || moving;
+            const still = !St.Settings.get().enable_animations;
+            for (const spring of [...this.rect, this.life]) {
+                if (still)
+                    spring.reset(spring.target);
+                // the strands let go a little sooner than the body comes to rest, or they are what you wait for
+                moving = !spring.step(spring === this.life ? dt * Math.min(1.5, this.mood.hurry) : dt) || moving;
+            }
         }
         const body = this.rect.map(spring => spring.value);
         const grown = this.target ? Math.min(1, area(body) / Math.max(1, area(this.target))) : 0;
@@ -119,19 +129,21 @@ export class Growth {
     }
 
     _draw(anchor, body, radius, s, time, left, grown) {
-        if (!validRect(anchor) || !validRect(body) ||
-            ![radius, s, time, left, grown].every(Number.isFinite) || s <= 0)
+        if (![...anchor, ...body].every(Number.isFinite))
             return;
         const pad = 40 * s;
-        const all = [Math.min(anchor[0], body[0]) - pad, Math.min(anchor[1], body[1]) - pad,
-            Math.max(anchor[2], body[2]) + pad, Math.max(anchor[3], body[3]) + pad].map(Math.round);
-        // The screen is fixed at the monitor origin. A transformed position
-        // can be NaN before Clutter has allocated the new parent.
-        const {x: px, y: py} = this.canvas.get_parent();
-        if (![...all, px, py].every(Number.isFinite))
-            return;
-        this.canvas.set_position(all[0] - px, all[1] - py);
-        this.canvas.set_size(all[2] - all[0], all[3] - all[1]);
+        let all = this._canvasBox;
+        const need = [Math.min(anchor[0], body[0]) - pad, Math.min(anchor[1], body[1]) - pad,
+            Math.max(anchor[2], body[2]) + pad, Math.max(anchor[3], body[3]) + pad];
+        // room for all of it from the start: every change of size makes GNOME lay the whole desktop out again
+        if (!all || need.some((v, i) => i < 2 ? v < all[i] : v > all[i])) {
+            const room = grow(this.open && this.target ? this.target : body, pad + 12 * s), old = all ?? need;
+            all = this._canvasBox = need.map((v, i) => Math.round(Math[i < 2 ? 'min' : 'max'](v, room[i], old[i])));
+            // its parent fills the screen; a transformed position is NaN until that has been laid out
+            const {x: px, y: py} = this.canvas.get_parent();
+            this.canvas.set_position(all[0] - px, all[1] - py);
+            this.canvas.set_size(all[2] - all[0], all[3] - all[1]);
+        }
         const local = r => [r[0] - all[0], r[1] - all[1], r[2] - all[0], r[3] - all[1]];
         // a round blob while small, its own corners once it is there
         const roundest = Math.min(body[2] - body[0], body[3] - body[1]) / 2;
@@ -147,7 +159,7 @@ export class Growth {
             root: this.inside ? NONE : local(this._root(anchor, s, left)),
             edge: this.inside ? [0, 0] : [(down ? anchor[3] : anchor[1]) - all[1], down ? 1 : -1],
             quiet: this.inside ? local(grow(anchor, 14 * s)) : NONE,
-            look: [corner, down ? 1 : -1, 22 * s, Math.min(1, speed / (900 * s) + life * 0.6)],
+            look: [corner, down ? 1 : -1, 22 * s, this.mood.light ? 0 : Math.min(1, speed / (900 * s) + life * 0.6)],
             goo: [Math.min(40, 14 + speed * 0.012) * s, life, time, s],
         });
         this.canvas.queue_redraw();

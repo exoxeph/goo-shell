@@ -8,12 +8,12 @@ import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {GENTLE, ISLAND, Spring} from './goo.js';
 import {rectOf} from './growth.js';
 import {geometry} from './island.js';
-import {Limbs, islandActor} from './limb.js';
+import {Limbs, hangingIsland} from './limb.js';
 import {mood, setTired} from './mood.js';
 import {Part} from './part.js';
+import {GENTLE, ISLAND, Spring} from './spring.js';
 
 const ISLE = 'isle@zickrian.github.io';
 const LONELY = 4 * 60 * 1000;   // left alone this long: one breath
@@ -176,13 +176,11 @@ class Gulp {
         Object.assign(this, {island, from, radius, hold, faces, cargo, fit, name, t: 0, over});
         this.limbs = new Limbs(island, over);
         this.body = from.map(v => new Spring(v, ISLAND));
-        this.first = [from[2] - from[0], from[3] - from[1]];
         const group = Main.layoutManager.uiGroup;
         for (const actor of [cargo, ...faces].filter(Boolean)) {
             group.insert_child_above(actor, this.limbs.canvas);
             actor.connect('destroy', () => (actor._gone = true));
         }
-        this.top = null;
     }
 
     step(dt, s) {
@@ -225,7 +223,7 @@ class Gulp {
             // below the island's edge only, once what it covered there is gone
             tone: [this.over ? ease((t - 0.05) / 0.12) : 1, this.t, 0, 1]});
         if (this.cargo && !this.cargo._gone)
-            this.fit?.(this.cargo, b, this.first, cut((b[3] - y) / (30 * s)), s);
+            this.fit?.(this.cargo, b, cut((b[3] - y) / (30 * s)), s);
         return true;
     }
 
@@ -290,7 +288,7 @@ export class Reactions extends Part {
 
     /** The island, if a reaction may play now. */
     get _stage() {
-        return St.Settings.get().enable_animations && !Main.sessionMode.isLocked && this._clock ? islandActor() : null;
+        return St.Settings.get().enable_animations && !Main.sessionMode.isLocked && this._clock ? hangingIsland() : null;
     }
 
     _play(act) {
@@ -304,10 +302,14 @@ export class Reactions extends Part {
         this._try(() => act.destroy());
     }
 
+    // room for a bigger one: only strands reaching for a window stay
+    _clear() {
+        for (const act of [...this._acts].filter(a => a.name !== 'reach'))
+            this._end(act);
+    }
+
     _frame(step) {
-        const now = GLib.get_monotonic_time();
-        const dt = step ?? Math.min(0.05, (now - (this._last ?? now)) / 1e6) * mood.hurry;
-        this._last = now;
+        const dt = this._tick(step);
         let busy = false;
         for (const act of [...this._acts]) {
             const more = this._try(() => act.step(dt, this._scale));
@@ -603,10 +605,9 @@ export class Reactions extends Part {
         }
         const from = [box.x - box.width / 2, island.y, box.x + box.width / 2, box.y];
         const start = icon?.at;
-        for (const act of [...this._acts].filter(a => a.name !== 'reach'))
-            this._end(act);
+        this._clear();
         const act = new Gulp(island, from, {name: 'swallow', radius: box.radius, hold: 0.13, over: true, faces: [text], cargo,
-            fit: (actor, b, _first, left, s) => {
+            fit: (actor, b, left, s) => {
                 // from where it stood in the notification to the middle of what is left of it
                 const travel = ease((act.t - act.hold) / 0.2), size = icon.size * s;
                 const mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
@@ -614,10 +615,8 @@ export class Reactions extends Part {
                     start[1] + (mid[1] - size / 2 - start[1]) * travel);
                 const fits = Math.min(1, Math.min(b[2] - b[0], b[3] - b[1]) / (size * 1.35));
                 actor.set_scale(fits, fits);
-                actor.opacity = Math.round(255 * left);
                 // the picture of the whole row holds it too, until that has faded
-                if (act.t < act.hold)
-                    actor.opacity = Math.round(255 * ease(act.t / act.hold));
+                actor.opacity = Math.round(255 * (act.t < act.hold ? ease(act.t / act.hold) : left));
             }});
         mood.swallowing = true;
         act.onGone = () => (mood.swallowing = false);
@@ -673,10 +672,9 @@ export class Reactions extends Part {
         const cargo = new Clutter.Actor({clip_to_allocation: true, reactive: false});
         const picture = new Clutter.Actor({content});
         cargo.add_child(picture);
-        for (const act of [...this._acts].filter(a => a.name !== 'reach'))
-            this._end(act);
+        this._clear();
         const act = new Gulp(island, from, {name: 'carry', radius: 18 * s, hold: 0.12, over: false, cargo,
-            fit: (actor, b, _first, left) => {
+            fit: (actor, b, left) => {
                 const inset = Math.min(8 * s, (b[2] - b[0]) * 0.14, (b[3] - b[1]) * 0.14);
                 const [bw, bh] = [b[2] - b[0] - 2 * inset, b[3] - b[1] - 2 * inset];
                 if (bw < 2 || bh < 2) {

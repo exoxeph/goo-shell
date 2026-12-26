@@ -1,8 +1,8 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import {Signals} from '../signals.js';
-import {Growth, islandRect} from './growth.js';
-import {PourSpring, validRect} from './spring.js';
+import {Growth, islandRect, validRect} from './growth.js';
+import {Spring} from './spring.js';
 import {tempo} from '../tempo.js';
 
 export function pour(host, page, opening, done) {
@@ -18,7 +18,8 @@ export function pour(host, page, opening, done) {
     const target = page.targetRect?.(anchor) ?? [m.x, anchor[3], m.x + m.width, m.y + m.height];
     const start = page.progress ?? (opening ? 0 : 1);
     const end = opening ? 1 : 0;
-    const spring = new PourSpring();
+    const spring = new Spring(0, {stiffness: 484, damping: 42, eps: 0.01});
+    spring.target = 1;
     const clock = new Clutter.Timeline({actor, duration: 1000, repeat_count: -1});
     const warmup = new Signals();
     let growth;
@@ -45,11 +46,9 @@ export function pour(host, page, opening, done) {
         const dt = Math.min((now - last) / 1e6, 1 / 45);
         last = now;
         time += dt;
-        const p = start + (end - start) * spring.advance(dt, tempo.pace);
-        if (spring.settled)
+        if (spring.step(dt * tempo.pace))
             return finish();
-        if (!Number.isFinite(p))
-            return;
+        const p = start + (end - start) * Math.min(1, spring.value);
         if (!growth) {
             growth = new Growth({inside: false, place: canvas => actor.insert_child_below(canvas, page.wall)});
             growth.canvas.name = 'dashboard-goo';

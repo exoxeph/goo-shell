@@ -8,45 +8,15 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {shaderEffect, effectPoint} from './shader.js';
+import {effectPoint, shaderEffect, shapes} from './shader.js';
+import {LIFE, Spring} from './spring.js';
 import {Strength} from './strength.js';
 
-const ISLAND = {stiffness: 155, damping: 18};   // Isle's own size spring
-const SLOW = {stiffness: 60, damping: 11};      // the tendrils lag behind
 const RADIUS = 24;      // the same as launcher_window.rounding in Vicinae's settings
 const DROP = 40;        // CSS px between the island and the launcher, where the tendrils hang
 const PILL = {width: 128, height: 28};          // the notch, when Isle is not there to measure
 
 const isLauncher = w => /vicinae/i.test(w?.get_wm_class() ?? '') && !/settings|welcome/i.test(w.get_title() ?? '');
-
-class Spring {
-    constructor(config = ISLAND) {
-        this.value = this.target = this.speed = 0;
-        this.config = config;
-    }
-
-    reset(value) {
-        this.value = this.target = value;
-        this.speed = 0;
-    }
-
-    get settled() {
-        return Math.abs(this.value - this.target) < 0.25 && Math.abs(this.speed) < 2;
-    }
-
-    step(dt) {
-        for (let left = Math.min(dt, 0.1); left > 0 && !this.settled; left -= 1 / 240) {
-            const h = Math.min(left, 1 / 240);
-            this.speed += (-this.config.stiffness * (this.value - this.target) - this.config.damping * this.speed) * h;
-            this.value += this.speed * h;
-        }
-        if (this.settled) {
-            this.value = this.target;
-            this.speed = 0;
-        }
-        return this.settled;
-    }
-}
 
 const Goo = shaderEffect('Goo', {frame: 2, isl: 4, body: 4, goo: 4}, `
     vec2 p = ${effectPoint('frame')};
@@ -70,17 +40,7 @@ const Goo = shaderEffect('Goo', {frame: 2, isl: 4, body: 4, goo: 4}, `
     float rim = fill - clamp(0.5 - (d + 1.2 * s), 0.0, 1.0);
     cogl_color_out = vec4(vec3(0.08 * rim), fill);
 `, `
-    float box(vec2 p, vec4 r, float rad) {
-        vec2 c = (r.xy + r.zw) * 0.5;
-        vec2 h = (r.zw - r.xy) * 0.5;
-        rad = min(rad, min(h.x, h.y));
-        vec2 q = abs(p - c) - h + rad;
-        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
-    }
-    float smin(float a, float b, float k) {
-        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
-        return mix(b, a, h) - k * h * (1.0 - h);
-    }
+    ${shapes}
     // a strand hanging from a (above) down to b: thick at both ends, pinched and writhing in the middle
     float strand(vec2 p, vec2 a, vec2 b, float r, float phase, float s, float life) {
         float t = clamp((p.y - a.y) / (b.y - a.y), 0.0, 1.0);
@@ -101,7 +61,7 @@ export default class NotchLaunch {
         this._time = 0;
         this._strength = new Strength(Gio.File.new_for_uri(import.meta.url).get_parent());
         this._body = [0, 1, 2, 3].map(() => new Spring());
-        this._life = new Spring(SLOW);
+        this._life = new Spring(0, LIFE);
         this._open = false;
         // after Zorin's menu has claimed the key, so that ours is the one left
         this._claim = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {

@@ -4,10 +4,10 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {ISLAND, SLOW, Spring} from './goo.js';
 import {mood} from './mood.js';
 import {Part} from './part.js';
 import {effectPoint, shaderEffect} from './shader.js';
+import {ISLAND, SLOW, Spring} from './spring.js';
 
 // Sample the stretch between the moving lip and its trailing mass. As in Windows,
 // seeking backwards and stepping forward must give the same frame.
@@ -116,10 +116,6 @@ export class Island extends Part {
             this._settings.disconnect(this._changed);
         for (const state of this._items())
             this._remove(state);
-    }
-
-    _items() {
-        return this._states?.values() ?? [];
     }
 
     _watch(actor) {

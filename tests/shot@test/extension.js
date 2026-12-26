@@ -618,9 +618,11 @@ async function dashboard() {
             const content = child('dashboard-content');
             if (!canvas?.mapped || !canvas.opacity || !content || content.opacity === 255)
                 return;
-            const [x, y] = canvas.get_transformed_position();
-            const [w, h] = canvas.get_transformed_size().map(Math.round);
-            if (![x, y, canvas.x, canvas.y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
+            // the canvas has room for all of it from the start: the goo is what its shader draws in there
+            const body = canvas.get_effects()[0]._values.body ?? [];
+            const [x, y] = [canvas.x + body[0], canvas.y + body[1]];
+            const [w, h] = [body[2] - body[0], body[3] - body[1]].map(Math.round);
+            if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
                 invalid = true;
                 return;
             }
@@ -1330,7 +1332,7 @@ async function parasiteSwitches() {
             Gio.SettingsSchemaSource.get_default(), false).lookup('org.gnome.shell.extensions.parasite', false),
     });
     const check = (ok, text) => note(`${ok ? 'PASS' : 'FAIL'} ${text}`);
-    const all = ['menus', 'switcher', 'dialogs', 'windows', 'island'];
+    const all = ['menus', 'switcher', 'dialogs', 'windows', 'island', 'reactions'];
     function parts(label, off) {
         const expected = all.filter(key => key !== off);
         const names = P.partNames;
@@ -1822,6 +1824,16 @@ async function dialogs() {
         await shot(`r-${round}-closed`);
         note(`run dialog round ${round} goo-left=${P.shownCount}`);
     }
+    // one that GNOME throws away after its goo has already gone back up
+    const late = new ModalDialog.ModalDialog({destroyOnClose: false});
+    late.open();
+    await wait(1500);
+    late.close();
+    await wait(2500);
+    const kept = P._parts.find(p => p.name === 'dialogs')._states, before = kept.size;
+    late.destroy();
+    await wait(300);
+    note(`${kept.size === before - 1 ? 'PASS' : 'FAIL'} a dialog thrown away later is let go of (${before} to ${kept.size})`);
 }
 
 // what a click would land on, all along the top bar, against where each top-bar item is drawn

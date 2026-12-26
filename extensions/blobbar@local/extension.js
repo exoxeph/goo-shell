@@ -8,9 +8,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {shaderEffect, effectPoint} from './shader.js';
-import {ISLAND, GENTLE, SLOW, Spring} from './spring.js';
-import {Drains, Life, dropCode, dropFunctions, dropUniforms} from './life.js';
+import {effectPoint, shaderEffect, shapes} from './shader.js';
+import {GENTLE, ISLAND, LIFE, Spring} from './spring.js';
+import {Drains, Life, dropCode, dropFunctions, dropUniforms, rectOf} from './life.js';
 import {Strength} from './strength.js';
 
 const GAP = 2, PAD = 10, LIFT = 7, RAISE = 34;  // CSS px: pill inset, pill padding, hover swell, preview lift
@@ -45,17 +45,7 @@ const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev:
     float rim = fill - clamp(0.5 - (d + 1.2 * s), 0.0, 1.0);
     cogl_color_out = vec4(vec3(0.08 * rim), fill);
 `, `
-    float box(vec2 p, vec4 r, float rad) {
-        vec2 c = (r.xy + r.zw) * 0.5;
-        vec2 h = (r.zw - r.xy) * 0.5;
-        rad = min(rad, min(h.x, h.y));
-        vec2 q = abs(p - c) - h + rad;
-        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
-    }
-    float smin(float a, float b, float k) {
-        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
-        return mix(b, a, h) - k * h * (1.0 - h);
-    }
+    ${shapes}
     // a strand from a (below) up to b: thick at both ends, pinched and wobbling in the middle
     float strand(vec2 p, vec2 a, vec2 b, float r, float phase, float s, float life) {
         float t = clamp((a.y - p.y) / (a.y - b.y), 0.0, 1.0);
@@ -69,8 +59,6 @@ const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev:
     }
     ${dropFunctions}
 `);
-
-const goal_both = pills => pills.every(Boolean);
 
 export default class BlobBar extends Extension {
     enable() {
@@ -192,7 +180,7 @@ export default class BlobBar extends Extension {
             pills: [0, 1].map(() => ['x1', 'y1', 'x2', 'y2'].map(() => new Spring(0, ISLAND))),
             bump: {x1: new Spring(0, GENTLE), x2: new Spring(0, GENTLE), lift: new Spring(0, ISLAND)},
             prev: ['x1', 'y1', 'x2', 'y2'].map(() => new Spring(0, ISLAND)),
-            life: new Spring(0, SLOW),
+            life: new Spring(0, LIFE),
             open: false, shown: false, anchor: null, fresh: true, scale,
         };
 
@@ -311,14 +299,6 @@ export default class BlobBar extends Extension {
         });
     }
 
-    _rect(actor) {
-        if (!actor?.mapped)
-            return null;
-        const [x, y] = actor.get_transformed_position();
-        const [w, h] = actor.get_transformed_size();
-        return Number.isFinite(x) && w > 1 ? [x, y, x + w, y + h] : null;
-    }
-
     _wake() {
         if (this._clock && !this._clock.is_playing()) {
             this._last = GLib.get_monotonic_time();
@@ -361,7 +341,7 @@ export default class BlobBar extends Extension {
                 }
             }
         }
-        for (const panel of global.zorinTaskbar?.panels ?? []) {
+        for (const panel of panels) {
             if (panel.panel?.mapped && !this._bars.has(panel) && !this._refused?.has(panel) && this._fits(panel))
                 this._build(panel);
         }
@@ -379,7 +359,7 @@ export default class BlobBar extends Extension {
         const {panel, canvas} = bar;
         const scale = this._scale;
         const monitor = panel.monitor;
-        const row = this._rect(panel.panel);
+        const row = rectOf(panel.panel);
         canvas.visible = Boolean(row) && panel.panelBox.visible && !Main.overview.visible;
         if (!canvas.visible || !monitor)
             return;
@@ -412,16 +392,15 @@ export default class BlobBar extends Extension {
         };
         // a window down at the bar: the two pills reach for each other and melt into one bar, so no strip of
         // wallpaper shows between them; on a clear desktop they part again
-        if (this._windowAtBar(monitor, row[1]) && goal_both(bar.goal.pills)) {
+        if (this._windowAtBar(monitor, row[1]) && bar.goal.pills.every(Boolean)) {
             const mid = monitor.x + monitor.width / 2;
             bar.goal.pills = [[edgeL, y1, mid + 60 * scale, y2], [mid - 60 * scale, y1, edgeR, y2]];
-            bar.goal.merged = true;
         }
 
         const [px, py] = global.get_pointer();
         if (py >= row[1] && py <= row[3]) {
             for (const icon of panel.taskbar?._box?.get_children() ?? []) {
-                const r = this._rect(icon);
+                const r = rectOf(icon);
                 if (r && px >= r[0] && px <= r[2]) {
                     bar.goal.hover = [r[0] + 3 * scale, r[2] - 3 * scale];
                     break;
@@ -488,10 +467,10 @@ export default class BlobBar extends Extension {
 
         // the previews: out of the icon on tendrils, back into it when they close
         const shown = menu.opened && !bar.closing && menu.menu.visible && menu.visible;
-        const icon = this._rect(menu.currentAppIcon);
+        const icon = rectOf(menu.currentAppIcon);
         if (icon)
             bar.anchor = icon;
-        const inner = shown ? this._rect(menu.menu) : null;
+        const inner = shown ? rectOf(menu.menu) : null;
         // a black margin round the pictures, kept on screen
         const m = 8 * scale, edge = 2 * scale, mon = bar.panel.monitor;
         const target = inner && [Math.max(mon.x + edge, inner[0] - m), inner[1] - m,

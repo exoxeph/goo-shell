@@ -13,6 +13,19 @@ const FRAGMENT = Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT;
  * pixels larger than the actor, 2 of them before it (Clutter's `_clutter_actor_box_enlarge_for_effects`). */
 export const effectPoint = size => `(cogl_tex_coord_in[0].xy * (${size} + 3.0) - 2.0)`;
 
+/** GLSL for a box with round corners, and for two shapes melting into each other. */
+export const shapes = `float box(vec2 p, vec4 r, float rad) {
+        vec2 c = (r.xy + r.zw) * 0.5;
+        vec2 h = (r.zw - r.xy) * 0.5;
+        rad = min(rad, min(h.x, h.y));
+        vec2 q = abs(p - c) - h + rad;
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+    }
+    float smin(float a, float b, float k) {
+        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
+        return mix(b, a, h) - k * h * (1.0 - h);
+    }`;
+
 /** Sets the uniforms in `values` ({name: a number, or an array for a vec}) that changed; redraws if any did. */
 function setUniforms(effect, values) {
     let changed = false;

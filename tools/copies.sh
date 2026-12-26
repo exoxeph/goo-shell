@@ -13,6 +13,10 @@ while read -r first others; do
 done <<LIST
 parasite@local/shader.js blobbar@local/shader.js deskwidgets@local/dashboard/shader.js lockrice@local/shader.js notchlaunch@local/shader.js ../greeter/lockrice-greeter@local/shader.js
 blobbar@local/strength.js deskwidgets@local/strength.js lockrice@local/strength.js notchlaunch@local/strength.js
+parasite@local/spring.js blobbar@local/spring.js deskpods@local/spring.js deskwidgets@local/dashboard/spring.js lockrice@local/spring.js notchlaunch@local/spring.js ../greeter/lockrice-greeter@local/spring.js
+parasite@local/goo.js deskwidgets@local/dashboard/goo.js
+parasite@local/growth.js deskwidgets@local/dashboard/growth.js
+lockrice@local/goo.js ../greeter/lockrice-greeter@local/goo.js
 goocat@local/signals.js deskwidgets@local/signals.js
 lockrice@local/bot/bot.js ../greeter/lockrice-greeter@local/bot/bot.js
 lockrice@local/bot/botMascots.js ../greeter/lockrice-greeter@local/bot/botMascots.js

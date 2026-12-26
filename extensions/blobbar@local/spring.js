@@ -1,7 +1,8 @@
-// Isle's springs. `eps`: how near is near enough to stop (a quarter pixel, unless the scale is finer).
+// Isle's springs. `eps`: how near is near enough to stop: a quarter pixel, unless the scale is finer.
 export const ISLAND = {stiffness: 155, damping: 18};   // Isle's size spring: a little overshoot
 export const GENTLE = {stiffness: 155, damping: 25};   // Isle's radius spring: none
-export const SLOW = {stiffness: 60, damping: 11};      // the tendrils: lazier, so they lag and stretch
+export const SLOW = {stiffness: 60, damping: 11};      // lazier, so what it moves lags and stretches
+export const LIFE = {...SLOW, eps: 0.01};              // how alive the strands are, 0 to 1
 
 export class Spring {
     constructor(value = 0, config = ISLAND) {

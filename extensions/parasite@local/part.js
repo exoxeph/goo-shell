@@ -10,6 +10,12 @@ import St from 'gi://St';
 
 import {mood} from './mood.js';
 
+/** What hides a grey box whose place the goo takes. */
+export const CLEAR = 'background-color: transparent; box-shadow: none; border-color: transparent;';
+
+/** How opaque what the goo carries is: it shows once the body is most of the way there. */
+export const opacityAt = grown => Math.round(255 * Math.max(0, Math.min(1, (grown - 0.8) / 0.2)));
+
 export class Part {
     constructor(name, onFail) {
         this.name = name;
@@ -33,9 +39,9 @@ export class Part {
         this._clock = null;
     }
 
-    /** The items to draw; each part keeps its own. */
+    /** The items to draw: a Map's or a Set's, where a part keeps them. */
     _items() {
-        return [];
+        return this._states?.values() ?? [];
     }
 
     // anything going wrong: this part steps aside, and Zorin's own version shows again
@@ -56,10 +62,16 @@ export class Part {
         }
     }
 
-    _frame(step) {
+    // seconds of goo time since the last frame
+    _tick(step) {
         const now = GLib.get_monotonic_time();
         const dt = step ?? Math.min(0.05, (now - (this._last ?? now)) / 1e6) * mood.hurry;
         this._last = now;
+        return dt;
+    }
+
+    _frame(step) {
+        const dt = this._tick(step);
         this._time += dt;
         let busy = false;
         for (const item of [...this._items()]) {

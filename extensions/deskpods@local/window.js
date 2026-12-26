@@ -1,15 +1,15 @@
 import Gtk from 'gi://Gtk?version=4.0';
 import Gdk from 'gi://Gdk?version=4.0';
 import GLib from 'gi://GLib';
-import {Spring, Motion, LIFE, advance} from './springs.js';
+import {Motion, advance} from './motion.js';
+import {LIFE, Spring} from './spring.js';
 import {capacity, reveal, clamp, pitch, layout} from './folds.js';
 import {Skin, Panel, style} from './skin.js';
-import {Source} from './sources.js';
+import {Source, open} from './sources.js';
 import {move} from './store.js';
 import {grid, line, fileTarget} from './grid.js';
 import {editor} from './menu.js';
 import {entryMenu} from './entries.js';
-import {open} from './sources.js';
 
 const later = (ms, fn) => GLib.timeout_add(0, ms, () => {
     fn();

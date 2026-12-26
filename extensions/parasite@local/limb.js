@@ -4,8 +4,8 @@
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {rectOf} from './growth.js';
-import {effectPoint, shaderEffect} from './shader.js';
+import {islandActor, rectOf} from './growth.js';
+import {effectPoint, shaderEffect, shapes} from './shader.js';
 
 // root: the island's flat edge (x1, y, x2) and scale; swell: x, half width, depth, sharpness; body: a rounded box;
 // look: its corner, neck half width, melt, ripple; tip: where a strand ends, and how thick; tone: edge cut on (1/0),
@@ -56,17 +56,7 @@ const Limb = shaderEffect('Limb', {frame: 2, root: 4, swell: 4, body: 4, look: 4
     rim *= smoothstep(1.0 * s, 5.0 * s, p.y - edge);
     cogl_color_out = vec4(vec3(0.08 * max(rim, 0.0)), fill) * tone.w;
 `, `
-    float box(vec2 p, vec4 r, float rad) {
-        vec2 c = (r.xy + r.zw) * 0.5;
-        vec2 h = (r.zw - r.xy) * 0.5;
-        rad = min(rad, min(h.x, h.y));
-        vec2 q = abs(p - c) - h + rad;
-        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
-    }
-    float smin(float a, float b, float k) {
-        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
-        return mix(b, a, h) - k * h * (1.0 - h);
-    }
+    ${shapes}
     float reach(vec2 p, vec3 tip, float i, float cx, float edge, float s) {
         if (tip.z < 0.1) return 1e5;
         float from = cx + (i - 1.0) * (root.z - root.x) * 0.24;
@@ -86,8 +76,8 @@ export const NOTHING = {swell: [0, 1, 0, 0], body: [0, 0, 0, 0], look: [0, 0, 1,
     tip2: [0, 0, 0], tone: [1, 0, 0, 1]};
 
 /** Isle's island when it hangs from the top edge and is fully there, else null: reactions need it. */
-export function islandActor() {
-    const actor = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+export function hangingIsland() {
+    const actor = islandActor();
     return actor?.mapped && actor.opacity === 255 && actor._pillGap === null && rectOf(actor) ? actor : null;
 }
 

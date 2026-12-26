@@ -19,12 +19,11 @@ export default class Parasite extends Extension {
         this._parts = [];
         this._settings = this.getSettings();
         this._signals = [];
-        const strength = () => setStrength(this._settings.get_string('strength'));
-        strength();
-        this._signals.push(this._settings.connect('changed::strength', strength));
-        const speed = () => setSpeed(this._settings.get_string('speed'));
-        speed();
-        this._signals.push(this._settings.connect('changed::speed', speed));
+        for (const [key, set] of [['strength', setStrength], ['speed', setSpeed]]) {
+            const read = () => set(this._settings.get_string(key));
+            read();
+            this._signals.push(this._settings.connect(`changed::${key}`, read));
+        }
         for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
@@ -42,11 +41,11 @@ export default class Parasite extends Extension {
         if (!this._on)
             return;
         this._on = false;
-        for (const id of this._signals ?? [])
+        for (const id of this._signals)
             this._settings.disconnect(id);
         this._signals = [];
         this._settings = null;
-        for (const part of this._parts ?? [])
+        for (const part of this._parts)
             this._quietly(() => part.disable());
         this._parts = [];
         delete globalThis.__parasiteTest;

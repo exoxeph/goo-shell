@@ -1,10 +1,10 @@
-// The goo every part draws with: Isle's springs, and one shader for a body growing out of what opened it, joined to
-// it by wobbling strands. Same shapes and hairline as blobbar, so the two read as one creature.
-import {shaderEffect, effectPoint} from './shader.js';
+// One shader for a body growing out of what opened it, joined to it by wobbling strands. Same shapes and
+// hairline as the taskbar's, so the two read as one creature.
+import {effectPoint, shaderEffect, shapes} from './shader.js';
 
 // body: the menu's box; bud: what opened it; neck: the waist joining the two; root: the button's flat edge;
-// edge: the button's edge, which the goo never crosses; look.w: ripple (0 = still); quiet: where other goo already is (no hairline drawn there, so the
-// two shapes join without a seam); look: corner radius, strand count side (+1 down, -1 up, 0 none), melt, unused;
+// edge: the button's edge, which the goo never crosses; quiet: where other goo already is (no hairline drawn there, so the
+// two shapes join without a seam); look: corner radius, strand count side (+1 down, -1 up, 0 none), melt, ripple;
 // goo: melt radius, strand life, time, scale
 export const Goo = shaderEffect('Goo', {frame: 2, body: 4, bud: 4, neck: 4, root: 4, edge: 2, quiet: 4, look: 4, goo: 4}, `
     vec2 p = ${effectPoint('frame')};
@@ -41,17 +41,7 @@ export const Goo = shaderEffect('Goo', {frame: 2, body: 4, bud: 4, neck: 4, root
     if (quiet.z > quiet.x && box(p, quiet, (quiet.w - quiet.y) * 0.5) < 0.0) rim = 0.0;
     cogl_color_out = vec4(vec3(0.08 * rim), fill);
 `, `
-    float box(vec2 p, vec4 r, float rad) {
-        vec2 c = (r.xy + r.zw) * 0.5;
-        vec2 h = (r.zw - r.xy) * 0.5;
-        rad = min(rad, min(h.x, h.y));
-        vec2 q = abs(p - c) - h + rad;
-        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
-    }
-    float smin(float a, float b, float k) {
-        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
-        return mix(b, a, h) - k * h * (1.0 - h);
-    }
+    ${shapes}
     // the neck: full width where it joins at either end, pinched in the middle, so a long hang reads as stretched goo
     // rather than a pole (a short neck is mostly ends, and hardly changes)
     float column(vec2 p, vec4 r) {
