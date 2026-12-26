@@ -3,6 +3,7 @@
 /* the top-bar badge */
 .cp-badge-box { spacing: 5px; }
 .cp-badge-icon { icon-size: 16px; }
+/* both tones */
 .cp-badge-count {
     font-family: Inter, sans-serif;
     font-size: 11px;
@@ -166,6 +167,7 @@
 .cp-text-grey { color: #a1a1aa; }
 .cp-dot { width: 8px; height: 8px; border-radius: 99px; }
 .cp-dot-green { background-color: #22c55e; }
+/* both tones */
 .cp-dot-amber { background-color: #f59e0b; }
 .cp-dot-red { background-color: #ef4444; }
 .cp-dot-blue { background-color: #3b82f6; }
@@ -181,12 +183,15 @@
     font-weight: 600;
 }
 .cp-button:hover { background-color: #2a2a2e; }
+/* both tones */
 .cp-button-primary { background-color: #2563eb; color: white; }
+/* both tones */
 .cp-button-primary:hover { background-color: #3b82f6; }
 .cp-button-warn { background-color: #3a2e0b; color: #facc15; }
 .cp-button-warn:hover { background-color: #4a3b0e; }
 .cp-chips { spacing: 6px; }
 .cp-chip { padding: 5px 13px; font-size: 12px; background-color: #141416; color: #a1a1aa; }
+/* both tones */
 .cp-chip-on, .cp-chip-on:hover { background-color: #2563eb; color: white; }
 
 /* list rows */
@@ -201,6 +206,7 @@
 .cp-item-bar { width: 3px; border-radius: 3px; margin: 2px 0 2px 8px; }
 .cp-bar-blue { background-color: #3b82f6; }
 .cp-bar-red { background-color: #ef4444; }
+/* both tones */
 .cp-bar-amber { background-color: #f59e0b; }
 .cp-bar-green { background-color: #22c55e; }
 .cp-bar-grey { background-color: #3f3f46; }
@@ -342,6 +348,7 @@
 .cp-repo-other-more { font-size: 11.5px; color: #71717a; padding: 2px 4px; }
 .cp-folder-icon { color: #a1a1aa; }
 .cp-legend-row { spacing: 9px; }
+/* both tones */
 .cp-badge-local { background-color: #b91c1c; }
 
 .cp-entry, .cp-entry:focus {
@@ -355,3 +362,26 @@
 .cp-entry:focus { border-color: #60a5fa; }
 .cp-message { border-top: 1px solid #303035; padding-top: 12px; spacing: 6px; }
 .cp-entry StLabel.hint-text { color: #8b8b93; }
+
+/* light theme only: where plain turning leaves amber muddy or small text too faint */
+/* both tones */
+.cp-light .cp-dim-small, .cp-light .cp-item-time, .cp-light .cp-divider, .cp-light .cp-footer-text,
+.cp-light .cp-commit-hash, .cp-light .cp-branch-hint, .cp-light .cp-who-where, .cp-light .cp-bigstat-caption, .cp-light .cp-repo-other-more { color: #6b6b74; }
+/* both tones */
+.cp-light .cp-divider-accent { color: #2563eb; }
+/* both tones */
+.cp-light .cp-text-amber { color: #92500a; }
+/* both tones */
+.cp-light .cp-pill-amber, .cp-light .cp-pill-yellow, .cp-light .cp-tile-amber, .cp-light .cp-button-warn { background-color: #fde9b0; color: #854d0e; }
+/* both tones */
+.cp-light .cp-button-warn:hover { background-color: #fcdd87; }
+/* both tones */
+.cp-light .cp-banner-amber, .cp-light .cp-error-line { background-color: #fef3d3; }
+/* both tones */
+.cp-light .cp-pill-green, .cp-light .cp-tile-green { color: #166534; }
+/* both tones */
+.cp-light .cp-pill-teal { color: #115e59; }
+/* both tones */
+.cp-light .cp-pill-blue, .cp-light .cp-tile-blue { color: #1d4ed8; }
+/* both tones */
+.cp-light .cp-picker { background-color: #ffffff; }

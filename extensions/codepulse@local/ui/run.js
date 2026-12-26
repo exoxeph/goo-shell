@@ -5,6 +5,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {excerpt, failed, failedFirst, screenPrivacy} from '../lib/details.mjs';
 import {boardButton} from './board.js';
 import {Page, button, line} from './page.js';
+import {ink} from '../tone.js';
 import * as W from './widgets.js';
 
 // Shell versions expose different indicators. Absence of evidence is unknown.
@@ -103,7 +104,7 @@ export class RunPage extends Page {
             });
             const markup = this.log.split('\n').map(row => {
                 const safe = GLib.markup_escape_text(row, -1);
-                return row.includes('##[error]') ? '<span foreground="#f87171">' + safe + '</span>' : safe;
+                return row.includes('##[error]') ? `<span foreground="${ink('#f87171')}">${safe}</span>` : safe;
             });
             line(this.panel, '', 'cp-mono').clutter_text.set_markup('\u200b' + markup.join('\n'));
             this.scrollToLog();

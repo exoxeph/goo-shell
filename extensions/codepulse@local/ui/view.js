@@ -13,6 +13,7 @@ import {TreeTab} from './tree.js';
 import {IssuePage} from './page.js';
 import {PullPage} from './pull.js';
 import {RunPage} from './run.js';
+import {ink, isLight} from '../tone.js';
 import * as W from './widgets.js';
 
 export const TABS = [
@@ -28,7 +29,7 @@ export class FullView {
         this.ctx = Object.assign(ctx, {view: this, openPage: item => this.openPage(item), rerender: what => this.queue(what)});
         this.tab = 'inbox';
         this.tabs = new Map(TABS.map(([id, , Cls]) => [id, new Cls(this.ctx)]));
-        this.actor = W.vbox('cp-view', {x_expand: true, y_expand: true});
+        this.actor = W.vbox(`cp-view ${isLight() ? 'cp-light' : ''}`, {x_expand: true, y_expand: true});
         this._header = W.box('cp-header', {x_expand: true});
         this._strip = W.box('cp-tabs', {x_expand: true});
         this._content = new St.Bin({style_class: 'cp-content', x_expand: true, y_expand: true,
@@ -169,12 +170,12 @@ export class FullView {
             if (branch) {
                 // "on <branch>" in blue like the mock-up
                 sub.clutter_text.set_markup(GLib.markup_escape_text(subtitle, -1)
-                    .replace(`on ${GLib.markup_escape_text(branch, -1)}`, `on <span foreground="#60a5fa" weight="bold">${GLib.markup_escape_text(branch, -1)}</span>`));
+                    .replace(`on ${GLib.markup_escape_text(branch, -1)}`, `on <span foreground="${ink('#60a5fa')}" weight="bold">${GLib.markup_escape_text(branch, -1)}</span>`));
             }
         } else if ((v && needs) || push) {
             sub.clutter_text.set_markup(GLib.markup_escape_text(subtitle, -1)
-                .replace(/(\d+ needs? you)/, '<span foreground="#60a5fa" weight="bold">$1</span>')
-                .replace(/(\d+ repos? to push)/, '<span foreground="#f87171" weight="bold">$1</span>'));
+                .replace(/(\d+ needs? you)/, `<span foreground="${ink('#60a5fa')}" weight="bold">$1</span>`)
+                .replace(/(\d+ repos? to push)/, `<span foreground="${ink('#f87171')}" weight="bold">$1</span>`));
         }
         text.add_child(sub);
         this._header.add_child(text);

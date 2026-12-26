@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {shaderEffect} from '../shader.js';
 
 const Turned = shaderEffect('Turned', {}, '', '', () => true);
-const PICTURES = ['isle-art', 'ih-wall', 'ih-accent-dot', 'goo-swatch', 'today'];     // style classes; today is white on red in Isle's calendar
+const PICTURES = ['isle-art', 'ih-wall', 'ih-accent-dot', 'goo-swatch', 'today', 'cp-badge-count'];   // style classes; filled badges are like pictures
 
 const symbolic = icon => icon instanceof Gio.ThemedIcon ? icon.get_names().some(name => name.endsWith('-symbolic'))
     : icon instanceof Gio.FileIcon ? /symbolic|\.svg$/.test(icon.get_file().get_uri()) : icon instanceof Gio.EmblemedIcon && symbolic(icon.get_icon());

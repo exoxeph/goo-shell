@@ -6,6 +6,7 @@ import * as Fmt from '../lib/format.js';
 import {widgets, boardButton} from './board.js';
 import {timeline, blockers, hunks, reviewers, reviewState} from '../lib/details.mjs';
 import {Page, button, entry, line, web} from './page.js';
+import {ink} from '../tone.js';
 import * as W from './widgets.js';
 
 async function markdown() {
@@ -162,7 +163,7 @@ export class PullPage extends Page {
                 card.add_child(diff);
                 button(row, f.filename, () => {
                     if (diff.get_n_children()) return W.clearChildren(diff);
-                    for (const markup of hunks(f.patch))
+                    for (const markup of hunks(f.patch, ink))
                         line(diff, '', 'cp-mono').clutter_text.set_markup('\u200b' + markup);
                 });
             }

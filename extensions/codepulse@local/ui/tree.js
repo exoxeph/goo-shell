@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 import {expand, initials} from '../git.js';
 import {severity} from '../local.js';
+import {ink} from '../tone.js';
 import * as W from './widgets.js';
 
 const SEVERITY_BAR = {4: 'red', 3: 'amber', 2: 'blue', 1: 'grey', 0: 'green', [-1]: 'grey'};
@@ -20,7 +21,7 @@ function laneX(col) {
 }
 
 function laneColor(index) {
-    return W.LANE_COLORS[index % W.LANE_COLORS.length];
+    return ink(W.LANE_COLORS[index % W.LANE_COLORS.length]);
 }
 
 function laneTone(index) {
@@ -80,7 +81,7 @@ function graph(commits, lanes) {
             const cx = laneX(c.col), cy = y(i);
             const color = W.rgba(laneColor(c.color));
             if (c.merge || c.head) {
-                cr.setSourceRGBA(0.04, 0.04, 0.05, 1);
+                cr.setSourceRGBA(...ink([0.04, 0.04, 0.05, 1]));
                 cr.arc(cx, cy, c.head ? 8 : 6.5, 0, 2 * Math.PI);
                 cr.fill();
                 cr.setSourceRGBA(...color);
@@ -501,14 +502,14 @@ export class TreeTab {
             // "up to date" is only as fresh as the last fetch
             const state = b.state === 'up to date' && !t.checkedAt ? 'matches last fetch' : b.state;
             extras.push(W.pill(state, b.tone === 'good' ? 'green' : b.tone === 'warn' ? 'amber' : 'grey'));
-            const dot = colorOf.get(b.name) ?? (b.current ? W.LANE_COLORS[0] : ['main', 'master'].includes(b.name) ? '#4ade80' : '#71717a');
+            const dot = colorOf.get(b.name) ?? ink(b.current ? W.LANE_COLORS[0] : ['main', 'master'].includes(b.name) ? '#4ade80' : '#71717a');
             list.add_child(branchRow(dot, b.name, extras, W.ago(b.age), b.hint));
         }
         if (t.stale.length) {
             const names = t.stale.slice(0, 2).map(b => b.name).join(' · ') + (t.stale.length > 2 ? ` · +${t.stale.length - 2}` : '');
             const months = a => Math.floor(a / 86400 / 30);
             const lo = months(t.stale[0].age), hi = months(t.stale[t.stale.length - 1].age);
-            list.add_child(branchRow('#52525b', names, [W.pill('old', 'grey')],
+            list.add_child(branchRow(ink('#52525b'), names, [W.pill('old', 'grey')],
                 lo === hi ? `${lo} months` : `${lo}–${hi} months`, 'stale'));
         }
         br.add_child(W.scroll(list, 'cp-scroll cp-branch-scroll'));
@@ -524,7 +525,7 @@ export class TreeTab {
                 const n = pushes.data.length, gap = 6, bw = (w - gap * (n - 1)) / n;
                 pushes.data.forEach((d, i) => {
                     const bh = d.count ? 8 + (h - 8) * d.count / max : 4;
-                    cr.setSourceRGBA(...W.rgba(d.count ? '#60a5fa' : '#27272a'));
+                    cr.setSourceRGBA(...W.rgba(ink(d.count ? '#60a5fa' : '#27272a')));
                     W.roundRect(cr, i * (bw + gap), h - bh, bw, bh, 3);
                     cr.fill();
                 });

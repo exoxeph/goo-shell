@@ -30,13 +30,14 @@ export function blockers(pr, checks, reviews) {
     return reasons;
 }
 
-export function hunks(patch) {
+// `ink` turns the colours for the light theme: only these, never a colour written in the patch
+export function hunks(patch, ink = colour => colour) {
     if (!patch) return [];
     return patch.split(/\n(?=@@ )/).map(hunk => hunk.split('\n').map(line => {
         const safe = line.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
             .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
         const color = {'+': '#4ade80', '-': '#f87171', '@': '#60a5fa'}[line[0]];
-        return color ? `<span foreground="${color}">${safe}</span>` : safe;
+        return color ? `<span foreground="${ink(color)}">${safe}</span>` : safe;
     }).join('\n'));
 }
 
