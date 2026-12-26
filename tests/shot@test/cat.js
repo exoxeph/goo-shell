@@ -238,9 +238,16 @@ export async function catlock({note, wait, shot}) {
         await wait(250);
     GLib.source_remove(T.cat._blink);
     T.cat._blink = 0;
-    const before = T.cat.figure.drawn;
+    const before = T.cat.figure.drawn, spot = () => `${Math.round(T.cat._x)} of ${JSON.stringify(T.cat._home.measure().taken.map(t => t.map(Math.round)))}`, was = spot();
     await wait(15000);
+    note(`info it sat at ${was}, now at ${spot()}`);
     check(T.cat.figure.drawn === before && !T.cat.figure.busy, `nothing drawn in 15 s of sitting (${T.cat.figure.drawn - before})`);
+    T._settings.set_boolean('you', false);
+    T.tell('back');
+    check(!T.cat.perch.move && !T.minds('you'), 'its You switch off: no greeting, and others may do it');
+    T._settings.set_boolean('you', true);
+    T.tell('back');
+    check(!!T.cat.perch.move && T.minds('you'), 'and on: it greets');
     const ext = Main.extensionManager;
     ext.disableExtension('goocat@local');
     const there = () => Main.layoutManager.uiGroup.get_children().some(a => a.name === 'gooCat');

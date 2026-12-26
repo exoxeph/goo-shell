@@ -3,7 +3,7 @@ import {readFileSync, existsSync} from 'node:fs';
 import test from 'node:test';
 import {arrival} from '../extensions/goo-shell@local/arrival.js';
 import {isNewer} from '../extensions/goo-shell@local/versions.js';
-import {NEWS, newsSince} from '../extensions/goo-shell@local/whatsnew.js';
+import {NEWS, newsSince, turnsOn} from '../extensions/goo-shell@local/whatsnew.js';
 import {place} from '../extensions/goo-shell@local/tools/placing.js';
 
 const at = over => arrival({firstRun: false, tourDue: false, login: true, seen: '0.0.3', running: '0.0.3', sheetSeen: true, ...over});
@@ -40,6 +40,12 @@ test('the version in this tree has news, and it names add-ons that are here', ()
         assert.ok(title.length < 40 && line.length < 120, title);
         assert.ok(!turnOn || existsSync(new URL(`../extensions/${turnOn}`, import.meta.url)), turnOn);
     }
+});
+test('an update switches the new add-on on, unless it was switched off by hand', () => {
+    const items = [{title: 'a'}, {title: 'b', turnOn: 'cat@x'}];
+    assert.deepEqual(turnsOn(items, {enabled: [], disabled: []}), ['cat@x']);
+    assert.deepEqual(turnsOn(items, {enabled: ['cat@x'], disabled: []}), []);
+    assert.deepEqual(turnsOn(items, {enabled: [], disabled: ['cat@x']}), []);
 });
 test('a step the news names is in the tour', () => {
     const tour = readFileSync(new URL('../extensions/goo-shell@local/tools/steps.js', import.meta.url), 'utf8');

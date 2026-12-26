@@ -95,17 +95,19 @@ export async function guidenews({note, wait, shot}) {
     const [, y1, , y2] = rectOf(T.news._actor.get_first_child());
     check(y1 > 0 && y2 < global.stage.height, 'it fits');
     check(S.get_string('seen-version') === T._extension.metadata['version-name'], 'noted as seen');
-    const on = button(T.news._actor, 'Turn on');
-    check(!!on, 'it offers the cat');
-    await click(on);
-    check(await until(wait, () => Main.extensionManager.lookup('goocat@local').state === 1, 20), 'which switches it on');
+    const cat = on => until(wait, () => Main.extensionManager.lookup('goocat@local').state === (on ? 1 : 2), 20);
+    check(await cat(true), 'the update switched the new cat on');
+    await click(button(T.news._actor, 'Turn off'));
+    check(await cat(false) && await until(wait, () => button(T.news._actor, 'Turn on'), 4), 'one click switches it off');
+    await click(button(T.news._actor, 'Turn on'));
+    check(await cat(true), 'and another on again');
     await key(Clutter.KEY_Escape);
     await wait(500);
     check(!T.news._actor && !Main.modalCount, 'Esc closes it and frees the keyboard');
     // again from the settings
     check(T.run('news') && !!T.news._actor, 'shown again on request');
     await wait(400);
-    check(!button(T.news._actor, 'Turn on'), 'the cat is on now: nothing to offer');
+    check(!button(T.news._actor, 'Turn on') && !!button(T.news._actor, 'Turn off'), 'it knows that the cat is on');
     await click(button(T.news._actor, 'Show me'));
     check(await until(wait, () => T.tour._actor, 12), 'Show me starts a tour');
     check(T.tour._steps.map(s => s.id).join() === (Main.extensionManager.lookup('deskpods@local')?.state === 1 ? 'widgets,pods,cat,keys' : 'widgets,cat,keys'), `of the new things only (${T.tour._steps.map(s => s.id)})`);

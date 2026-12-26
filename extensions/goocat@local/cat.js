@@ -13,6 +13,8 @@ import {Perch} from './perch.js';
 import {Signals} from './signals.js';
 import {gapOf, place} from './spot.js';
 
+const AIR = 20;         // css px beside it: what grows there takes some (GNOME's clock, 16 for its dot) before it has to move
+
 export class TaskbarCat {
     _signals = new Signals();
     _why = new Set(['starting']);
@@ -122,7 +124,7 @@ export class TaskbarCat {
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const unit = Math.max(0.46, Math.min(0.72, (bar.bottom - bar.top) / scale * 0.0142)) * scale;
         const here = this._x !== null && this.perch.held !== 'gone';
-        this._want = place(gapOf(bar.taken, bar.from, bar.to, 56 * unit * 1.35 + 32 * scale), 56 * unit, 16 * scale, here ? this._x : null);
+        this._want = place(gapOf(bar.taken, bar.from, bar.to, 56 * unit * 1.35 + 2 * AIR * scale), 56 * unit, AIR * scale, here ? this._x : null);
         this._bar = bar;
         this.floor = Math.round(bar.bottom - 6 * scale);
         this._dress(unit);

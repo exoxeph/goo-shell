@@ -241,6 +241,14 @@ export async function yarnaway({note, wait, shot}) {
     await wait(2500);
     check(T.cat.available, 'the cat is home');
     check(await out(), 'out again');
+    T._settings.set_boolean('yarn', false);
+    await wait(2500);
+    check(!guest() && !!ball() && T.cat.available, 'its Yarn switch off: it goes home');
+    await throwTo(middle(ball()), [area.x + area.width / 2 + 100, area.y + area.height * 0.6]);
+    await wait(2500);
+    check(!guest() && T.cat.available, 'and stays there when the ball is thrown');
+    T._settings.set_boolean('yarn', true);
+    check(await out(), 'its Yarn switch on: out again');
     Main.extensionManager.disableExtension('goocat@local');
     await wait(1500);
     check(!guest() && !!ball(), 'the cat switched off: it is gone, the ball stays');

@@ -40,7 +40,7 @@ export class Senses {
         ];
         const bind = () => this._try(() => this._bind());
         this._signals.on(Main.extensionManager, 'extension-state-changed', (_, ext) => this._others.some(([uuid]) => uuid === ext.uuid) && bind());
-        for (const key of ['laptop', 'coding', 'reminders'])
+        for (const key of ['laptop', 'coding', 'reminders', 'you'])
             this._signals.on(settings, `changed::${key}`, () => {
                 if (key === 'laptop' && !settings.get_boolean(key))
                     ['hot', 'warm', 'low', 'offline'].forEach(state => set(state, null));
@@ -223,7 +223,7 @@ export class Senses {
     _clock() {
         const look = () => {
             const now = new Date(), hour = now.getHours() + now.getMinutes() / 60, late = hour >= LATE[0] || hour < LATE[1];
-            this._set('late', late ? 'It is late' : null);
+            this._set('late', late && this._wants('you') ? 'It is late' : null);
             const next = late ? LATE[1] : LATE[0];
             this._after('clock', (((next - hour + 24) % 24) || 24) * 3600 + 30, look);
         };

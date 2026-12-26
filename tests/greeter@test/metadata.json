@@ -1,0 +1,1 @@
+{"uuid":"greeter@test","name":"Login screen checks","description":"Run by tests/greeter.sh in a hidden login screen","shell-version":["46","47","48","49","50","51"],"session-modes":["gdm"]}

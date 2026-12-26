@@ -54,6 +54,8 @@ const GROUPS = [
             ['laptop', 'Laptop', 'Heat, battery and Wi-Fi', 'computer'],
             ['coding', 'Code', 'Builds, reviews and pull requests', 'utilities-terminal'],
             ['reminders', 'Boards', 'Cards that are due, and cards you finish', 'object-select'],
+            ['you', 'You', 'A stretch when you come back or need a break, drowsy at night', 'avatar-default'],
+            ['yarn', 'Yarn', 'Comes out to play when you throw the ball', 'applications-games'],
             ['wallpaper-eyes', 'Eyes like the wallpaper', 'The wallpaper’s colour instead of white', 'preferences-desktop-wallpaper'],
             ['in-pictures', 'Show it in screenshots', 'It is also in recordings and shared screens then', 'camera-photo'],
         ]],

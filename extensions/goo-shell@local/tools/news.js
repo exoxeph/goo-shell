@@ -81,19 +81,20 @@ export class News {
         this._rows.push({row, words, text});
         const act = (label, work) => row.add_child(button(label, work, 'goo-button', {y_align: Clutter.ActorAlign.CENTER}));
         const ext = turnOn && Main.extensionManager.lookup(turnOn);
-        if (ext && ext.state !== 1) {
-            act('Turn on', b => {
-                b.label = 'Starting…';
+        if (ext) {
+            const name = {1: 'Turn off', 3: 'Did not start'};      // running, failed; anything else is off
+            const says = state => name[state] ?? 'Turn on';
+            act(says(ext.state), b => {
                 b.reactive = b.can_focus = false;
-                Main.extensionManager.connectObject('extension-state-changed', (_, {uuid, state}) => {
-                    if (uuid !== turnOn || ![1, 3].includes(state))         // running, failed
-                        return;
-                    b.label = state === 1 ? 'On' : 'Did not start';
-                    if (state === 1)
-                        b.add_style_class_name('goo-done');
-                }, b);
-                Main.extensionManager.enableExtension(turnOn);
+                Main.extensionManager[ext.state === 1 ? 'disableExtension' : 'enableExtension'](turnOn);
             });
+            const b = row.get_last_child();
+            Main.extensionManager.connectObject('extension-state-changed', (_, {uuid, state}) => {
+                if (uuid !== turnOn || ![1, 2, 3].includes(state))         // still on its way
+                    return;
+                b.label = says(state);
+                b.reactive = b.can_focus = true;
+            }, b);
         }
         if (widget && Main.extensionManager.lookup('deskwidgets@local')?.state === 1) {
             act('Look', () => {

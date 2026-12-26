@@ -38,13 +38,10 @@ async function news() {
     check(!tools?.welcome?._actor && !tools?.tour?._actor, 'no question and no tour');
     const cat = () => Main.extensionManager.lookup('goocat@local')?.state === 1;
     if (first) {
-        check(!cat(), 'the cat is off until asked for');
-        await shot('0-news');
-        const all = a => [a, ...a.get_children().flatMap(all)];
-        all(tools.news._actor).find(a => a.label === 'Turn on')?.emit('clicked', 1);
         for (let i = 0; i < 30 && !cat(); i++)
             await wait(300);
-        check(cat(), 'one click brings the cat');
+        check(cat(), 'the update brought the cat');
+        await shot('0-news');
         tools.news._actor && tools.news.destroy();
         await wait(1500);
         errors('after bringing the cat');

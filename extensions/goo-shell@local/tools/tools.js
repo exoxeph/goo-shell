@@ -16,6 +16,7 @@ import {Tour} from './tour.js';
 import {Welcome} from './welcome.js';
 import {arrival} from '../arrival.js';
 import {isNewer} from '../versions.js';
+import {newsSince, turnsOn} from '../whatsnew.js';
 
 // The lock screen switches add-ons off and on again: only the first time is a login.
 let login = true;
@@ -69,7 +70,12 @@ export class Tools {
         } else if (next === 'tour') {
             this._in(8, () => this.tour.open());
         } else if (next === 'news') {
-            this._in(8, () => this.news.open(seen, running) && note());
+            const list = key => global.settings.get_strv(`${key}-extensions`);
+            this._in(3, () => {
+                turnsOn(newsSince(seen, running), {enabled: list('enabled'), disabled: list('disabled')})
+                    .filter(uuid => Main.extensionManager.lookup(uuid)).forEach(uuid => Main.extensionManager.enableExtension(uuid));
+                this._in(5, () => this.news.open(seen, running) && note());
+            });
         } else {
             if (first && isNewer(running, seen) && next !== 'sheet')
                 note();

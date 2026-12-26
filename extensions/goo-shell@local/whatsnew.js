@@ -1,4 +1,4 @@
-// What each release brought, for people who had an older one. `turnOn` offers an add-on that an update leaves off,
+// What each release brought, for people who had an older one. `turnOn` is a new add-on: an update switches it on once,
 // `step` is its place in the tour (tools/steps.js).
 // Every release number needs an entry here: tests/arrival.test.mjs checks the current one.
 import {isNewer} from './versions.js';
@@ -19,6 +19,11 @@ export const NEWS = {
             icon: 'preferences-system-symbolic'},
     ],
 };
+
+/** Which add-ons these items switch on: those neither on already nor switched off by hand. */
+export function turnsOn(items, {enabled, disabled}) {
+    return items.map(item => item.turnOn).filter(uuid => uuid && !enabled.includes(uuid) && !disabled.includes(uuid));
+}
 
 /** What is new in `running` for someone who last saw `seen`, newest first; just this version when that is not known. */
 export function newsSince(seen, running, news = NEWS) {

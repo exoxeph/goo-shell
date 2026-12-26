@@ -13,6 +13,14 @@
       <default>true</default>
       <summary>Come up to the island when a card falls due</summary>
     </key>
+    <key name="you" type="b">
+      <default>true</default>
+      <summary>Greet you, get drowsy at night and stretch when a break is due</summary>
+    </key>
+    <key name="yarn" type="b">
+      <default>true</default>
+      <summary>Come out to play with the ball of yarn</summary>
+    </key>
     <key name="wallpaper-eyes" type="b">
       <default>false</default>
       <summary>Give its eyes the wallpaper colour</summary>

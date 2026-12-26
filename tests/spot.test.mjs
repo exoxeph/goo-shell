@@ -47,7 +47,8 @@ test('no room: it goes, and returns only when there is room to spare', () => {
 test('a few pixels closer is no reason to move', () => {
     const x = place([400, 1500], 60, 20, null);
     assert.equal(place([400, 1490], 60, 20, x), x);
-    assert.notEqual(place([400, 1484], 60, 20, x), x);
+    assert.equal(place([400, 1484], 60, 20, x), x, 'the dot beside GNOME’s clock takes 16 of the 20');
+    assert.notEqual(place([400, 1481], 60, 20, x), x);
 });
 
 test('a gap too narrow for it is passed over', () => {

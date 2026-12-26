@@ -192,11 +192,12 @@ world and only moves when there is something to say:
 - **Laptop**: it lies flat when it gets warm, melts when it gets hot, and curls up on a low battery. No connection makes it dizzy.
 - **Code**: it falls over when a build fails and is happy when it passes again, for the repos you watch.
 - **Boards**: when a card is due it goes up to the island with a note. Finish a card and it is pleased.
-- **You**: it sleeps when you are away or do not want to be disturbed. Pet it with a click; a right click tells what happened.
+- **You**: it stretches when you come back or need a break, and is drowsy at night. Pet it with a click; a right click tells
+  what happened. It sleeps when you are away or do not want to be disturbed.
 - **Yarn**: throw the ball from the Yarn widget and it comes to play, then goes home.
 
-It is not in screenshots, recordings or shared screens unless you say so. Each part has its own switch, and an update never
-switches the cat on by itself.
+It is not in screenshots, recordings or shared screens unless you say so. The cat is on from the start; Goo Shell settings has
+a switch for all of it and one for each part.
 
 ### Dashboard: board, notes and agents · `deskwidgets`
 <img src="assets/showcase/14-dashboard.webp" alt="Dashboard" width="100%">

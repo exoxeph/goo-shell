@@ -39,7 +39,8 @@ export default class GooCat extends Extension {
         // the wallpaper's colour is worked out a moment after the picture changed
         const eyes = () => this._settings.get_boolean('wallpaper-eyes') && this._after('eyes', 2500, () => this._eyes());
         this._wallpaper = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
-        this._changed = [[this._settings, 'changed::wallpaper-eyes', () => this._eyes()], [this._wallpaper, 'changed::picture-uri', eyes],
+        this._changed = [[this._settings, 'changed::wallpaper-eyes', () => this._eyes()],
+            [this._settings, 'changed::yarn', () => this._visit && !this._settings.get_boolean('yarn') && this._recall()], [this._wallpaper, 'changed::picture-uri', eyes],
             [this._wallpaper, 'changed::picture-uri-dark', eyes],
             [Main.extensionManager, 'extension-state-changed', (_, {uuid}) => {
                 if (uuid === 'deskwidgets@local')
@@ -63,7 +64,7 @@ export default class GooCat extends Extension {
     /** Whether the cat shows this kind of thing right now, so that nobody else has to: 'coding', 'laptop' or 'you'. */
     minds(kind) {
         const awake = !['asleep', 'offline', 'hot', 'quiet'].some(state => this._mind.has(state));
-        return awake && (kind === 'you' ? this.cat.there : this.cat.available && this._settings.get_boolean(kind));
+        return awake && this._settings.get_boolean(kind) && (kind === 'you' ? this.cat.there : this.cat.available);
     }
 
     /** Whether it has just played for `event`: for whoever would show it otherwise. */
@@ -104,7 +105,7 @@ export default class GooCat extends Extension {
      * wake() says that the ball was thrown or taken, or null when the cat has something else to do.
      */
     play(parent, toy, unit, done) {
-        if (!St.Settings.get().enable_animations)
+        if (!St.Settings.get().enable_animations || !this._settings.get_boolean('yarn'))
             return null;
         const visit = {wake: () => visit.of?.wake(), end: () => visit.of ? visit.of.destroy() : this.giveBack()};
         const finish = () => {
@@ -146,6 +147,8 @@ export default class GooCat extends Extension {
     }
 
     tell(event, what = {}) {
+        if (['back', 'rest'].includes(event) && !this._settings.get_boolean('you'))
+            return;
         const move = this._mind.tell(event, what);
         if (what.text)
             this._settings.set_string('history', JSON.stringify(this._mind.history));

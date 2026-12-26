@@ -26,8 +26,8 @@ export function place(gap, width, margin, current) {
     const [a, b] = gap, room = b - a - 2 * margin, half = width / 2;
     if (room < width * (current === null ? 1.35 : 1))
         return null;
-    // numbers in the bar grow and shrink a little all the time
-    if (current !== null && current - half >= a + margin * 0.4 && current + half <= b - margin * 0.4)
+    // things in the bar grow and shrink a little all the time: numbers, and the dot beside GNOME's clock at every notification
+    if (current !== null && current - half >= a + margin * 0.1 && current + half <= b - margin * 0.1)
         return current;
     return b - margin - half;
 }
