@@ -6,8 +6,9 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {connect, look, switchTo} from './icons.js';
+import {toned} from './tone.js';
 
-export default class DeskPods extends Extension {
+export default toned(class DeskPods extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -148,4 +149,4 @@ export default class DeskPods extends Extension {
         this.proc?.force_exit();
         this.actor = this.client = this.proc = null;
     }
-}
+});

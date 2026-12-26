@@ -10,8 +10,9 @@ import {Grid} from './grid.js';
 import {Layer} from './layer.js';
 import {Looks} from './looks/looks.js';
 import {Tempo} from './tempo.js';
+import {toned} from './dashboard/tone.js';
 
-export default class DesktopWidgets extends Extension {
+export default toned(class DesktopWidgets extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -66,4 +67,4 @@ export default class DesktopWidgets extends Extension {
         this._layer.destroy();
         this._settings = this._layer = this._grid = null;
     }
-}
+});

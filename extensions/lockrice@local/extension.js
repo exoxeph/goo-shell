@@ -10,10 +10,11 @@ import {Scene, NOTCH} from './goo.js';
 import {Strength} from './strength.js';
 import {ASKING, Column, NotchContent, Weather, greetingCard, grow, held, mourn, namePill, padlock, placePill, rain, rectOf,
     scaleFactor, smallLock, turn, watchTyping} from './dress.js';
+import {toned} from './tone.js';
 
 const GREETING = {width: 330, height: 206};
 
-export default class LockRice extends Extension {
+export default toned(class LockRice extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -408,4 +409,4 @@ export default class LockRice extends Extension {
         this._greeting = null;
         greeting?.end();
     }
-}
+});

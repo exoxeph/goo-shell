@@ -30,6 +30,14 @@
       <default>0</default>
       <summary>Clipboard history keeps nothing until then, in seconds since 1970</summary>
     </key>
+    <key name="tone" type="s">
+      <default>'dark'</default>
+      <summary>dark: black goo; light: white goo, and the desktop in its light style</summary>
+    </key>
+    <key name="tone-before" type="s">
+      <default>''</default>
+      <summary>The desktop's own style before the light theme, as JSON, to go back to</summary>
+    </key>
     <key name="open-page" type="s">
       <default>''</default>
       <summary>The settings page to show when the window next opens</summary>

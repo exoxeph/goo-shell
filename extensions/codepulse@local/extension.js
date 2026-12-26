@@ -23,6 +23,7 @@ import {Signals} from './signals.js';
 import {cardControls} from './ui/board.js';
 import {FullView} from './ui/view.js';
 import * as W from './ui/widgets.js';
+import {toned} from './tone.js';
 
 const noAnimation = menu => menu._getPopupAnimationFromParams ? {animate: false} : false;
 
@@ -55,7 +56,7 @@ class CodepulseBadge extends PanelMenu.Button {
     }
 });
 
-export default class Codepulse extends Extension {
+export default toned(class Codepulse extends Extension {
     githubCard(parent, data, link, actions) {
         if (this._engine) cardControls(this._engine, parent, data, link, actions);
     }
@@ -575,4 +576,4 @@ export default class Codepulse extends Extension {
             },
         };
     }
-}
+});

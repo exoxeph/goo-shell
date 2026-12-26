@@ -6,6 +6,8 @@ import Cogl from 'gi://Cogl';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 
+import {isLight} from './tone.js';
+
 // GNOME 46 and 47 name their snippet hooks themselves; later ones use Cogl's.
 const FRAGMENT = Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT;
 
@@ -26,6 +28,13 @@ export const shapes = `float box(vec2 p, vec4 r, float rad) {
         return mix(b, a, h) - k * h * (1.0 - h);
     }`;
 
+// The light theme: what was drawn, its brightness turned over. Twice gives back what it was.
+const TURN = `
+    if (turned > 0.5)
+        cogl_color_out.rgb += cogl_color_out.a - max(cogl_color_out.r, max(cogl_color_out.g, cogl_color_out.b))
+            - min(cogl_color_out.r, min(cogl_color_out.g, cogl_color_out.b));
+`;
+
 /** Sets the uniforms in `values` ({name: a number, or an array for a vec}) that changed; redraws if any did. */
 function setUniforms(effect, values) {
     let changed = false;
@@ -43,8 +52,10 @@ function setUniforms(effect, values) {
 }
 
 /** A class of effect named `name` running `code` per pixel, with `uniforms` ({name: 1 to 4 floats}) and `functions`
- * declared before it. Its `setUniforms` takes the values that may have changed. */
-export function shaderEffect(name, uniforms, code, functions = '') {
+ * declared before it. Its `setUniforms` takes the values that may have changed. `turn` says when its colours are turned over. */
+export function shaderEffect(name, uniforms, code, functions = '', turn = isLight) {
+    uniforms = {...uniforms, turned: 1};
+    code += TURN;
     const types = Object.entries(uniforms).map(([uniform, size]) => `uniform ${size === 1 ? 'float' : `vec${size}`} ${uniform};`);
     const declarations = `${types.join('\n')}\n${functions}`;
     // GNOME knows classes by name, and each add-on brings its own
@@ -55,6 +66,8 @@ export function shaderEffect(name, uniforms, code, functions = '') {
                 super._init();
                 this._values = {};
                 this._locations = Object.fromEntries(Object.keys(uniforms).map(uniform => [uniform, this.get_uniform_location(uniform)]));
+                if (turn())
+                    this.setUniforms({turned: 1});
             }
 
             vfunc_build_pipeline() {
@@ -70,6 +83,8 @@ export function shaderEffect(name, uniforms, code, functions = '') {
         _init() {
             super._init();
             this._values = {};
+            if (turn())
+                this.setUniforms({turned: 1});
         }
 
         vfunc_get_static_snippet() {

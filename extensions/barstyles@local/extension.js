@@ -10,6 +10,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {Bezel} from './bezel.js';
 import {Pills} from './pills.js';
 import {restore} from './settings.js';
+import {toned} from './tone.js';
 
 const VERTICAL = 'orientation' in St.BoxLayout.prototype
     ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
@@ -79,7 +80,7 @@ function sketch(area, mode) {
 const looks = () => Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.looks ?? null;
 const GAP = 8;
 
-export default class BarStyles extends Extension {
+export default toned(class BarStyles extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -639,4 +640,4 @@ export default class BarStyles extends Extension {
             this._capsule.set_size(end - start, panel.height);
         }
     }
-}
+});

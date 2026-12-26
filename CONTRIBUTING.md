@@ -38,6 +38,10 @@ Some have checks, some only leave pictures in the results folder: compare those 
 ## Where code goes
 
 - **An add-on is on its own.** It is installed in a folder of its own and imports nothing from another.
+- **New colours are written for the dark theme.** The light one is made from them (`flip.js`). A stylesheet and the goo's shader
+  turn over by themselves; a colour set in code goes through `ink()` from `tone.js`, asked for while drawing, not at the top of a
+  file. What must look the same in both (a photo, a dimmed background, a colour someone chose) stays out of `ink()`, or gets
+  `/* both tones */` before its CSS rule. What lies on Isle's island or the top bar is turned as a whole: no `ink()` there.
 - **Shared code has one source.** What two add-ons need is one file, listed in `tools/copies.sh`. Edit the first file of its
   line, then run `tools/copies.sh`. Look there before writing a spring, a goo body, a signal list or weather code.
 - **Add-ons ask each other politely.** Through `Main.extensionManager.lookup(uuid)?.stateObj` and a method made for it, and each works

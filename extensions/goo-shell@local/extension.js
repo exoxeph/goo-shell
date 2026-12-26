@@ -7,8 +7,9 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Updates from './updates.js';
 import {UpdateButton} from './button.js';
 import {Tools} from './tools/tools.js';
+import {toned} from './tools/tone.js';
 
-export default class GooShell extends Extension {
+export default toned(class GooShell extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -129,4 +130,4 @@ export default class GooShell extends Extension {
         this._version?.destroy();
         this._item = null;
     }
-}
+});

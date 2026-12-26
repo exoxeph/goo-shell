@@ -6,11 +6,13 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {effectPoint, shaderEffect, shapes} from './shader.js';
 import {LIFE, Spring} from './spring.js';
 import {Strength} from './strength.js';
+import {toned} from './tone.js';
 
 const RADIUS = 24;      // the same as launcher_window.rounding in Vicinae's settings
 const DROP = 40;        // CSS px between the island and the launcher, where the tendrils hang
@@ -53,7 +55,7 @@ const Goo = shaderEffect('Goo', {frame: 2, isl: 4, body: 4, goo: 4}, `
     }
 `);
 
-export default class NotchLaunch {
+export default toned(class NotchLaunch extends Extension {
     enable() {
         if (this._clock)        // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -288,4 +290,4 @@ export default class NotchLaunch {
             this._clock.stop();
         }
     }
-}
+});

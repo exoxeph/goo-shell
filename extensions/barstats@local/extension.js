@@ -5,6 +5,7 @@ import St from 'gi://St';
 import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {toned} from './tone.js';
 
 const ITEMS = [ // key, icon, colour on a dark bar, on a light one, widest text it shows (sets a fixed width)
     ['cpu', '\uf2db', '#ffb366', '#8a4200', '100%'],
@@ -28,7 +29,7 @@ const rate = bytes => bytes >= 1048576
     ? `${(bytes / 1048576).toFixed(1)} MB/s`
     : `${Math.round(bytes / 1024)} KB/s`;
 
-export default class BarStats extends Extension {
+export default toned(class BarStats extends Extension {
     _listeners = new Set();
 
     watchStats(callback) {
@@ -246,4 +247,4 @@ export default class BarStats extends Extension {
         const size = fs.get_attribute_uint64('filesystem::size');
         this._labels.disk.text = `${Math.round(100 * (1 - fs.get_attribute_uint64('filesystem::free') / size))}%`;
     }
-}
+});

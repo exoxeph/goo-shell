@@ -11,6 +11,8 @@ import {Clips} from './clips.js';
 import * as desk from './desk.js';
 import {settingsFor} from './keys.js';
 import * as launcher from './launcher.js';
+import {isDark, setDark} from './light/desktop.js';
+import {Light} from './light/light.js';
 import {News} from './news.js';
 import {Tour} from './tour.js';
 import {Welcome} from './welcome.js';
@@ -29,6 +31,7 @@ export class Tools {
         this._settings = settings;
         this.clips = new Clips(settings);
         this.accent = new Accent(settings);
+        this.light = new Light(settings);
         this.welcome = new Welcome(settings, chosen => this._welcomed(chosen));
         this.tour = new Tour(() => {
             settings.set_boolean('tour-due', false);
@@ -142,7 +145,7 @@ export class Tools {
             'wallpaper': () => widgets?.looks?.picker.open(),
             'clip-pause': () => this._pause(true),
             'clip-resume': () => this._pause(false),
-            'dark': () => this._dark(),
+            'dark': () => setDark(!isDark()),
             'lock': () => Main.screenShield?.lock(true),
             'tour': () => this.tour.open(),
             'news': () => this.news.open('', this._extension.metadata['version-name']),
@@ -158,16 +161,6 @@ export class Tools {
         const done = this.clips.pause(on);
         Main.notify('Goo Shell', !done ? 'This version of Isle cannot be paused from here'
             : on ? 'Clipboard history is paused for an hour' : 'Clipboard history is on again');
-    }
-
-    _dark() {
-        const look = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-        const dark = look.get_string('color-scheme') !== 'prefer-dark';
-        look.set_string('color-scheme', dark ? 'prefer-dark' : 'default');
-        // Zorin's apps follow the theme's name too.
-        const theme = look.get_string('gtk-theme').match(/^(Zorin[A-Za-z]+)-(Light|Dark)$/);
-        if (theme)
-            look.set_string('gtk-theme', `${theme[1]}-${dark ? 'Dark' : 'Light'}`);
     }
 
     search() {
@@ -213,6 +206,7 @@ export class Tools {
         this.sheet.destroy();
         this.welcome.destroy();
         this.accent.destroy();
+        this.light.destroy();
         this.clips.destroy();
         // also run at every screen lock: the commands stay then
         if (!Main.sessionMode.isLocked)

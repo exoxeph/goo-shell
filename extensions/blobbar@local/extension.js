@@ -12,6 +12,7 @@ import {effectPoint, shaderEffect, shapes} from './shader.js';
 import {GENTLE, ISLAND, LIFE, Spring} from './spring.js';
 import {Drains, Life, dropCode, dropFunctions, dropUniforms, rectOf} from './life.js';
 import {Strength} from './strength.js';
+import {toned} from './tone.js';
 
 const GAP = 2, PAD = 10, LIFT = 7, RAISE = 34;  // CSS px: pill inset, pill padding, hover swell, preview lift
 
@@ -60,7 +61,7 @@ const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev:
     ${dropFunctions}
 `);
 
-export default class BlobBar extends Extension {
+export default toned(class BlobBar extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -536,4 +537,4 @@ export default class BlobBar extends Extension {
         // while previews are open the tendrils keep breathing
         return moving || bar.shown;
     }
-}
+});

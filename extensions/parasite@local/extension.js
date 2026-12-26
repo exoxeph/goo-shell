@@ -10,8 +10,9 @@ import {Windows} from './windows.js';
 import {Island} from './island.js';
 import {Reactions} from './reactions.js';
 import {setSpeed, setStrength} from './mood.js';
+import {toned} from './tone.js';
 
-export default class Parasite extends Extension {
+export default toned(class Parasite extends Extension {
     enable() {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
@@ -111,4 +112,4 @@ export default class Parasite extends Extension {
     get partNames() {
         return this._parts.map(p => p.name);
     }
-}
+});

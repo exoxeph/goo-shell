@@ -28,7 +28,7 @@ const Wave = shaderEffect('LooksWave', {frame: 2, origin: 2, wave: 3}, `
     float inside = clamp(0.5 - d, 0.0, 1.0);
     float rim = inside - clamp(0.5 - (d + 14.0 * s), 0.0, 1.0);
     cogl_color_out = vec4(cogl_color_out.rgb * (inside - rim), inside);
-`);
+`, '', () => false);      // it is a photo
 
 /** A copy of `path` cropped and scaled to cover a `width` x `height` screen, as a file St can show. */
 async function cover(path, width, height, cancellable) {

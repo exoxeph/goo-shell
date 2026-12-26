@@ -13,6 +13,7 @@ import {HOLDS} from './perch.js';
 import {Senses} from './senses.js';
 import {Trip} from './trip.js';
 import {Visit} from './visit.js';
+import {toned} from './tone.js';
 
 const BRIEFLY = 4;      // seconds it shows that something has begun
 const other = uuid => {
@@ -25,7 +26,7 @@ let wasLocked = false;
 // Reminders nobody could have seen yet. They outlive the lock screen.
 const waiting = [];
 
-export default class GooCat extends Extension {
+export default toned(class GooCat extends Extension {
     enable() {
         if (this.cat)           // GNOME's rounds of restarts can overlap: on twice, or off twice
             return;
@@ -278,7 +279,7 @@ export default class GooCat extends Extension {
         cat.destroy(!wasLocked);
         this._senses = this._mind = this._settings = null;
     }
-}
+});
 
 const tomorrow = () => {
     const now = new Date();
