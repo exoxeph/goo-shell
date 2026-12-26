@@ -1365,7 +1365,8 @@ async function parasiteSwitches() {
         let destroyed = false;
         canvas?.connect('destroy', () => { destroyed = true; });
         await toggle('menus', false);
-        check(destroyed && P.shownCount === 0, `destroyed=${destroyed} goo-left=${P.shownCount}`);
+        const left = P._parts.filter(part => part.shownCount && part.name !== 'island').map(part => part.name);   // an alert may pop meanwhile
+        check(destroyed && !left.length, `destroyed=${destroyed} goo-left=${left}`);
         check(menu.isOpen && menu.box.get_style() === original && menu.box.opacity === 255,
             `quick still open=${menu.isOpen} style=${menu.box.get_style()} opacity=${menu.box.opacity}`);
         await shot('switches-menus-off');
