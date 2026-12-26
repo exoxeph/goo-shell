@@ -10,7 +10,7 @@ import {Scene, NOTCH} from './goo.js';
 import {Strength} from './strength.js';
 import {ASKING, Column, NotchContent, Weather, greetingCard, grow, held, mourn, namePill, padlock, placePill, rain, rectOf,
     scaleFactor, smallLock, turn, watchTyping} from './dress.js';
-import {toned} from './tone.js';
+import {isLight, toned} from './tone.js';
 
 const GREETING = {width: 330, height: 206};
 
@@ -89,6 +89,8 @@ export default toned(class LockRice extends Extension {
         for (const [label, visible] of this._labels ?? [])
             label.visible = visible;
         this._labels = null;
+        this._promptBox?.remove_style_class_name('lockrice-light');
+        this._promptBox = null;
         this._dialog = null;
     }
 
@@ -151,7 +153,7 @@ export default toned(class LockRice extends Extension {
         this._dialog = dialog;
         this._asking = null;
         this._dialogId = dialog.connect('destroy', () => {
-            this._labels = null;
+            this._labels = this._promptBox = null;
             this._detach();
         });
         const monitor = this._monitor = Main.layoutManager.primaryMonitor;
@@ -159,6 +161,11 @@ export default toned(class LockRice extends Extension {
         this._labels = [clock._time, clock._date, clock._hint].map(label => [label, label.visible]);
         for (const [label] of this._labels)
             label.hide();
+        // the theme writes the password page in white, for a dark wallpaper; here it lies on white goo
+        if (isLight()) {
+            this._promptBox = dialog._promptBox;
+            this._promptBox.add_style_class_name('lockrice-light');
+        }
 
         // over the wallpaper, under GNOME's password box: rain, then the shape
         const back = dialog._backgroundGroup;
