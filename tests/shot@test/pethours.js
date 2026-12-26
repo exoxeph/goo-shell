@@ -45,7 +45,7 @@ export async function pethours(t) {
 }
 
 export async function pethands(t) {
-    const {check, T, until, life, wall, click, to} = await furnished(t, ['music', 'yarn', 'clock']), {cat: c} = T;
+    const {check, T, until, life, wall, widgets, click, to} = await furnished(t, ['music', 'yarn', 'clock']), {cat: c} = T;
     const sits = async type => {
         const seat = life._seats().find(s => s.type === type);
         life._act.stop();
@@ -76,6 +76,16 @@ export async function pethands(t) {
     check(!moved, 'and does not look for another card because of it');
     toy.putBack();
     check(await until(() => !T._visit && c.available && c.desk.seat?.id === seat.id), `the ball is back, and so is it (${c.desk.seat?.type})`);
+
+    // a card made anew, again and again, always comes back with something on it
+    const {id} = wall('clock'), words = a => [a.text, ...a.get_children().flatMap(words)].filter(Boolean);
+    for (let i = 0; i < 4; i++) {
+        T._life._act.stop();
+        widgets.mount(widgets.items.get(id), false);
+        await t.wait(900);
+        const now = words(wall('clock')?.card.actor ?? widgets.live.get(id).card.actor);
+        check(now.some(w => /^\d\d:\d\d$/.test(w)), `the clock made anew shows the time (${now})`);
+    }
 
     // any other card you use, it leaves to you
     await sits('clock');

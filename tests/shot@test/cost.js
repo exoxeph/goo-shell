@@ -73,6 +73,7 @@ export async function cost({wait, note}) {
     await sample('idle', () => wait(16000));
     System.gc();
     await wait(300);
+    note(`info the cat is on the ${globalThis.__goocatTest?.cat.on ?? '-'}`);
     note(`COST memory ${(Number(read('/proc/self/smaps_rollup').match(/^Pss:\s+(\d+)/m)[1]) / 1024).toFixed(0)}`);
     const {menu} = Main.panel.statusArea.quickSettings;
     await sample('menus', async () => {

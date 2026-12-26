@@ -17,9 +17,9 @@ const DAY = [
     [[18.8, 'yarn', 'play', null, 12], [20.5, 'box', 'explore', null, 5.5], [23.4, 'bed', 'sleep', null, 6]],
 ];
 
-async function film({note, wait}, scenes) {
+async function film({note, wait}, scenes, before) {
     const quirks = await import(Main.extensionManager.lookup('goocat@local').dir.get_child('quirks.js').get_uri());
-    const {T, check} = await home({note, wait}), {cat: c, _life: life} = T, {widgets, _settings: S} = Main.extensionManager.lookup('deskwidgets@local').stateObj;
+    const {T, check, until} = await home({note, wait}), {cat: c, _life: life} = T, {widgets, _settings: S, _grid: grid} = Main.extensionManager.lookup('deskwidgets@local').stateObj;
     for (const id of [...widgets.items.keys()])
         widgets.remove(id);
     const places = {}, True = Date, real = GLib.DateTime.new_now_local;
@@ -35,6 +35,14 @@ async function film({note, wait}, scenes) {
     };
     GLib.DateTime.new_now_local = () => GLib.DateTime.new_from_unix_local(at() / 1000);
     await wait(3500);
+    // where the part before this one left it
+    stop();
+    life._act.stop();
+    const was = life._seats().find(s => s.type === before);
+    c.live(was, life._room);
+    await until(() => c.available && c.desk.seat?.id === was.id && c.perch.sunk === 0);
+    c.hold(before === 'bed' ? 'sleep' : 'sit');
+    await wait(1200);
     const {perch} = c.desk, tick = perch.tick.bind(perch), later = life._act._later.bind(life._act);
     perch.tick = dt => tick(dt / SLOW);
     life._act._later = seconds => later(seconds * SLOW);
@@ -57,9 +65,13 @@ async function film({note, wait}, scenes) {
     };
     for (const [time, type, what, feel, seconds] of scenes) {
         hour = time;
+        // all this picture taking leaves the cards no idle moment to come back in
+        await Promise.all(saving);
         for (const id of [...widgets.items.keys()])
             ['clock', 'sill'].includes(widgets.items.get(id).type) && widgets.mount(widgets.items.get(id), false);
-        await wait(900);
+        await until(() => [...widgets.live.values()].every(({card}) => card));
+        grid._layer._sync();
+        await wait(500);
         life._act.stop();
         stop();
         const seat = life._seats().find(s => s.type === type);
@@ -83,4 +95,4 @@ async function film({note, wait}, scenes) {
     GLib.file_set_contents(`${out}/frames.txt`, times.join('\n'));
     note(`info ${n} pictures`);
 }
-export const [petday1, petday2, petday3, petday4] = DAY.map(scenes => t => film(t, scenes));
+export const [petday1, petday2, petday3, petday4] = DAY.map((scenes, i) => t => film(t, scenes, DAY.at(i - 1).at(-1)[1]));
