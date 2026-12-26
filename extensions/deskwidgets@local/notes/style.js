@@ -1,11 +1,9 @@
 // Pango ranges count UTF-8 bytes. Clutter counts characters, JS counts UTF-16 units.
 import Pango from 'gi://Pango';
-import {attributes} from './paint.js';
+import {attributes, foreground, rgb} from './paint.js';
 import {inline, parse} from './markdown.js';
 import {lead, rows, tokens, yellow} from './prose.js';
 
-const rgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) * 257);
-const foreground = color => Pango.attr_foreground_new(...rgb(color));
 const styles = {
     color: part => foreground(part.color),
     bold: () => Pango.attr_weight_new(Pango.Weight.BOLD),

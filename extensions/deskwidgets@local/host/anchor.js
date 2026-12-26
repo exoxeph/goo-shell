@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {islandRect} from '../dashboard/growth.js';
+import {islandActor, islandRect} from '../dashboard/growth.js';
 
 // The island actor includes transparent padding below the painted edge.
 export function widgetAnchor(scale) {
     const rect = islandRect(scale);
-    const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+    const island = islandActor();
     const height = island?._height?.value;
     if (island?.mapped && Number.isFinite(height) && height > 0 && height < rect[3] - rect[1])
         rect[3] = rect[1] + height;

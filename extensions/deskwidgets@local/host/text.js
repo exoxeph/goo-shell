@@ -3,6 +3,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {VERTICAL} from '../box.js';
+import {asyncCall} from '../notes/search.js';
 
 // One request per activation or manual refresh. Never interpret stdout as markup.
 export function textCard(file, {width, fail, settings, size}, unchanged) {
@@ -51,7 +52,7 @@ export function textCard(file, {width, fail, settings, size}, unchanged) {
             const bytes = new Uint8Array(4097);
             let used = 0;
             while (used < bytes.length) {
-                const chunk = await request(stream, "read_bytes", bytes.length - used, GLib.PRIORITY_DEFAULT, task.cancel);
+                const chunk = await asyncCall(stream, 'read_bytes', task.cancel, bytes.length - used, GLib.PRIORITY_DEFAULT);
                 if (!chunk.get_size())
                     break;
                 bytes.set(chunk.get_data(), used);
@@ -59,7 +60,7 @@ export function textCard(file, {width, fail, settings, size}, unchanged) {
             }
             if (used > 4096)
                 throw Error('Too much output');
-            await request(proc, "wait_check", task.cancel);
+            await asyncCall(proc, 'wait_check', task.cancel);
             task.exited = true;
             if (job === task)
                 output.text = new TextDecoder().decode(bytes.subarray(0, used)).trim();
@@ -85,14 +86,4 @@ export function textCard(file, {width, fail, settings, size}, unchanged) {
         stop();
         actor.destroy();
     }};
-}
-
-function request(object, method, ...args) {
-    return new Promise((resolve, reject) => object[method + '_async'](...args, (source, result) => {
-        try {
-            resolve(source[method + '_finish'](result));
-        } catch (e) {
-            reject(e);
-        }
-    }));
 }

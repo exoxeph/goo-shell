@@ -10,12 +10,10 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {shaderEffect, effectPoint} from '../dashboard/shader.js';
 import {islandRect} from '../dashboard/growth.js';
+import {cachePath, jpeg, load} from './picture.js';
 
-Gio._promisify(Gio.File.prototype, 'read_async');
 Gio._promisify(Gio.File.prototype, 'replace_contents_async');
-Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async', 'new_from_stream_finish');
 
-const CACHE = GLib.build_filenamev([GLib.get_user_cache_dir(), 'goo-looks']);
 const DURATION = 1100;
 const SETTLE = 1700;   // GNOME's background fade is 1 s, once the new picture has loaded
 
@@ -34,8 +32,7 @@ const Wave = shaderEffect('LooksWave', {frame: 2, origin: 2, wave: 3}, `
 
 /** A copy of `path` cropped and scaled to cover a `width` x `height` screen, as a file St can show. */
 async function cover(path, width, height, cancellable) {
-    const name = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA1, `${path}:${width}x${height}`, -1);
-    const target = GLib.build_filenamev([CACHE, 'screen-' + name + '.jpg']);
+    const target = cachePath(`${path}:${width}x${height}`, 'screen-');
     const [, sourceWidth, sourceHeight] = GdkPixbuf.Pixbuf.get_file_info(path);
     if (!sourceWidth || !sourceHeight)
         throw new Error('not a picture');
@@ -43,17 +40,9 @@ async function cover(path, width, height, cancellable) {
     const w = Math.ceil(sourceWidth * scale), h = Math.ceil(sourceHeight * scale);
     if (GLib.file_test(target, GLib.FileTest.EXISTS))
         return target;
-    const stream = await Gio.File.new_for_path(path).read_async(GLib.PRIORITY_DEFAULT, cancellable);
-    let pixbuf;
-    try {
-        pixbuf = await GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream, w, h, false, cancellable);
-    } finally {
-        stream.close(null);
-    }
+    const pixbuf = await load(Gio.File.new_for_path(path), w, h, cancellable, {keep: false, priority: GLib.PRIORITY_DEFAULT});
     const screen = pixbuf.new_subpixbuf(Math.floor((w - width) / 2), Math.floor((h - height) / 2), width, height);
-    const [, bytes] = screen.save_to_bufferv('jpeg', ['quality'], ['92']);
-    GLib.mkdir_with_parents(CACHE, 0o700);
-    await Gio.File.new_for_path(target).replace_contents_async(bytes, null, false,
+    await Gio.File.new_for_path(target).replace_contents_async(jpeg(screen, '92'), null, false,
         Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
     return target;
 }

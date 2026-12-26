@@ -10,7 +10,7 @@ import {Signals} from '../signals.js';
 import {VERTICAL} from '../box.js';
 import {discover, iconFor} from './catalog.js';
 import {widgetAnchor} from './anchor.js';
-import {islandRect} from '../dashboard/growth.js';
+import {islandActor, islandRect} from '../dashboard/growth.js';
 import {Notch} from './notch.js';
 import {naturalHeight} from '../grid.js';
 import {smallWallpaper} from './wallpaper.js';
@@ -27,13 +27,13 @@ function label(parent, text, style_class = 'dw-subtitle') {
     return actor;
 }
 
+const chosen = (accent, selected) => selected ? 'background-color: ' + accent + '; color: black; font-weight: bold;' : '';
 const textChoice = (parent, name) => label(parent, name, 'dw-option');
 
 function button(parent, text, action, selected = false) {
     const actor = new St.Button({label: text, can_focus: true, style_class: 'dw-choice'});
     actor.selectedChoice = selected;
-    if (selected)
-        actor.style = 'background-color: ' + parent.accent + '; color: black; font-weight: bold;';
+    actor.style = chosen(parent.accent, selected);
     actor.connect('clicked', action);
     parent.add_child(actor);
     return actor;
@@ -61,9 +61,11 @@ export class Gallery {
     /** Has the preview picture ready before the gallery is first opened. */
     warm() {
         const path = this.host.extension.looks.current;
-        smallWallpaper(path).then(small => {
-            this.wallpaper = small;
-        });
+        // never the last wallpaper while this one is being made
+        if (path !== this.pictured)
+            this.wallpaper = null;
+        this.pictured = path;
+        return smallWallpaper(path).then(small => path === this.pictured ? this.wallpaper = small : null);
     }
 
     open(id, origin = null) {
@@ -140,7 +142,7 @@ export class Gallery {
                     this.close(true);
             });
         }
-        const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+        const island = islandActor();
         this.notch = new Notch(scale, actor => {
             const group = Main.layoutManager.uiGroup;
             group.insert_child_below(actor, island ?? root);
@@ -155,7 +157,6 @@ export class Gallery {
         const config = island?._width?.config;
         this.pour = (opening, done) => this.notch.move(from(), to(), panel, opening,
             config?.stiffness && config?.damping ? config : null, done);
-        this.page = {actor: root};
         // Nothing heavy is built while the body is moving.
         this.moving = true;
         panel.opacity = 0;
@@ -181,12 +182,10 @@ export class Gallery {
             host.catalog.keys().next().value), id);
         const landed = () => {
             this.moving = false;
-            this.page.stop = null;
             const build = this.pending;
             this.pending = null;
             build?.();
         };
-        this.page.stop = () => this.notch.halt();
         // one frame for the first layout, so it is not counted into the motion
         this.starting = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
             this.starting = 0;
@@ -199,7 +198,7 @@ export class Gallery {
                 for (const row of [this.list, ...this.detail.get_children()]) {
                     for (const child of row.get_children()) {
                         if (child.selectedChoice)
-                            child.style = 'background-color: ' + color + '; color: black; font-weight: bold;';
+                            child.style = chosen(color, true);
                     }
                 }
             }
@@ -230,29 +229,27 @@ export class Gallery {
                 child.destroy();
         }
         kept?.destroy_all_children();
-        list.accent = this.accent;
+        const copies = type => [...host.live.values()].filter(s => s.item.type === type).length || '';
         const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'yarn', 'github', 'system', 'wifi', 'updates'];
         const rank = e => order.includes(e.id) ? order.indexOf(e.id) : order.length;
-        for (const entry of this.choices ? [] : [...host.catalog.values()]
-            .filter(e => !host.preferences.get_strv('hidden-widgets').includes(e.id))
-            .sort((a, b) => rank(a) - rank(b))) {
-            const count = [...host.live.values()].filter(s => s.item.type === entry.id).length;
-            const choice = button(list, entry.name, () => this.select(entry.id), entry.id === type);
-            choice.accessible_name = entry.name;
-            const line = new St.BoxLayout({style_class: 'dw-strip'});
-            line.add_child(iconFor(entry, 21));
-            textChoice(line, entry.name).x_expand = true;
-            const number = textChoice(line, count ? String(count) : '');
-            choice.set_child(line);
-            (this.built ??= new Map()).set(entry.id, {choice, number});
+        if (!this.choices) {
+            this.choices = new Map();
+            for (const entry of [...host.catalog.values()]
+                .filter(e => !host.preferences.get_strv('hidden-widgets').includes(e.id))
+                .sort((a, b) => rank(a) - rank(b))) {
+                const choice = button(list, entry.name, () => this.select(entry.id));
+                choice.accessible_name = entry.name;
+                const line = new St.BoxLayout({style_class: 'dw-strip'});
+                line.add_child(iconFor(entry, 21));
+                textChoice(line, entry.name).x_expand = true;
+                this.choices.set(entry.id, {choice, number: textChoice(line, '')});
+                choice.set_child(line);
+            }
         }
-        this.choices ??= this.built;
-        this.built = null;
         for (const [id, {choice, number}] of this.choices) {
-            const count = [...host.live.values()].filter(s => s.item.type === id).length;
-            number.text = count ? String(count) : '';
+            number.text = String(copies(id));
             choice.selectedChoice = id === type;
-            choice.style = id === type ? 'background-color: ' + this.accent + '; color: black; font-weight: bold;' : '';
+            choice.style = chosen(this.accent, id === type);
         }
         const entry = host.catalog.get(type);
         if (!entry || entry.error || !host.trusted(entry))
@@ -371,9 +368,9 @@ export class Gallery {
         if (this.wallpaper)
             paintWallpaper(this.wallpaper);
         else
-            smallWallpaper(this.host.extension.looks.current).then(path => {
+            this.warm().then(path => {
                 if (path && this.frame === preview)
-                    paintWallpaper(this.wallpaper = path);
+                    paintWallpaper(path);
             });
         return preview;
     }
@@ -400,7 +397,7 @@ export class Gallery {
     // tabs stay lit and clickable while the gallery hangs from them.
     dim() {
         const group = Main.layoutManager.uiGroup;
-        const island = group.get_children().find(a => a.name === 'isleIsland');
+        const island = islandActor();
         const shade = this.shade = new St.Widget({width: global.stage.width, height: global.stage.height});
         const dark = new St.Widget({width: global.stage.width, height: global.stage.height,
             style: 'background-color: rgba(0, 0, 0, 0.62);'});
@@ -462,7 +459,6 @@ export class Gallery {
                 this.shade?.first_child.ease({opacity: 0, duration: 220, mode: Clutter.AnimationMode.EASE_IN_QUAD});
                 for (const clone of this.shade?.get_children().slice(1) ?? [])
                     clone.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_IN_QUAD});
-                this.page.stop = () => this.notch.halt();
                 this.pour(false, () => this.close(true));
             }
             return;
@@ -473,7 +469,7 @@ export class Gallery {
         this.pending = null;
         this.moving = false;
         this.notch?.destroy();
-        this.notch = this.pour = this.page = null;
+        this.notch = this.pour = null;
         if (this.origin) {
             this.origin.restore();
             this.origin.tab.remove_style_pseudo_class('active');

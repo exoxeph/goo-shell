@@ -64,10 +64,8 @@ export function controls(view, tile, card) {
                 return GLib.SOURCE_CONTINUE;
             };
             tick();
-            if (view.host.opened && !active.stale)
-                view.ticks.push(GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, tick));
-            else if (view.host.opened)
-                view.ticks.push(GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, tick));
+            if (view.host.opened)
+                view.ticks.push(GLib.timeout_add_seconds(GLib.PRIORITY_LOW, active.stale ? 60 : 3, tick));
         }
     }
     if (name || card.details.some(s => s.startsWith('  > ')))

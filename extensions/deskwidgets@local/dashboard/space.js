@@ -458,7 +458,6 @@ export class Dashboard {
         this.privacy?.destroy();
         for (const key of this.bindings)
             Main.wm.removeKeybinding(key);
-        this.action?.destroy();
         this.reset();
     }
     hooks() {

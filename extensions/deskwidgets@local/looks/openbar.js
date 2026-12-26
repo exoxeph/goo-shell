@@ -2,33 +2,14 @@
 // Open Bar works out a palette from every new wallpaper while the whole desktop waits: a million pixels, 0.5 to 2.5 s.
 // This gives it the same picture small, loaded in the background. Its files are not touched, and if it ever changes
 // shape it is left alone.
-import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
+import {load} from './picture.js';
 
 const UUID = 'openbar@neuromorph';
 const WIDTH = 120;
-
-function small(uri, cancel) {
-    return new Promise((resolve, reject) => {
-        Gio.File.new_for_uri(uri).read_async(0, cancel, (file, opened) => {
-            try {
-                const stream = file.read_finish(opened);
-                GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream, WIDTH, -1, true, cancel, (_, done) => {
-                    try {
-                        resolve(GdkPixbuf.Pixbuf.new_from_stream_finish(done));
-                    } catch (e) {
-                        reject(e);
-                    }
-                });
-            } catch (e) {
-                reject(e);
-            }
-        });
-    });
-}
 
 // Open Bar's own rules: 12 colours, most used first; see-through, pure white and pure black pixels do not count.
 export function palette(picture, quantize) {
@@ -85,7 +66,8 @@ export class OpenBarPalette {
         const uris = [...new Set(['dark-bguri', 'light-bguri'].map(key => bar._settings.get_string(key)))]
             .filter(uri => uri && !/\.xml$/i.test(uri));
         const {quantize} = await import(`file://${bar.path}/quantize.js`);
-        const pictures = new Map(await Promise.all(uris.map(async uri => [uri, await small(uri, cancel)])));
+        const pictures = new Map(await Promise.all(uris.map(async uri =>
+            [uri, await load(Gio.File.new_for_uri(uri), WIDTH, -1, cancel, {priority: GLib.PRIORITY_DEFAULT})])));
         if (cancel.is_cancelled() || !bar._settings)
             return;
         // It saves some 40 numbers one by one, each its own trip to the settings store, and restyles the whole bar for 13

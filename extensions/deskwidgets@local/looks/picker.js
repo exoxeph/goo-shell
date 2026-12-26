@@ -313,9 +313,10 @@ export class Picker {
             return;
         const current = this.looks.current;
         const shown = this.visible();
+        const filled = `background-color: ${accent}; color: #04131a;`;
         const shared = this.looks.settings.get_boolean('widgets-everywhere');
         this.everywhere.style_class = 'lk-chip' + (shared ? ' lk-on' : '');
-        this.everywhere.style = shared ? `background-color: ${accent}; color: #04131a;` : '';
+        this.everywhere.style = shared ? filled : '';
         for (const card of this.cards) {
             this.dot(card);
             this.widgetsOn(card);
@@ -326,15 +327,15 @@ export class Picker {
         }
         const feel = this.looks.feel;
         this.auto.style_class = 'lk-chip' + (feel === 'auto' ? ' lk-on' : '');
-        this.auto.style = feel === 'auto' ? `background-color: ${accent}; color: #04131a;` : '';
+        this.auto.style = feel === 'auto' ? filled : '';
         for (const swatch of this.swatches)
             swatch.style = `background-color: ${swatch._color};` + (feel === swatch._color ? ' border-color: white;' : '');
         const bar = barStyles();
         if (bar)
             this.barChip.label = bar.styles.find(([id]) => id === bar.mode)?.[1] ?? bar.mode;
-        this.barChip.style = `background-color: ${accent}; color: #04131a;`;
+        this.barChip.style = filled;
         for (const chip of this.tabChips ?? []) {
-            chip.style = chip._folder === this.filter ? `background-color: ${accent}; color: #04131a;` : '';
+            chip.style = chip._folder === this.filter ? filled : '';
         }
     }
 

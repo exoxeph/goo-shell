@@ -88,7 +88,7 @@ export function create(context) {
     });
     if (!context.preview)
         toy = new Toy(context.id, card.actor, context.grid);
-    return {...card, setActive: card.setActive, destroy() {
+    return {...card, destroy() {
         toy?.destroy();
         card.destroy();
     }};

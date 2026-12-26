@@ -5,18 +5,16 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import {expand} from '../notes/store.js';
+import {CACHE, cachePath, jpeg, load} from './picture.js';
 
 Gio._promisify(Gio.File.prototype, 'enumerate_children_async');
 Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
-Gio._promisify(Gio.File.prototype, 'read_async');
 Gio._promisify(Gio.File.prototype, 'query_info_async');
 Gio._promisify(Gio.File.prototype, 'replace_contents_async');
-Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async', 'new_from_stream_finish');
 
 const PICTURE = /\.(jpe?g|png|webp|svg)$/i;
 const THUMB = {width: 320, height: 200};
 export const DEFAULT_ACCENT = '#8fd8f2';
-const CACHE = GLib.build_filenamev([GLib.get_user_cache_dir(), 'goo-looks']);
 const INDEX = GLib.build_filenamev([CACHE, 'index.json']);
 
 const hex = rgb => '#' + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
@@ -151,23 +149,15 @@ export class Library {
         const known = this.index[path];
         if (known && known.mtime === mtime && GLib.file_test(known.thumb, GLib.FileTest.EXISTS))
             return known;
-        const stream = await Gio.File.new_for_path(path).read_async(GLib.PRIORITY_LOW, cancellable);
-        let pixbuf;
-        try {
-            pixbuf = await GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream, THUMB.width * 2, THUMB.height * 2, true, cancellable);
-        } finally {
-            stream.close(null);
-        }
+        const pixbuf = await load(Gio.File.new_for_path(path), THUMB.width * 2, THUMB.height * 2, cancellable);
         // crop to the card's shape, so the preview fills it the way the wallpaper fills the screen
         const scale = Math.max(THUMB.width / pixbuf.width, THUMB.height / pixbuf.height);
         const card = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, false, 8, THUMB.width, THUMB.height);
         pixbuf.composite(card, 0, 0, THUMB.width, THUMB.height,
             (THUMB.width - pixbuf.width * scale) / 2, (THUMB.height - pixbuf.height * scale) / 2,
             scale, scale, GdkPixbuf.InterpType.BILINEAR, 255);
-        GLib.mkdir_with_parents(CACHE, 0o700);
-        const thumb = GLib.build_filenamev([CACHE, GLib.compute_checksum_for_string(GLib.ChecksumType.SHA1, path, -1) + '.jpg']);
-        const [, bytes] = card.save_to_bufferv('jpeg', ['quality'], ['86']);
-        await Gio.File.new_for_path(thumb).replace_contents_async(bytes, null, false,
+        const thumb = cachePath(path);
+        await Gio.File.new_for_path(thumb).replace_contents_async(jpeg(card, '86'), null, false,
             Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
         const entry = {mtime, thumb, accent: accentOf(card)};
         this.index[path] = entry;

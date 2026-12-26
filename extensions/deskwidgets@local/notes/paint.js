@@ -8,12 +8,15 @@ export const inks = [null, '#a693ff', '#ff8fa4', '#ffb76c', '#f5dc75', '#77dfae'
 const names = ['white', 'violet', 'pink', 'orange', 'yellow', 'green', 'teal', 'blue'];
 let pen = null; // shared by every note until the shell restarts
 
+export const rgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) * 257);
+export const foreground = color => Pango.attr_foreground_new(...rgb(color));
+
 const bytes = new TextEncoder();
 export function attributes(text, ink) {
     const list = new Pango.AttrList();
     const chars = Array.from(text);
     for (const [start, end, color] of runs(ink)) {
-        const attr = Pango.attr_foreground_new(...[1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) * 257));
+        const attr = foreground(color);
         attr.start_index = bytes.encode(chars.slice(0, start).join('')).length;
         attr.end_index = attr.start_index + bytes.encode(chars.slice(start, end).join('')).length;
         list.insert(attr);

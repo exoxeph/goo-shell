@@ -23,11 +23,9 @@ function chip(token, repo) {
             : 'https://github.com/search?type=issues&q=' + encodeURIComponent((repo?.name ?? '') + ' ' + token);
         return link('PR ' + token, url);
     }
-    const date = token.startsWith('@') && token.slice(2, -1);
-    const shortDate = date && GLib.DateTime.new_from_iso8601(date + 'T00:00:00Z', null)?.format('%b %-d');
-    const pill = label(shortDate || date || token.replace(/^branch:/, '⎇ '), 'db-chip');
+    const pill = label(token.replace(/^branch:/, '⎇ '), 'db-chip');
     const hash = [...token].reduce((n, c) => n * 31 + c.codePointAt(0) | 0, 0);
-    pill.style = 'color: ' + (date && date < today() ? '#ff727c' : palette[Math.abs(hash) % palette.length]) + ';';
+    pill.style = 'color: ' + palette[Math.abs(hash) % palette.length] + ';';
     return pill;
 }
 

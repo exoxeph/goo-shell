@@ -59,6 +59,9 @@ export class Sheet {
         if (select) this.field.set_selection(0, -1);
         if (!this.whole) this.content.get_first_child()?.grab_key_focus();
     }
+    get newline() {
+        return this.eol || this.doc.text.match(/\r?\n/)?.[0] || '\n';
+    }
     draw(index = -1, caret = -1, bound = caret) {
         if (this.whole) index = 0;
         this.hide();
@@ -254,7 +257,7 @@ export class Sheet {
     }
     command(value) {
         const pos = this.range()[0];
-        const newline = this.eol || this.doc.text.match(/\r?\n/)?.[0] || '\n';
+        const newline = this.newline;
         const [text, ink, end] = splice(this.text, this.ink, pos - 1, pos, value.replaceAll('\n', newline));
         this.update(text, ink, value.startsWith('```') ? end - 3 - newline.length : end);
     }
@@ -263,7 +266,7 @@ export class Sheet {
         const field = this.field;
         return !this.code && pastePicture(this.note.host.root, this.note.path, link => {
             if (this.dead || this.field !== field) return;
-            const eol = this.eol || this.doc.text.match(/\r?\n/)?.[0] || '\n';
+            const eol = this.newline;
             const before = Array.from(this.text).slice(0, this.range()[0]).join('');
             const lead = !before || before.endsWith('\n') ? '' : eol + eol;
             this.insert(`${lead}![picture](${link})${eol}${eol}`);
@@ -308,7 +311,7 @@ export class Sheet {
             const block = this.whole && parse(before).at(-1);
             const next = block?.type === 'code' && !block.closed ? null : continuation(line);
             if (next === '') this.insert('', '', a - length(line), b);
-            else this.insert((this.eol || this.doc.text.match(/\r?\n/)?.[0] || '\n') + (next ?? ''));
+            else this.insert(this.newline + (next ?? ''));
             return true;
         }
         if (shift || a !== b) return false;

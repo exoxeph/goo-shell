@@ -27,9 +27,12 @@ export function rectOf(actor) {
     return Number.isFinite(x) && Number.isFinite(y) && w > 1 && h > 1 ? [x, y, x + w, y + h] : null;
 }
 
+/** Isle's island on screen, whatever state it is in; undefined without Isle. */
+export const islandActor = () => Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+
 /** Isle's island (its shoulders left out), or a pill-sized spot in the middle of the top edge if it is not there. */
 export function islandRect(scale) {
-    const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+    const island = islandActor();
     const rect = island?.visible ? rectOf(island) : null;
     if (rect) {
         const shoulder = Math.max(0, island._shoulder?.value ?? 0);

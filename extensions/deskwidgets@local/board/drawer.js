@@ -1,12 +1,11 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {cardLink} from './github.js';
 import {parse, cards, ensure, serialize} from './model.js';
-import {identity, detailLines, detailsText} from '../agents/model.js';
+import {identity, detailLines, detailsText, describe, addComment, dueLabel, dueState} from '../agents/model.js';
 import St from 'gi://St';
 import Gio from 'gi://Gio';
 import {Signals} from '../signals.js';
 import {activityFile} from '../notes/store.js';
-import {describe, addComment, dueLabel, dueState} from '../agents/model.js';
 import {detailsSheet} from './details.js';
 import {prose} from '../notes/prose.js';
 import {dueControls} from './due.js';

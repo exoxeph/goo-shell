@@ -22,7 +22,7 @@ export default class Preferences extends ExtensionPreferences {
         toggle('wifi-enabled', 'Wi-Fi doctor',
             'Signal, speed and a plain-words diagnosis of slow internet');
         toggle('updates-enabled', 'Updates',
-            'How many system, Snap and Flatpak updates are waiting (installing stays with Zorin)');
+            'How many system, Snap and Flatpak updates are waiting (installing stays with your system)');
         toggle('notify', 'Warn me when Wi-Fi goes bad');
         const target = new Adw.EntryRow({title: 'Internet test address', show_apply_button: true,
             text: settings.get_string('ping-target')});

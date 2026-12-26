@@ -82,7 +82,7 @@ export class Grid {
         if (this._dock)
             this.dock(this._dock);
         else {
-            actor.visible = !this._sharing && this._settings.get_string('widgets-place') !== 'dashboard';
+            actor.visible = !this._sharing && this._onDesktop;
             done.visible = this.editing;
             this._layer.queue();
         }
@@ -144,6 +144,10 @@ export class Grid {
         this._settings.set_string('positions', JSON.stringify(saved));
     }
 
+    get _onDesktop() {
+        return this._settings.get_string('widgets-place') !== 'dashboard';
+    }
+
     share(value) {
         this._sharing = value;
         this._visibility();
@@ -160,7 +164,7 @@ export class Grid {
     _visibility() {
         const value = this._sharing;
         for (const item of this._items.values()) {
-            item.actor.visible = !value && (!!this._dock || this._settings.get_string('widgets-place') !== 'dashboard');
+            item.actor.visible = !value && (!!this._dock || this._onDesktop);
             if (value) {
                 item.stop?.();
                 closeMenu(item.menu);
@@ -231,7 +235,7 @@ export class Grid {
                 actor.set_height(-1);
                 target.add_child(actor);
             }
-            actor.visible = !this._sharing && (!!container || this._settings.get_string('widgets-place') !== 'dashboard');
+            actor.visible = !this._sharing && (!!container || this._onDesktop);
             if (container)
                 actor.width = (card.width ?? 430) * this._theme.scale_factor;
         }
@@ -245,7 +249,7 @@ export class Grid {
             this.laid.forEach(fn => fn());
             return;
         }
-        visible &&= this._settings.get_string('widgets-place') !== 'dashboard';
+        visible &&= this._onDesktop;
         if (!visible)
             this._release();
         if (Main.layoutManager.primaryMonitor)

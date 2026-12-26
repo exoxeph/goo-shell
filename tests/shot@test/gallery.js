@@ -10,7 +10,7 @@ export async function gallery({note, wait, shot}) {
     const menu = host.gallery;
     const now = () => GLib.get_monotonic_time() / 1000;
     async function settled() {
-        for (let i = 0; i < 100 && menu.page?.stop; i++)
+        for (let i = 0; i < 100 && menu.moving; i++)
             await wait(50);
     }
     async function frames(label, action) {

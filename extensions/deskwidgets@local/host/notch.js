@@ -99,11 +99,6 @@ export class Notch {
         clock.start();
     }
 
-    /** Whether it is on its way. */
-    get moving() {
-        return !!this.clock;
-    }
-
     halt() {
         this.clock?.stop();
         this.clock = null;
