@@ -10,10 +10,13 @@ export function seed(id) {
 /** How far a resting pod's head hangs below its middle. */
 export const sag = id => seed(id + 'sag') * 2.5;
 
+// closed along the screen's edge
+const closed = edge => [[0, edge[0][1]], ...edge, [0, edge.at(-1).at(-1)]];
+
 export function outline({y, w, h, id, mouth, ridge, naming}) {
     const top = y - h / 2, bottom = y + h / 2;
     const d = seed(id);
-    const flesh = points => ({edge: points, paths: [[[0, points[0][1]], ...points, [0, points.at(-1).at(-1)]]]});
+    const flesh = (edge, rim) => ({edge, paths: [closed(edge)], rim});
     // Folded pods: soft folds of the same skin, heaped like slack flesh. Round
     // tips, shallow valleys, no two the same length.
     if (ridge) {
@@ -49,7 +52,7 @@ export function outline({y, w, h, id, mouth, ridge, naming}) {
     ];
     // the open panel's lip is swollen, not ruled
     let middle = w > 140 && mouth == null ? [[w + 9 + d, y - h * .12, w + 3, y + h * .2, w, bottom - r]] : [[w, bottom - r]], rim;
-    if (mouth != null && !ridge && h >= 76) {
+    if (mouth != null && h >= 76) {
         const radius = Math.min(12, h / 2 - r);
         const m = Math.max(top + r + radius, Math.min(mouth, bottom - r - radius));
         const lip = [[w, m - radius],
@@ -60,12 +63,7 @@ export function outline({y, w, h, id, mouth, ridge, naming}) {
             [w + 1, m + radius * .5, w - 11, m + 8, w - 11, m],
             [w - 11, m - 8, w + 1, m - radius * .5, w - 2, m - radius]];
     }
-    const edge = [start, ...upper, ...middle, ...lower];
-    const fill = points => [[0, points[0][1]], ...points, [0, points.at(-1).at(-1)]];
-    if (w > 140 && !rim) {
-        return {edge, paths: [fill([start, ...upper, ...middle, ...lower])]};
-    }
-    return {edge, paths: [fill(edge)], rim};
+    return flesh([start, ...upper, ...middle, ...lower], rim);
 }
 
 // Skin stretched between neighbours: thick when they are close, thinning as they part.
@@ -77,8 +75,11 @@ export function web(previous, next) {
     const x = Math.min(previous.w * .4, next.w * .4, 30);
     const neck = Math.max(4, x - (gap - 20) * .5);
     const edge = [[x, top], [neck, top + gap * .3, neck, end - gap * .3, x, end]];
-    return {edge, paths: [[[0, top], ...edge, [0, end]]]};
+    return {edge, paths: [closed(edge)]};
 }
+
+// where a curve from a to d (pulled by b and c) is at t
+const cubic = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) * t * ((1 - t) * b + t * c) + t ** 3 * d;
 
 function trace(widths, edge) {
     let [x, y] = edge[0];
@@ -97,9 +98,8 @@ function trace(widths, edge) {
         }
         const x0 = x, y0 = y;
         for (let i = 1; i <= 16; i++) {
-            const t = i / 16, s = 1 - t;
-            const point = (a, b, c, d) => s ** 3 * a + 3 * s * t * (s * b + t * c) + t ** 3 * d;
-            line(point(x0, p[0], p[2], p[4]), point(y0, p[1], p[3], p[5]));
+            const t = i / 16;
+            line(cubic(t, x0, p[0], p[2], p[4]), cubic(t, y0, p[1], p[3], p[5]));
         }
     }
 }
@@ -133,9 +133,8 @@ export function threadRegion(path) {
     for (const p of path.slice(1)) {
         if (p.length === 6) {
             for (let i = 0; i < 32; i++) {
-                const t = i / 32, s = 1 - t;
-                const f = (a, b, c, d) => s ** 3 * a + 3 * s * t * (s * b + t * c) + t ** 3 * d;
-                points.push([f(x, p[0], p[2], p[4]), f(y, p[1], p[3], p[5])]);
+                const t = i / 32;
+                points.push([cubic(t, x, p[0], p[2], p[4]), cubic(t, y, p[1], p[3], p[5])]);
             }
         }
         [x, y] = p.slice(-2);

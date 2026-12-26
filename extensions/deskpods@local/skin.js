@@ -70,6 +70,10 @@ function fill(snapshot, path, ink) {
     }
 }
 
+// A round blob, drawn as two curves.
+const blob = (x, y, r) => [[x - r, y], [x - r, y - 1.33 * r, x + r, y - 1.33 * r, x + r, y],
+    [x + r, y + 1.33 * r, x - r, y + 1.33 * r, x - r, y]];
+
 export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
     update(rows, height, alpha) {
         this.rows = rows;
@@ -80,13 +84,7 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
             const join = prev && web(prev, r);
             if (join) shapes.push(join);
             shapes.push(outline(r));
-            if (r.lump) {
-                const {x, y, radius} = r.lump;
-                const bead = [[x - radius, y], [x - radius, y - 1.33 * radius,
-                    x + radius, y - 1.33 * radius, x + radius, y],
-                [x + radius, y + 1.33 * radius, x - radius, y + 1.33 * radius, x - radius, y]];
-                threads.push(bead);
-            }
+            if (r.lump) threads.push(blob(r.lump.x, r.lump.y, r.lump.radius));
             // open, it stays tied to the spine by two strands
             if (r.w > 140 && !r.naming) {
                 const top = r.y - r.h / 2, bottom = r.y + r.h / 2;
@@ -129,13 +127,8 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
             for (const path of shape.paths) fill(s, path, black);
         }
         for (const path of this.threads) fill(s, path, black);
-        for (const {lump} of this.rows) {
-            if (!lump) continue;
-            const {x, y, radius} = lump;
-            const r = radius * .63;
-            fill(s, [[x - r, y], [x - r, y - 1.33 * r, x + r, y - 1.33 * r, x + r, y],
-                [x + r, y + 1.33 * r, x - r, y + 1.33 * r, x - r, y]], this.accent);
-        }
+        for (const {lump} of this.rows)
+            if (lump) fill(s, blob(lump.x, lump.y, lump.radius * .63), this.accent);
         for (const shape of this.shapes)
             if (shape.rim) fill(s, shape.rim, this.accent);
         for (const r of this.rows) this.label(s, r);
