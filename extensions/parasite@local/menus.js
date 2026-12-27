@@ -127,6 +127,12 @@ export class Menus extends Part {
     }
 
     _toggle(state, open) {
+        if (mood.own?.(state.menu, open)) {
+            // Lite's last goo of it may still be on its way back
+            state.growth?.hide();
+            this._done(state);
+            return;
+        }
         if (open) {
             state.held = null;
             const anchor = state.anchor();

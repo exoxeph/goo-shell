@@ -12,10 +12,12 @@ import {Reactions} from './reactions.js';
 import {setSpeed, setStrength} from './mood.js';
 import {toned} from './tone.js';
 import {Barbs} from './venom/barbs.js';
+import {Github} from './venom/github.js';
 import {Venom} from './venom/island.js';
 
 // what a part follows besides its own switch; Venom's parts draw what they have an own way for, and Lite's the rest
-const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island']};
+const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island'],
+    github: ['style', 'menus']};
 
 export default toned(class Parasite extends Extension {
     enable() {
@@ -30,7 +32,7 @@ export default toned(class Parasite extends Extension {
             read();
             this._signals.push(this._settings.connect(`changed::${key}`, read));
         }
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Venom, Barbs]) {
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Venom, Barbs]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
             for (const name of FOLLOWS[key] ?? [key])
