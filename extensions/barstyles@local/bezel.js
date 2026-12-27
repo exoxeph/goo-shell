@@ -57,6 +57,27 @@ export class Bezel {
     _joins = [];
     _island = null;
     _islandSignals = [];
+    _joined = false;
+
+    /** `bare`: Venom's goo is the band and its corners (goo.js); only what meets the island is still drawn here. */
+    constructor(bare = false) {
+        this._bare = bare;
+    }
+
+    set bare(bare) {
+        if (bare === this._bare)
+            return;
+        this._bare = bare;
+        this.sync();
+    }
+
+    /** Whether that goo has come as far as the island. */
+    set joined(joined) {
+        if (joined === this._joined)
+            return;
+        this._joined = joined;
+        this._syncJoins();
+    }
 
     start(island) {
         check(island);
@@ -126,7 +147,7 @@ export class Bezel {
     _syncJoins() {
         const island = this._island;
         const {primaryMonitor: monitor, panelBox} = Main.layoutManager;
-        if (!island?.mapped || !island.opacity || !monitor || island._monitor !== monitor ||
+        if (this._bare && !this._joined || !island?.mapped || !island.opacity || !monitor || island._monitor !== monitor ||
             !panelBox.mapped || Main.sessionMode.isLocked || monitor.inFullscreen || island._lift) {
             this._joins.forEach(area => area.hide());
             return;
@@ -151,7 +172,7 @@ export class Bezel {
         this._syncJoins();
         const {primaryMonitor: monitor, panelBox} = Main.layoutManager;
         const size = Math.round(RADIUS * St.ThemeContext.get_for_stage(global.stage).scale_factor);
-        const show = monitor && size > 0 && !Main.sessionMode.isLocked && panelBox.mapped &&
+        const show = !this._bare && monitor && size > 0 && !Main.sessionMode.isLocked && panelBox.mapped &&
             panelBox.height > 0 && !global.display.get_monitor_in_fullscreen(monitor.index);
         this.corners.forEach((area, i) => {
             area.visible = Boolean(show);

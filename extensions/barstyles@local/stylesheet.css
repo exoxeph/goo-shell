@@ -94,6 +94,34 @@
     background-color: rgba(255, 255, 255, 0.17) !important;
 }
 
+/* Venom's goo lies under the bar, and is the pills and the band (goo.js). Sharing and recording keep their colours. */
+#panelBox.barstyles-wet.openbar,
+#panelBox.barstyles-wet,
+#panelBox.barstyles-wet #panel,
+#panelBox.barstyles-wet.barstyles-bezel #panel {
+    background-color: transparent !important;
+    background-gradient-direction: none;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transition-duration: 0ms !important;
+}
+
+#panelBox.barstyles-wet #panel .panel-button,
+#panelBox.barstyles-wet #panel .panel-button:hover,
+#panelBox.barstyles-wet #panel .panel-button:focus,
+#panelBox.barstyles-wet #panel .panel-button:active,
+#panelBox.barstyles-wet #panel .panel-button:checked,
+#panelBox.barstyles-wet #panel .panel-button .clock {
+    background-color: transparent !important;
+    background-gradient-direction: none;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transition-duration: 0ms !important;
+}
+
+#panelBox.barstyles-wet #panel .panel-button.screen-recording-indicator { background-color: rgba(191, 28, 40, 0.8) !important; }
+#panelBox.barstyles-wet #panel .panel-button.screen-sharing-indicator { background-color: rgba(217, 119, 41, 0.9) !important; }
+
 /* the grid menu: four pictures of the top bar */
 .barstyles-tiles-item { padding: 6px 8px 4px 8px; }
 .barstyles-tiles-item:hover { background-color: transparent; }

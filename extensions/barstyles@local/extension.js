@@ -8,6 +8,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Bezel} from './bezel.js';
+import {Goo} from './goo.js';
 import {Pills} from './pills.js';
 import {restore} from './settings.js';
 import {ink, toned} from './tone.js';
@@ -96,6 +97,7 @@ export default toned(class BarStyles extends Extension {
         }
 
         this._warned = false;
+        this._worked = false;
         this._bezel = null;
         this._pills = null;
         this._middle = this._lastIsland = null;
@@ -154,6 +156,9 @@ export default toned(class BarStyles extends Extension {
         }
 
         this._pills = new Pills();
+        this._goo = new Goo(() => {
+            this._soon = true;
+        });
 
         // icons come and go and the island changes width, so keep the layout current: soon after the bar asks to be laid
         // out again, and once a second in case something moved without saying so
@@ -196,6 +201,8 @@ export default toned(class BarStyles extends Extension {
                 delete Main.panel._tryDragWindow;
         }
         this._drag = null;
+        this._goo?.leave();
+        this._goo = null;
         this._pills?.destroy();
         this._pills = null;
         this._standAside();
@@ -294,8 +301,11 @@ export default toned(class BarStyles extends Extension {
     _select(id) {
         if (!STYLES.some(([style]) => style === id))
             throw new Error(`Unknown bar style ${id}`);
-        this._waitUntil = 0;
         this._mode = id;
+        if (this._goo.on) {
+            this._arrange();
+            Main.panel.get_allocation_box();        // lays them out now: the goo sets off for where they will be
+        }
         this._apply();
         GLib.file_set_contents(this._file, this._mode);
     }
@@ -329,15 +339,27 @@ export default toned(class BarStyles extends Extension {
         try {
             if (this._bezel) {
                 this._bezel.update(this._watched);
+                this._bezel.bare = this._goo.on;
+                this._bezel.joined = this._goo.joined;
+                this._worked = true;
             } else {
                 if (!this._watched && GLib.get_monotonic_time() < this._waitUntil)
                     return;
-                this._bezel = new Bezel();
+                this._bezel = new Bezel(this._goo.on);
                 this._bezel.start(this._watched);
             }
         } catch (error) {
-            this._mode = 'grouped';
             this._leaveBezel();
+            // Isle comes and goes with a lock, a moment before or after this add-on. Only once per time that it worked: an Isle
+            // set up so that it never can must not be tried for ever
+            if (this._worked)
+                this._waitUntil = GLib.get_monotonic_time() + 5000000;
+            this._worked = false;
+            if (GLib.get_monotonic_time() < this._waitUntil) {
+                this._soon = true;
+                return;
+            }
+            this._mode = 'grouped';
             this._warn(error);
         }
     }
@@ -419,7 +441,7 @@ export default toned(class BarStyles extends Extension {
         const first = box._barstylesShift === undefined;
         box._barstylesShift = to;
         box.remove_transition('translation-x');
-        if (first)
+        if (first || this._goo.on)
             box.translation_x = to;
         else
             box.ease({translation_x: to, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
@@ -442,7 +464,7 @@ export default toned(class BarStyles extends Extension {
                 for (const item of box.get_children()) {
                     if (this._dead.has(item) || !item.visible || !item.mapped)
                         continue;
-                    const [x] = item.get_transformed_position();
+                    const x = item.get_transformed_position()[0] - item.translation_x;
                     const [w] = item.get_transformed_size();
                     if (w > 1 && x + shift < island[1] && x + shift + w > island[0])
                         include(item);
@@ -557,6 +579,7 @@ export default toned(class BarStyles extends Extension {
 
     // Everything _apply() arranges, undone. The chosen style is kept for when there is a top bar again.
     _standAside() {
+        this._goo?.leave();
         this._leaveBezel();
         this._watch(null);
         this._uncover(new Set());
@@ -573,17 +596,25 @@ export default toned(class BarStyles extends Extension {
     }
 
     _apply() {
-        const panel = Main.panel;
-        const left = panel._leftBox, center = panel._centerBox, right = panel._rightBox;
         // Most Zorin layouts have no separate top bar: Main.panel is then the taskbar itself, and arranging it
         // would push Zorin's own buttons on top of each other. Leave it alone until a top bar is back.
-        const merged = Boolean(global.zorinTaskbar?.panels?.some(p => p.panel === panel));
+        const merged = Boolean(global.zorinTaskbar?.panels?.some(p => p.panel === Main.panel));
         this._tuck(merged);
         this._pills.aside = merged;
         if (merged) {
             this._standAside();
             return;
         }
+        this._goo.ask();
+        const laid = this._arrange();
+        if (laid)
+            this._goo.lay(laid);
+    }
+
+    // everything in its place; where the island and the slab are, or null while the bar is still being laid out
+    _arrange() {
+        const panel = Main.panel;
+        const left = panel._leftBox, center = panel._centerBox, right = panel._rightBox;
         const island = this._island();
         this._syncBezel();
         const grouped = this._mode === 'grouped' || this._mode === 'capsule';
@@ -605,7 +636,7 @@ export default toned(class BarStyles extends Extension {
         if (grouped && !settled) {
             this._soon = true;
             this._cover(island);
-            return;
+            return null;
         }
         // Isle makes room in the middle as it grows; while the pointer is on it (a hover that will pass) the icons
         // stay where they are and the island grows over them, instead of sliding out and back. A lasting change
@@ -633,11 +664,13 @@ export default toned(class BarStyles extends Extension {
         this._cover(island);
 
         const box = Main.layoutManager.panelBox;
-        const show = this._mode === 'capsule' && end > start && box.visible && !Main.overview.visible;
+        const shown = box.visible && !Main.overview.visible, show = this._mode === 'capsule' && end > start && shown && !this._goo.on;
         this._capsule.visible = show;
         if (show) {
             this._capsule.set_position(box.x + panel.x + start, box.y);
             this._capsule.set_size(end - start, panel.height);
         }
+        const at = box.x + panel.x + (middleStart + middleEnd) / 2, wide = Math.min(middleEnd - middleStart, this._watched?._width?.value || Infinity) / 2;
+        return {mode: this._mode, isle: this._watched ? [at - wide, at + wide] : null, half: (end - start) / 2, shown};
     }
 });
