@@ -27,6 +27,25 @@ aside so Zorin's normal version shows again.
 
 ---
 
+## What's new in 0.0.3
+
+- **Venom:** a second set of animations, made of wet goo, for the island, the GitHub panel, the dashboard, Alt+Tab, app
+  windows, taskbar previews, desk pods and the top bar. **Lite**, the animations you know, stays the default. Switch in Goo
+  Shell settings, under Goo motion › Parasite › **Animations**.
+- **[The cat](#the-cat--goocat):** Ink lives among your widgets, with a day of its own, furniture and a ball of yarn.
+- **[Light theme](#dark-or-light):** white goo, and Snow, a white cat.
+- **[Desk pods](#desk-pods-your-desktop-files-folded-away--deskpods):** your desktop files in pods instead of loose icons. Off
+  until you want them.
+- **[Island tools](#island-tools--goo-shell):** a tour, a shortcut cheat sheet, clipboard history and search.
+- **Notes and board:** a real note editor with pen colours and pictures, due dates, and cards linked to GitHub issues.
+- **[GitHub pages](#code-github-at-a-glance-plus-your-branch-tree--codepulse):** read, comment on, approve and merge without
+  leaving the desktop.
+- **[Widgets](#widgets--deskwidgets):** a new gallery, and a set of their own for each wallpaper.
+- **[One place for settings](#one-place-for-settings--goo-shell)**, with search, and [four goo speeds](#speed-and-what-it-costs).
+- Works on GNOME 46 to 51.
+
+---
+
 ## Gallery
 
 ### Dark or light
