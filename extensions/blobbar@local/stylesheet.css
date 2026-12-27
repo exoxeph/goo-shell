@@ -14,3 +14,10 @@
 #zorintaskbarScrollview .overview-tile:checked .dtp-container { background-color: rgba(255, 255, 255, 0.08) !important; border-radius: 999px; }
 /* the bottom tooltips as small black pills */
 .zorintaskbar .dash-label, .dash-label.zorintaskbar { background-color: #000000; color: #f2f4ff; border-radius: 999px; }
+/* an app that needs you: what its one pulse leaves behind */
+.blobbar-dot { width: 7px; height: 7px; border-radius: 999px; background-color: #f2f4ff; margin: 3px; }
+/* a music app's preview */
+.blobbar-music { background-color: #000000; border-radius: 999px; padding: 4px 8px; margin-bottom: 14px; spacing: 4px; }
+.blobbar-music-button { width: 28px; height: 28px; border-radius: 999px; color: #f2f4ff; padding: 0; }
+.blobbar-music-button:hover, .blobbar-music-button:focus { background-color: rgba(255, 255, 255, 0.16); }
+.blobbar-music-button:active { background-color: rgba(255, 255, 255, 0.26); }

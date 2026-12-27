@@ -3,8 +3,9 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {bud} from './host/bud.js';
-import {freeSpot, position, readPositions} from './positions.js';
+import {appear, arrive, depart} from './host/anchor.js';
+import {iconRects} from './icons.js';
+import {fitted, freeSpot, position, pushed, readPositions} from './positions.js';
 import {Signals} from './signals.js';
 
 // How tall a card's content wants to be at this width. Not get_preferred_height(): once we have set the card's
@@ -17,12 +18,20 @@ export function naturalHeight(actor, width) {
     return node.adjust_preferred_height(min, nat)[1];
 }
 
+// The desktop pods sit on the left edge and stick out nearly this far (a multiple of the 16 cards snap to).
+const PODS = 'deskpods@local', PODS_WIDTH = 80;
+
 const closeMenu = menu => menu.close(menu._getPopupAnimationFromParams ? {animate: false} : false);
 
 export class Grid {
     _items = new Map();
+    _leaving = new Set();
     _signals = new Signals();
     editing = false;
+    /** Called each time the cards were laid out or one was dragged along. */
+    laid = new Set();
+    /** Called with the id of a card that was clicked in. */
+    used = new Set();
 
     constructor(extension, settings, layer) {
         this._extension = extension;
@@ -31,6 +40,7 @@ export class Grid {
         this._theme = St.ThemeContext.get_for_stage(global.stage);
         this._signals.on(this._theme, 'notify::scale-factor', () => layer.queue());
         this._signals.on(settings, 'changed::positions', () => layer.queue());
+        this._signals.on(Main.extensionManager, 'extension-state-changed', (_, {uuid}) => uuid === PODS && layer.queue());
     }
 
     add(id, card, initial, animate) {
@@ -54,7 +64,16 @@ export class Grid {
         const move = menu.addAction('Move widgets', () => this.edit(!this.editing));
         menu.addAction('Hide this widget', () => this._extension.widgets.remove(id));
         menu.addAction('Widget gallery…', () => this._extension.widgets.gallery.open(id));
-        menu.addAction('Widget settings…', () => this._extension.openPreferences());
+        menu.addAction('Widget settings…', () => {
+            const goo = Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools;
+            if (goo)
+                goo.openSettings('widgets');
+            else
+                this._extension.openPreferences();
+        });
+        const sheet = () => Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools?.sheet;
+        const keys = menu.addAction('Shortcut cheat sheet', () => sheet()?.open());
+        menu.connect('open-state-changed', (_, open) => open && (keys.visible = !!sheet()));
         const item = {id, initial, animate, card, actor, done, menu, move, manager};
         this._items.set(id, item);
         actor.connect('captured-event', (_, event) => this._event(item, event));
@@ -65,7 +84,7 @@ export class Grid {
         if (this._dock)
             this.dock(this._dock);
         else {
-            actor.visible = !actor._dwDormant && !this._sharing && this._settings.get_string('widgets-place') !== 'dashboard';
+            actor.visible = !this._sharing && this._onDesktop;
             done.visible = this.editing;
             this._layer.queue();
         }
@@ -93,6 +112,8 @@ export class Grid {
                 item.menu.toggle();
                 return Clutter.EVENT_STOP;
             }
+            if (!this.editing)
+                this.used.forEach(fn => fn(item.id));
             if (this.editing && event.get_button() === 1 && !item.done.contains(global.stage.get_event_actor(event))) {
                 this._drag = {item, dx: x - item.actor.x, dy: y - item.actor.y,
                     grab: global.stage.grab(item.actor)};
@@ -104,6 +125,7 @@ export class Grid {
                 const scale = this._theme.scale_factor;
                 this._place(item, {x: (x - this._drag.dx - this._area.x) / scale,
                     y: (y - this._drag.dy - this._area.y) / scale}, true);
+                this.laid.forEach(fn => fn());
             } else if (type === Clutter.EventType.BUTTON_RELEASE) {
                 this._release();
                 const saved = this._saved();
@@ -126,6 +148,10 @@ export class Grid {
         this._settings.set_string('positions', JSON.stringify(saved));
     }
 
+    get _onDesktop() {
+        return this._settings.get_string('widgets-place') !== 'dashboard';
+    }
+
     share(value) {
         this._sharing = value;
         this._visibility();
@@ -142,7 +168,7 @@ export class Grid {
     _visibility() {
         const value = this._sharing;
         for (const item of this._items.values()) {
-            item.actor.visible = !item.actor._dwDormant && !value && (!!this._dock || this._settings.get_string('widgets-place') !== 'dashboard');
+            item.actor.visible = !value && (!!this._dock || this._onDesktop);
             if (value) {
                 item.stop?.();
                 closeMenu(item.menu);
@@ -161,9 +187,12 @@ export class Grid {
         return readPositions(this._settings.get_string('positions'));
     }
 
-    _place(item, coords, snap = false) {
+    _place(item, coords, snap = false, placed = null) {
         const area = this._area;
         const scale = this._theme.scale_factor;
+        const left = Main.extensionManager.lookup(PODS)?.state === 1 ? PODS_WIDTH : 0;
+        const room = {width: area.width / scale, height: area.height / scale, left,
+            icons: () => iconRects(area.width / scale, area.height / scale)};
         const width = (item.card.width ?? 430) * scale;
         item.actor.width = width;
         const height = naturalHeight(item.actor, width);
@@ -175,11 +204,16 @@ export class Grid {
                 if (other !== item && other.pos)
                     occupied.push({...other.pos, width: other.actor.width / scale, height: other.actor.height / scale});
             }
-            coords = freeSpot(width / scale, height / scale,
-                {width: area.width / scale, height: area.height / scale}, occupied, item.card.type);
+            coords = freeSpot(width / scale, height / scale, room, occupied, item.card.type);
             this._settings.set_string('positions', JSON.stringify({...this._saved(), [item.id]: coords}));
         }
-        const pos = position(coords, (area.width - width) / scale, (area.height - height) / scale, snap);
+        let pos = position(coords, (area.width - width) / scale, (area.height - height) / scale, snap, left);
+        if (placed) {
+            pos = fitted(coords, pos, width / scale, height / scale,
+                room, placed, item.card.type);
+            placed.push({...pos, width: width / scale, height: height / scale,
+                was: pushed(coords, pos) ? {x: coords.x, y: coords.y} : null});
+        }
         item.pos = pos;
         item.actor.set_position(area.x + scale * pos.x, area.y + scale * pos.y);
     }
@@ -205,7 +239,7 @@ export class Grid {
                 actor.set_height(-1);
                 target.add_child(actor);
             }
-            actor.visible = !actor._dwDormant && !this._sharing && (!!container || this._settings.get_string('widgets-place') !== 'dashboard');
+            actor.visible = !this._sharing && (!!container || this._onDesktop);
             if (container)
                 actor.width = (card.width ?? 430) * this._theme.scale_factor;
         }
@@ -216,19 +250,22 @@ export class Grid {
         if (this._dock) {
             for (const {card} of this._items.values())
                 card.setActive(!this._sharing && !this._paused && this._dock.mapped);
+            this.laid.forEach(fn => fn());
             return;
         }
-        visible &&= this._settings.get_string('widgets-place') !== 'dashboard';
+        visible &&= this._onDesktop;
         if (!visible)
             this._release();
         if (Main.layoutManager.primaryMonitor)
             this._area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
         const saved = this._saved();
-        const ordered = [...this._items.values()].sort((a, b) =>
-            Number(!!(saved[b.id] ?? b.initial)) - Number(!!(saved[a.id] ?? a.initial)));
+        // cards with a place first, from the left: one moved off the pods is there before its neighbour gives way
+        const from = item => (saved[item.id] ?? item.initial)?.x ?? Infinity;
+        const ordered = [...this._items.values()].sort((a, b) => from(a) === from(b) ? 0 : from(a) - from(b));
+        const placed = [];
         for (const item of ordered) {
             if (this._area && this._drag?.item !== item)
-                this._place(item, saved[item.id] ?? item.initial);
+                this._place(item, saved[item.id] ?? item.initial, false, placed);
             const a = item.actor;
             const active = !this._sharing && !this._paused && visible && !covers.some(r => r.x <= a.x && r.y <= a.y &&
                 r.x + r.width >= a.x + a.width && r.y + r.height >= a.y + a.height);
@@ -237,15 +274,74 @@ export class Grid {
                 item.stop = null;
                 closeMenu(item.menu);
             } else if (item.animate) {
-                item.stop = bud(a, this._theme.scale_factor);
+                item.stop = item.animate === 'swap' ? arrive(a) : appear(a);
             }
             item.animate = false;
             item.card.setActive(active);
         }
+        this.laid.forEach(fn => fn());
+    }
+
+    /** Where something may roll about and what stands in its way ({id, type, card, x, y, width, height}), in stage pixels; null when
+     *  there is no desktop to roll on. */
+    walls() {
+        if (this._dock || !this._area)
+            return null;
+        const {x, y, width, height} = this._area;
+        const left = Main.extensionManager.lookup(PODS)?.state === 1 ? PODS_WIDTH * this._theme.scale_factor : 0;
+        return {room: {x: x + left, y, width: width - left, height}, scale: this._theme.scale_factor, parent: this._layer.actor,
+            walls: [...this._items.values()].filter(({actor}) => actor.visible).map(({id, card, actor: a}) =>
+                ({id, type: card.type, card: card.instance, x: a.x, y: a.y, width: a.width, height: a.height}))};
+    }
+
+    /** The same for an animal that lives there: with the desktop's icons and the windows over it. */
+    room() {
+        const place = this._sharing ? null : this.walls();
+        if (!place)
+            return null;
+        const {scale} = place, {x, y, width, height} = this._area;
+        // reads the desktop folder: only when asked for
+        const icons = () => iconRects(width / scale, height / scale).map(r =>
+            ({x: x + r.x * scale, y: y + r.y * scale, width: r.width * scale, height: r.height * scale}));
+        return {...place, icons, windows: this._layer.windows(), editing: this.editing};
     }
 
     positions() {
         return Object.fromEntries([...this._items].map(([id, item]) => [id, item.pos]));
+    }
+
+    /** Where the cards sit, as fractions of the screen. */
+    outline() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor || !this._area)
+            return [];
+        const scale = this._theme.scale_factor;
+        const share = v => Math.round(v * 1000) / 1000;
+        return [...this._items.values()].filter(i => i.pos).map(({pos, actor}) => [
+            share((this._area.x - monitor.x + pos.x * scale) / monitor.width),
+            share((this._area.y - monitor.y + pos.y * scale) / monitor.height),
+            share(actor.width / monitor.width), share(actor.height / monitor.height)]);
+    }
+
+    /** Like remove(), but a card on screen is first drawn back towards the island. */
+    leave(id) {
+        const item = this._items.get(id);
+        if (!item || !item.actor.mapped || this._dock || !St.Settings.get().enable_animations)
+            return this.remove(id);
+        this._release();
+        item.stop?.();
+        this._items.delete(id);
+        this._layer.queue();
+        closeMenu(item.menu);
+        item.menu.destroy();
+        item.card.setActive(false);
+        item.actor.reactive = false;
+        const finish = () => {
+            if (this._leaving.delete(finish))
+                item.card.destroy();
+        };
+        this._leaving.add(finish);
+        depart(item.actor, finish);
     }
 
     remove(id) {
@@ -255,6 +351,7 @@ export class Grid {
         this._release();
         item.stop?.();
         this._items.delete(id);
+        this._layer.queue();         // the others, the ball and the cat have to know
         closeMenu(item.menu);
         item.menu.destroy();
         item.card.destroy();
@@ -266,5 +363,7 @@ export class Grid {
         this._signals.clear();
         for (const id of this._items.keys())
             this.remove(id);
+        for (const finish of this._leaving)
+            finish();
     }
 }

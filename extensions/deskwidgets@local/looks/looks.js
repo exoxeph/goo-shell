@@ -12,6 +12,7 @@ import {Signals} from '../signals.js';
 import {Library, DEFAULT_ACCENT} from './library.js';
 import {applyFeel, valid} from './feel.js';
 import {WaveTransition} from './wave.js';
+import {OpenBarPalette} from './openbar.js';
 import {Picker, barStyles} from './picker.js';
 
 const BACKGROUND = 'org.gnome.desktop.background';
@@ -31,6 +32,7 @@ export class Looks {
         this.openPreferences = openPreferences;
         this.library = new Library();
         this.wave = new WaveTransition();
+        this.openBar = new OpenBarPalette();
         this.background = new Gio.Settings({schema_id: BACKGROUND});
         this.signals = new Signals();
         this.listeners = new Set();
@@ -42,8 +44,11 @@ export class Looks {
         this.signals.on(this.background, 'changed::picture-uri-dark', () => this.guard(() => this._used()));
         // re-read on every change, so looks set from outside (dconf, a restore) are not overwritten by an old copy
         this.signals.on(settings, 'changed::wallpaper-looks', () => this.guard(() => {
+            const before = this.feel;
             this.saved = this._load();
             this.changed();
+            if (this.feel !== before)
+                this.accent().then(applyFeel).catch(e => console.warn('deskwidgets: ' + e.message));
         }));
         this.saved = this._load();
         // the bar style in use before any wallpaper had its own
@@ -215,6 +220,7 @@ export class Looks {
     }
 
     destroy() {
+        this.openBar.destroy();
         Main.wm.removeKeybinding('looks-toggle');
         this.cancel.cancel();
         this.signals.clear();

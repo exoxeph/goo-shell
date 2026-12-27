@@ -5,10 +5,15 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {initials} from '../git.js';
 import * as Fmt from '../lib/format.js';
 import {ActionsTab, InboxTab, IssuesTab, PullsTab} from './lists.js';
 import {ProfileTab, StatusTab} from './profile.js';
 import {TreeTab} from './tree.js';
+import {IssuePage} from './page.js';
+import {PullPage} from './pull.js';
+import {RunPage} from './run.js';
+import {ink, isLight} from '../tone.js';
 import * as W from './widgets.js';
 
 export const TABS = [
@@ -17,12 +22,14 @@ export const TABS = [
     ['status', 'Status', StatusTab],
 ];
 
+const ago = ms => Fmt.since(new Date(ms).toISOString());
+
 export class FullView {
     constructor(ctx) {
-        this.ctx = Object.assign(ctx, {rerender: what => this.queue(what)});
+        this.ctx = Object.assign(ctx, {view: this, openPage: item => this.openPage(item), rerender: what => this.queue(what)});
         this.tab = 'inbox';
         this.tabs = new Map(TABS.map(([id, , Cls]) => [id, new Cls(this.ctx)]));
-        this.actor = W.vbox('cp-view');
+        this.actor = W.vbox(`cp-view ${isLight() ? 'cp-light' : ''}`, {x_expand: true, y_expand: true});
         this._header = W.box('cp-header', {x_expand: true});
         this._strip = W.box('cp-tabs', {x_expand: true});
         this._content = new St.Bin({style_class: 'cp-content', x_expand: true, y_expand: true,
@@ -44,7 +51,37 @@ export class FullView {
         return this.ctx.engine;
     }
 
+    openPage(item) {
+        this.dropPage();
+        const Type = item.runId ? RunPage : item.repo ? PullPage : IssuePage;
+        this.page = new Type(this, item);
+        this._strip.hide();
+        this._header.hide();
+        this._footer.hide();
+        this._content.hide();
+        this.actor.add_child(this.page.actor);
+        this.page.start();
+    }
+
+    dropPage() {
+        if (!this.page) return;
+        this.page.actor.destroy();
+        this.page = null;
+        this._content.show();
+        this._strip.show();
+        this._header.show();
+        this._footer.show();
+    }
+
+    back() {
+        if (this.page?.confirm) return this.page.cancel();
+        if (!this.page) return this.ctx.close();
+        this.dropPage();
+        this.render();
+    }
+
     show(tab) {
+        this.dropPage();
         if (!this.tabs.has(tab))
             return;
         this.tab = tab;
@@ -56,7 +93,8 @@ export class FullView {
 
     /** Coalesce bursts of engine changes into one rebuild. */
     queue(what = '') {
-        if (this._destroyed || this._idle)
+        if (this.page && !this._destroyed) this.page.current();
+        if (this.page || this._destroyed || this._idle)
             return;
         if (what === 'busy') {
             this._renderFooter();
@@ -70,7 +108,7 @@ export class FullView {
     }
 
     render() {
-        if (this._destroyed)
+        if (this.page || this._destroyed)
             return;
         this._guard('header', () => this._renderHeader());
         this._guard('tabs', () => this._renderStrip());
@@ -111,10 +149,10 @@ export class FullView {
             title = h.title;
             subtitle = h.subtitle;
             status = h.status;
-            avatar = v ? (v.name || v.login).split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase() : h.avatar;
+            avatar = v ? initials(v.name || v.login) : h.avatar;
         } else if (v) {
             title = v.name || v.login;
-            avatar = title.split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase();
+            avatar = initials(title);
             const more = Math.max(0, this.engine.badge.unread - needs);
             subtitle = `${v.login} · ${needs ? `${needs} need${needs === 1 ? 's' : ''} you` : 'nothing needs you'}${local}${more ? ` · ${more} more` : ''}`;
         } else if (this.engine.configured) {
@@ -132,12 +170,12 @@ export class FullView {
             if (branch) {
                 // "on <branch>" in blue like the mock-up
                 sub.clutter_text.set_markup(GLib.markup_escape_text(subtitle, -1)
-                    .replace(`on ${GLib.markup_escape_text(branch, -1)}`, `on <span foreground="#60a5fa" weight="bold">${GLib.markup_escape_text(branch, -1)}</span>`));
+                    .replace(`on ${GLib.markup_escape_text(branch, -1)}`, `on <span foreground="${ink('#60a5fa')}" weight="bold">${GLib.markup_escape_text(branch, -1)}</span>`));
             }
         } else if ((v && needs) || push) {
             sub.clutter_text.set_markup(GLib.markup_escape_text(subtitle, -1)
-                .replace(/(\d+ needs? you)/, '<span foreground="#60a5fa" weight="bold">$1</span>')
-                .replace(/(\d+ repos? to push)/, '<span foreground="#f87171" weight="bold">$1</span>'));
+                .replace(/(\d+ needs? you)/, `<span foreground="${ink('#60a5fa')}" weight="bold">$1</span>`)
+                .replace(/(\d+ repos? to push)/, `<span foreground="${ink('#f87171')}" weight="bold">$1</span>`));
         }
         text.add_child(sub);
         this._header.add_child(text);
@@ -187,18 +225,15 @@ export class FullView {
             const t = this.tabs.get('tree');
             const d = t.data.get(t.current?.path);
             const L = this.ctx.local;
-            if (!t.current) {
-                text = L?.scannedAt ? `scanned ${Fmt.since(new Date(L.scannedAt).toISOString())} · ${L.repos.length} repos · ` +
-                    `${this.ctx.settings.get_boolean('auto-fetch') ? 'checks GitHub every 5 min (fetch only)' : 'background fetch is off'}`
-                    : 'looking for repos…';
-            } else {
-                text = d ? `read ${Fmt.since(new Date(d.at).toISOString())} · ${this.ctx.settings.get_boolean('auto-fetch')
-                    ? 'checks GitHub every 5 min (fetch only)' : 'background fetch is off'}` : 'reading…';
-            }
+            const check = t.checkEvery ? `checks GitHub ${t.checkEvery} (fetch only)` : 'background fetch is off';
+            if (t.current)
+                text = d ? `read ${ago(d.at)} · ${check}` : 'reading…';
+            else
+                text = L?.scannedAt ? `scanned ${ago(L.scannedAt)} · ${L.repos.length} repos · ${check}` : 'looking for repos…';
         } else if (!e.configured) {
-            text = e.statusSummary ? `status ${Fmt.since(new Date(e.lastStatus).toISOString())}` : 'not signed in';
+            text = e.statusSummary ? `status ${ago(e.lastStatus)}` : 'not signed in';
         } else {
-            text = e.lastUpdateMs ? `updated ${Fmt.since(new Date(e.lastUpdateMs).toISOString())}` : 'loading…';
+            text = e.lastUpdateMs ? `updated ${ago(e.lastUpdateMs)}` : 'loading…';
         }
         if (e.busy)
             text += ' · refreshing';
@@ -221,15 +256,21 @@ export class FullView {
                 this._footer.add_child(W.button('Mark all read on GitHub?', 'cp-button-warn cp-footer-button', b => {
                     b.reactive = false;
                     this._confirmRead = false;
-                    e.markAllRead(() => this.queue());
+                    e.markAllRead(ok => {
+                        this._readFailed = !ok;
+                        this.queue();
+                    });
                 }));
                 this._footer.add_child(W.button('Cancel', 'cp-footer-button', () => {
                     this._confirmRead = false;
                     this._renderFooter();
                 }));
             } else {
+                if (this._readFailed)
+                    this._footer.add_child(W.label('GitHub did not mark them read', 'cp-footer-text cp-text-amber'));
                 this._footer.add_child(W.button('✓ Mark all read', 'cp-footer-button', () => {
                     this._confirmRead = true;
+                    this._readFailed = false;
                     this._renderFooter();
                 }));
             }

@@ -4,13 +4,15 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
-import {pour} from '../dashboard/motion.js';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
 import {VERTICAL} from '../box.js';
-import {discover} from './catalog.js';
-import {widgetAnchor} from './bud.js';
+import {discover, iconFor} from './catalog.js';
+import {widgetAnchor} from './anchor.js';
+import {islandActor, islandRect} from '../dashboard/growth.js';
+import {ink} from '../dashboard/tone.js';
+import {Notch} from './notch.js';
 import {naturalHeight} from '../grid.js';
 import {smallWallpaper} from './wallpaper.js';
 
@@ -26,13 +28,13 @@ function label(parent, text, style_class = 'dw-subtitle') {
     return actor;
 }
 
+const chosen = (accent, selected) => selected ? 'background-color: ' + accent + '; color: black; font-weight: bold;' : '';
 const textChoice = (parent, name) => label(parent, name, 'dw-option');
 
 function button(parent, text, action, selected = false) {
     const actor = new St.Button({label: text, can_focus: true, style_class: 'dw-choice'});
     actor.selectedChoice = selected;
-    if (selected)
-        actor.style = 'background-color: ' + parent.accent + '; color: black;';
+    actor.style = chosen(parent.accent, selected);
     actor.connect('clicked', action);
     parent.add_child(actor);
     return actor;
@@ -60,9 +62,11 @@ export class Gallery {
     /** Has the preview picture ready before the gallery is first opened. */
     warm() {
         const path = this.host.extension.looks.current;
-        smallWallpaper(path).then(small => {
-            this.wallpaper = small;
-        });
+        // never the last wallpaper while this one is being made
+        if (path !== this.pictured)
+            this.wallpaper = null;
+        this.pictured = path;
+        return smallWallpaper(path).then(small => path === this.pictured ? this.wallpaper = small : null);
     }
 
     open(id, origin = null) {
@@ -88,7 +92,7 @@ export class Gallery {
             return edge;
         };
         const anchor = edgeRect();
-        const top = anchor[3] + (origin ? 0 : 18 * scale);
+        const top = anchor[3];
         const root = this.root = new St.Widget({reactive: true, can_focus: true,
             layout_manager: new Clutter.FixedLayout(), width: global.stage.width, height: global.stage.height});
         Main.uiGroup.add_child(root);
@@ -107,34 +111,19 @@ export class Gallery {
             return Clutter.EVENT_STOP;
         });
         root.connect('button-press-event', (_, event) => {
-            if (global.stage.get_event_actor(event) === root) {
-                const [x, y] = event.get_coords();
-                const hit = origin?.tabs.find(({tab}) => {
-                    const [left, top] = tab.get_transformed_position();
-                    return tab.mapped && x >= left && x < left + tab.width && y >= top && y < top + tab.height;
-                });
-                this.close();
-                if (hit)
-                    hit.tab.emit('clicked', 1);
-            }
+            // Only for itself: GNOME 51 cancels a button whose press is claimed by something behind it.
+            if (global.stage.get_event_actor(event) !== root)
+                return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            const hit = origin?.tabs.find(({tab}) => {
+                const [left, top] = tab.get_transformed_position();
+                return tab.mapped && x >= left && x < left + tab.width && y >= top && y < top + tab.height;
+            });
+            this.close();
+            if (hit)
+                hit.tab.emit('clicked', 1);
             return Clutter.EVENT_STOP;
         });
-        // A single static join. Only paint again when the theme or allocation changes.
-        const join = new St.DrawingArea({width: 144 * scale, height: 24 * scale});
-        join.connect('repaint', () => {
-            const cr = join.get_context();
-            const [w, h] = join.get_surface_size();
-            cr.scale(w / 144, h / 24);
-            cr.moveTo(12, 0);
-            cr.curveTo(60, 2, 56, 22, 0, 24);
-            cr.lineTo(144, 24);
-            cr.curveTo(88, 22, 84, 2, 132, 0);
-            cr.closePath();
-            cr.setSourceRGB(0, 0, 0);
-            cr.fill();
-            cr.$dispose();
-        });
-        root.add_child(join);
         const panel = box(root, true, 'dw-card dw-gallery');
         panel.reactive = true;
         const width = Math.min(960 * scale, monitor.width - 24 * scale);
@@ -143,26 +132,36 @@ export class Gallery {
         panel.height = height;
         const align = () => {
             const edge = edgeRect();
-            join.set_position(Math.round((edge[0] + edge[2] - join.width) / 2), Math.round(edge[3]) - scale);
             panel.set_position(Math.round(monitor.x + (monitor.width - panel.width) / 2),
-                Math.round(edge[3] + (origin ? 0 : 18 * scale)));
+                Math.round(edge[3]));
         };
         align();
         this.sink([panel.x, panel.y, width, height], 16 * scale);
         if (origin) {
-            join.hide();
             this.signals.on(origin.tab, 'notify::mapped', () => {
                 if (!origin.tab.mapped)
                     this.close(true);
             });
         }
-        this.page = {actor: root, monitor, wall: join, anchor: edgeRect, radius: 32 * scale,
-            targetRect: () => [panel.x, panel.y, panel.x + width, panel.y + height],
-            fade(opacity) { panel.opacity = join.opacity = opacity; }};
+        const island = islandActor();
+        this.notch = new Notch(scale, actor => {
+            const group = Main.layoutManager.uiGroup;
+            group.insert_child_below(actor, island ?? root);
+        });
+        // From the island as it is now (its tab row, when opened from there) to the whole panel.
+        const from = () => {
+            const [x1, , x2] = islandRect(scale);
+            return [x1, monitor.y, x2, edgeRect()[3]];
+        };
+        const to = () => [panel.x, monitor.y, panel.x + width, panel.y + height];
+        // the island's own spring, at the speed chosen in Isle
+        const config = island?._width?.config;
+        this.pour = (opening, done) => this.notch.move(from(), to(), panel, opening,
+            config?.stiffness && config?.damping ? config : null, done);
+        // Nothing heavy is built while the body is moving.
+        this.moving = true;
+        panel.opacity = 0;
         this.choices = null;
-        this.motion = {scale, primary: Main.layoutManager.primaryIndex,
-            guard: fn => { try { fn(); } catch { this.close(true); } }};
-        const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
         if (island)
             this.signals.on(island, 'notify::allocation', align);
         this.signals.on(Main.layoutManager, 'monitors-changed', () => this.close());
@@ -182,15 +181,25 @@ export class Gallery {
         this.accent = host.accent ?? '#eeeeee';
         this.select(host.live.get(id)?.item.type ?? (host.catalog.has('clock') ? 'clock' :
             host.catalog.keys().next().value), id);
-        if (St.Settings.get().enable_animations)
-            pour(this.motion, this.page, true);
+        const landed = () => {
+            this.moving = false;
+            const build = this.pending;
+            this.pending = null;
+            build?.();
+        };
+        // one frame for the first layout, so it is not counted into the motion
+        this.starting = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this.starting = 0;
+            this.pour(true, landed);
+            return GLib.SOURCE_REMOVE;
+        });
         host.extension.looks.accent().then(color => {
             if (this.root === root) {
                 this.accent = color;
                 for (const row of [this.list, ...this.detail.get_children()]) {
                     for (const child of row.get_children()) {
                         if (child.selectedChoice)
-                            child.style = 'background-color: ' + color + '; color: black;';
+                            child.style = chosen(color, true);
                     }
                 }
             }
@@ -221,27 +230,28 @@ export class Gallery {
                 child.destroy();
         }
         kept?.destroy_all_children();
-        list.accent = this.accent;
-        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'github', 'system', 'wifi', 'updates'];
+        const copies = type => [...host.live.values()].filter(s => s.item.type === type).length || '';
+        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'yarn', 'github', 'system', 'wifi', 'updates',
+            'bed', 'box', 'sill', 'post', 'bowl'];
         const rank = e => order.includes(e.id) ? order.indexOf(e.id) : order.length;
-        for (const entry of this.choices ? [] : [...host.catalog.values()].sort((a, b) => rank(a) - rank(b))) {
-            const count = [...host.live.values()].filter(s => s.item.type === entry.id).length;
-            const choice = button(list, entry.name, () => this.select(entry.id), entry.id === type);
-            choice.accessible_name = entry.name;
-            const line = new St.BoxLayout({style_class: 'dw-strip'});
-            line.add_child(new St.Icon({icon_name: entry.icon ?? 'dialog-warning-symbolic', icon_size: 21}));
-            textChoice(line, entry.name).x_expand = true;
-            const number = textChoice(line, count ? String(count) : '');
-            choice.set_child(line);
-            (this.built ??= new Map()).set(entry.id, {choice, number});
+        if (!this.choices) {
+            this.choices = new Map();
+            for (const entry of [...host.catalog.values()]
+                .filter(e => !host.preferences.get_strv('hidden-widgets').includes(e.id))
+                .sort((a, b) => rank(a) - rank(b))) {
+                const choice = button(list, entry.name, () => this.select(entry.id));
+                choice.accessible_name = entry.name;
+                const line = new St.BoxLayout({style_class: 'dw-strip'});
+                line.add_child(iconFor(entry, 21));
+                textChoice(line, entry.name).x_expand = true;
+                this.choices.set(entry.id, {choice, number: textChoice(line, '')});
+                choice.set_child(line);
+            }
         }
-        this.choices ??= this.built;
-        this.built = null;
         for (const [id, {choice, number}] of this.choices) {
-            const count = [...host.live.values()].filter(s => s.item.type === id).length;
-            number.text = count ? String(count) : '';
+            number.text = String(copies(id));
             choice.selectedChoice = id === type;
-            choice.style = id === type ? 'background-color: ' + this.accent + '; color: black;' : '';
+            choice.style = chosen(this.accent, id === type);
         }
         const entry = host.catalog.get(type);
         if (!entry || entry.error || !host.trusted(entry))
@@ -253,10 +263,10 @@ export class Gallery {
             return;
         }
         const title = box(detail, false, 'dw-caption');
-        title.style = 'color: ' + this.accent + ';';
+        title.style = ink('color: ' + this.accent + ';');
         if (kept)
             detail.set_child_below_sibling(title, kept);
-        title.add_child(new St.Icon({icon_name: entry.icon, icon_size: 22}));
+        title.add_child(iconFor(entry, 22));
         label(title, entry.name.toUpperCase(), 'dw-heading').x_expand = true;
         if (this.copies.length > 1) {
             const i = this.copies.indexOf(item);
@@ -289,6 +299,7 @@ export class Gallery {
         const count = label(sizes, this.copies.length + ' on desktop');
         count.x_expand = true;
         count.x_align = Clutter.ActorAlign.END;
+        count.y_align = Clutter.ActorAlign.CENTER;
         for (const field of this.settingsOpen ? entry.settings : []) {
             const row = box(detail);
             label(row, field.key);
@@ -305,7 +316,7 @@ export class Gallery {
         }
         const actions = box(detail);
         actions.accent = this.accent;
-        button(actions, item ? 'Add another' : 'Add widget', () => {
+        button(actions, item ? '+ Add another' : '+ Add widget', () => {
             this.afterClose = () => host.add(entry, this.size, this.settings);
             this.close();
         }, !item);
@@ -329,7 +340,7 @@ export class Gallery {
             label(preview, 'Preview failed. Check the folder or log out to reload.');
         };
         this.target = token;
-        host.create({type, id: 'preview', size: this.size, settings: this.settings}, true, fail).then(card => {
+        const build = () => host.create({type, id: 'preview', size: this.size, settings: this.settings}, true, fail).then(card => {
             if (this.target !== token)
                 return card.destroy();
             this.preview = card;
@@ -339,7 +350,13 @@ export class Gallery {
             card.actor.connect('queue-relayout', () => this.queueFit(preview));
             this.queueFit(preview);
             this.activate(!host.idle && !this.closing);
+            card.actor.opacity = 0;
+            card.actor.ease({opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         }).catch(fail);
+        if (this.moving)
+            this.pending = build;
+        else
+            build();
     }
 
     makeFrame(detail) {
@@ -353,9 +370,9 @@ export class Gallery {
         if (this.wallpaper)
             paintWallpaper(this.wallpaper);
         else
-            smallWallpaper(this.host.extension.looks.current).then(path => {
+            this.warm().then(path => {
                 if (path && this.frame === preview)
-                    paintWallpaper(this.wallpaper = path);
+                    paintWallpaper(path);
             });
         return preview;
     }
@@ -382,7 +399,7 @@ export class Gallery {
     // tabs stay lit and clickable while the gallery hangs from them.
     dim() {
         const group = Main.layoutManager.uiGroup;
-        const island = group.get_children().find(a => a.name === 'isleIsland');
+        const island = islandActor();
         const shade = this.shade = new St.Widget({width: global.stage.width, height: global.stage.height});
         const dark = new St.Widget({width: global.stage.width, height: global.stage.height,
             style: 'background-color: rgba(0, 0, 0, 0.62);'});
@@ -432,19 +449,29 @@ export class Gallery {
     close(immediate = false) {
         if (!this.root)
             return;
-        if (!immediate && this.page && St.Settings.get().enable_animations && !this.host.idle) {
+        if (!immediate && this.notch && St.Settings.get().enable_animations && !this.host.idle) {
             if (!this.closing) {
                 this.closing = true;
                 this.activate(false);
+                this.pending = null;
+                this.moving = true;
+                if (this.starting)
+                    global.compositor.get_laters().remove(this.starting);
+                this.starting = 0;
                 this.shade?.first_child.ease({opacity: 0, duration: 220, mode: Clutter.AnimationMode.EASE_IN_QUAD});
                 for (const clone of this.shade?.get_children().slice(1) ?? [])
                     clone.ease({opacity: 255, duration: 220, mode: Clutter.AnimationMode.EASE_IN_QUAD});
-                pour(this.motion, this.page, false, () => this.close(true));
+                this.pour(false, () => this.close(true));
             }
             return;
         }
-        this.page?.stop?.();
-        this.page = null;
+        if (this.starting)
+            global.compositor.get_laters().remove(this.starting);
+        this.starting = 0;
+        this.pending = null;
+        this.moving = false;
+        this.notch?.destroy();
+        this.notch = this.pour = null;
         if (this.origin) {
             this.origin.restore();
             this.origin.tab.remove_style_pseudo_class('active');

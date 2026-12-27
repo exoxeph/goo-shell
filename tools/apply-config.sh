@@ -79,7 +79,12 @@ merge /org/gnome/shell/disabled-extensions "$off" "$on"
 # files: wallpaper, bar style, the Isle shortcut's script; fonts and the lock-screen picture
 mirror "$c/home"
 mkdir -p "$HOME/.local/share/fonts" "$HOME/Pictures"
-cp -a "$here/assets/fonts/." "$HOME/.local/share/fonts/" && fc-cache -f >/dev/null
+# a font you already have stays yours
+(cd "$here/assets/fonts" && find . -type f) | while read -r f; do
+    f=${f#./}
+    [ -e "$HOME/.local/share/fonts/$f" ] || { mkdir -p "$HOME/.local/share/fonts/$(dirname "$f")"; cp -a "$here/assets/fonts/$f" "$HOME/.local/share/fonts/$f"; }
+done
+fc-cache -f >/dev/null
 cp -a "$here/assets/lockscreen-cat.png" "$HOME/Pictures/lockscreen-cat.png"
 
 # the Vicinae launcher's theme and settings, only if Vicinae is installed
@@ -104,7 +109,7 @@ if "$dotfiles"; then
 fi
 
 # Optional: let Claude Code and Codex read and write the Dashboard notes (the "notes" MCP server)
-connect=$HOME/.local/share/gnome-shell/extensions/deskwidgets@local/notes-mcp-connect.sh
+connect=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/deskwidgets@local/notes-mcp-connect.sh
 if [ -t 0 ] && [ -f "$connect" ] && command -v claude >/dev/null && [ -f "$HOME/.codex/config.toml" ]; then
     printf 'Connect the notes to Claude Code and Codex? [y/N]: '; read -r yes
     case "$yes" in [yY]*) sh "$connect" "$notes";; esac

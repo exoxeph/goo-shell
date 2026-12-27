@@ -1,3 +1,4 @@
+import {onKey} from '../keys.js';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -74,8 +75,7 @@ export function autocomplete(host, input, resize = () => {}) {
         resize(Math.min(5, options.length));
     }
     input.clutter_text.connect('text-changed', () => { index = -1; update(); });
-    input.clutter_text.connect('key-press-event', (_, e) => {
-        const k = e.get_key_symbol();
+    onKey(input.clutter_text, k => {
         if (!options.length)
             return false;
         if (k === Clutter.KEY_Tab || k === Clutter.KEY_Return && index >= 0)

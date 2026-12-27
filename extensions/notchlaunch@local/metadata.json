@@ -1,1 +1,1 @@
-{"uuid": "notchlaunch@local", "name": "Notch launcher", "description": "The Windows key opens Vicinae out of the notch", "shell-version": ["46", "51"], "session-modes": ["user"]}
+{"uuid": "notchlaunch@local", "name": "Notch launcher", "description": "The Windows key opens Vicinae out of the notch", "shell-version": ["46", "47", "48", "49", "50", "51"], "session-modes": ["user"]}

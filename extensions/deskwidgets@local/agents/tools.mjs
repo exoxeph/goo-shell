@@ -2,13 +2,15 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {parse, cards, ensure, newCard, insert, complete} from '../board/model.js';
-import {valid, aliases, describe, identify, identity, metadata, addComment, assign, working, setWorking, timestamp} from './model.js';
+import {valid, aliases, describe, identify, identity, detailLines, addComment, assign, working, setWorking, timestamp,
+    setDue, validDay, validTime, detailsText} from './model.js';
 import {date, find, move, store} from './files.mjs';
 import {currentBoard} from './repos.mjs';
 
 const str = {type:'string', minLength:1};
 const fields = {title:str, details:{type:'string'}, tags:{type:'array',items:str},
-    due:{type:['string','null']}, assignee:{type:['string','null']}};
+    due:{type:['string','null'], description:'Due date, YYYY-MM-DD'},
+    time:{type:['string','null'], description:'Due time, 24-hour HH:MM, local. Needs a due date.'}, assignee:{type:['string','null']}};
 const object = (properties,required=Object.keys(properties)) => ({type:'object',properties,required,additionalProperties:false});
 const address = {board:str,id:str};
 const task = {column:str,...fields};
@@ -21,7 +23,7 @@ export const tools = [
     schema('add_card','Create one task. Put goals, steps, acceptance criteria and relevant files in details.',{board:str,...task},['board','column','title']),
     schema('add_cards','Break notes or a plan into tasks on one board in a single edit. Give each card a column, title and actionable details.',
         {board:str,cards:{type:'array',minItems:1,items:object(task,['column','title'])}}),
-    schema('update_card','Change only specified card fields. Use null to remove a due date or assignee.',{...address,fields:{...object(fields,[]),minProperties:1}}),
+    schema('update_card','Change only specified card fields. Use null to remove a due date, time or assignee.',{...address,fields:{...object(fields,[]),minProperties:1}}),
     schema('move_card','Move a card to a named column. To explain why, follow with comment_card.',{...address,column:str}),
     schema('start_work','When you take a task, move it to Doing and show who is working. Use Claude Code, Codex or your display name.',
         {...address,agent:str,note:str},['board','id','agent']),
@@ -33,6 +35,8 @@ export const tools = [
     schema('read_note','Read a relative Markdown path, including an ordinary playbooks/*.md note.',{path:str}),
     schema('append_note','Append text exactly as provided to a relative Markdown path.',{path:str,text:str}),
     schema('create_note','Create a new Markdown note without overwriting an existing one.',{path:str,text:{type:'string'}}),
+    schema('attach_picture','Show a picture (screenshot, render, photo) inside a card or a note: it is copied into the notes folder and displayed there. Give the file’s full path and either board and id, or a note path.',
+        {file:str,board:str,id:str,path:str},['file']),
     schema('today','Read today’s daily note and capture inbox.'),
 ];
 
@@ -65,24 +69,23 @@ function person(value) {
 function edit(card,patch) {
     const old=describe(card);
     const task={...old,...patch};
-    if (patch.title!==undefined || patch.tags!==undefined || patch.due!==undefined) {
+    if (patch.title!==undefined || patch.tags!==undefined || patch.due!==undefined || patch.time!==undefined) {
         const title=line(task.title);
         check(!/@working\(|<!--|@assigned\(/i.test(title),'Reserved title marker');
         const tags=task.tags.map(t=>t.replace(/^#/,''));
         check(tags.every(t=>/^[\p{L}\p{N}_-]+$/u.test(t)),'Invalid tag');
-        if (task.due!==null)
-            check(/^\d{4}-\d\d-\d\d$/.test(task.due) && new Date(task.due).toISOString().startsWith(task.due),'Use YYYY-MM-DD');
+        if (task.due!==null) check(validDay(task.due),'Use YYYY-MM-DD');
+        // removing the date removes its time with it
+        const time=patch.due===null && patch.time===undefined ? null : task.time ?? null;
+        if (time!==null) check(validTime(time) && task.due!==null,'Use HH:MM with a due date');
         const stamp=card.text.match(/ <!-- done: [\d-]+ -->$/)?.[0] || '';
-        card.text=[title,...tags.map(t=>'#'+t),...(task.due?['@{'+task.due+'}']:[])].join(' ')+stamp;
+        card.text=setDue([title,...tags.map(t=>'#'+t)].join(' '),task.due,time)+stamp;
         if (old.assignee) assign(card,old.assignee);
         if (old.working) setWorking(card,old.working.agent,old.working.updated,old.working.since);
     }
     if (patch.assignee!==undefined) assign(card,patch.assignee && person(patch.assignee));
-    if (patch.details!==undefined) {
-        const lines=patch.details ? patch.details.split(/\r?\n/).map(s=>'  '+s) : [];
-        check(!lines.some(metadata),'Reserved detail marker');
-        card.details=[...lines,...card.details.filter(metadata)];
-    }
+    if (patch.details!==undefined)
+        card.details=detailLines(card.details,patch.details);
 }
 
 export function service(root) {
@@ -150,6 +153,30 @@ export function service(root) {
             }
             visit('');
             return found;
+        }
+        if (name==='attach_picture') {
+            const note=a.path && !a.board && !a.id;
+            check(note || !a.path && a.board && a.id,'Give either a card (board and id) or a note path');
+            if (note) {
+                check(a.path.endsWith('.md') && a.path.split('/').every(s=>s && !s.startsWith('.') && s!=='boards'),'Invalid note path');
+                const old=db.read(a.path);
+                const picture=db.attach(a.file);
+                const up=a.path.startsWith('notes/') ? '../'.repeat(a.path.split('/').length-2)+'attachments/'
+                    : '../'.repeat(a.path.split('/').length-1)+'notes/attachments/';
+                db.write(a.path,old.replace(/\n*$/,old?'\n\n':'')+`![picture](${up}${picture})\n`,old);
+                return {path:a.path,picture:'notes/attachments/'+picture};
+            }
+            check(valid(a.board) && names().includes(a.board),'Unknown board');
+            let shown;
+            const card=db.board(a.board,b=>{
+                const entry=find(b,a.id);
+                shown=db.attach(a.file);
+                const text=detailsText(entry.card.details).replace(/\n+$/,'');
+                entry.card.details=detailLines(entry.card.details,(text?text+'\n\n':'')+`![picture](../notes/attachments/${shown})`);
+                return describe(entry.card,entry.col.name);
+            });
+            db.activity(a.board,{key:randomUUID(),author:client,action:'added a picture',tool:name,ids:[card.id]});
+            return card;
         }
         if (a.path) {
             check(a.path.endsWith('.md') && a.path.split('/').every(s=>s && !s.startsWith('.') && s!=='boards'),'Invalid note path');

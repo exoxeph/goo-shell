@@ -5,13 +5,20 @@ import GLib from 'gi://GLib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {Dashboard} from './dashboard/space.js';
 import {DashboardButton} from './dashboard/button.js';
+import {goodbye} from './goodbye.js';
 import {Grid} from './grid.js';
 import {Layer} from './layer.js';
 import {Looks} from './looks/looks.js';
+import {Tempo} from './tempo.js';
+import {toned} from './dashboard/tone.js';
 
-export default class DesktopWidgets extends Extension {
+export default toned(class DesktopWidgets extends Extension {
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         this._settings = this.getSettings();
+        this._tempo = new Tempo(this.dir);
         this._layer = new Layer((visible, covers) => this._grid.refresh(visible, covers));
         this._grid = new Grid(this, this._settings, this._layer);
         this.dashboard = new Dashboard(this._settings, this._grid);
@@ -19,7 +26,9 @@ export default class DesktopWidgets extends Extension {
         // wallpaper and feel: Isle's wallpaper button, the grid menu and Isle Home's card use it (stateObj.looks)
         this.looks = new Looks(this._settings, () => this.openPreferences());
         this.widgets = new Widgets(this, this._grid, this._settings);
+        this.looks.outline = path => this.widgets?.outline(path) ?? [];
         this._tips = new Tips();
+        this._goodbye = goodbye();
         if (GLib.getenv('SHOT_OUT')) {
             globalThis.__deskwidgetsTest = {
                 dashboard: this.dashboard.hooks(),
@@ -35,8 +44,32 @@ export default class DesktopWidgets extends Extension {
         }
     }
 
+    // ── for the cat, which lives here ───────────────────────────────────────
+
+    /** The desktop as somewhere to live (grid.js, room()), or null while it is not there: in the dashboard, or on a shared
+     *  screen. `busy`: its cards are being changed for others. */
+    room() {
+        const room = this._grid?.room();
+        return room && {...room, busy: this.widgets.changing};
+    }
+
+    /** `moved()` is called whenever something in there moved, `used(id)` when a card was clicked in. Returns what ends that. */
+    onRoom(moved, use) {
+        const {laid, used} = this._grid;
+        laid.add(moved);
+        used.add(use);
+        return () => laid.delete(moved) && used.delete(use);
+    }
+
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         delete globalThis.__deskwidgetsTest;
+        this._goodbye();
+        this._goodbye = null;
+        this._tempo.destroy();
+        this._tempo = null;
         this._tips.destroy();
         this._tips = null;
         this.widgets.destroy();
@@ -51,4 +84,4 @@ export default class DesktopWidgets extends Extension {
         this._layer.destroy();
         this._settings = this._layer = this._grid = null;
     }
-}
+});

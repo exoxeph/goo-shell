@@ -23,6 +23,14 @@ ask() {
     case "${answer:-$2}" in [yY]*) return 0 ;; *) return 1 ;; esac
 }
 have_ext() { [ -d "$exts/$1" ] || [ -d "/usr/share/gnome-shell/extensions/$1" ]; }
+# From a text console or over ssh nothing says which desktop this is, and GNOME then forgets the distro's own add-ons.
+if [ -z "${XDG_CURRENT_DESKTOP-}" ]; then
+    case "$(. /etc/os-release 2>/dev/null; echo "${ID-}")" in
+        zorin) export XDG_CURRENT_DESKTOP=zorin:GNOME ;;
+        ubuntu) export XDG_CURRENT_DESKTOP=ubuntu:GNOME ;;
+        *) export XDG_CURRENT_DESKTOP=GNOME ;;
+    esac
+fi
 shell_major() { gnome-shell --version 2>/dev/null | sed -n 's/^GNOME Shell \([0-9]*\).*/\1/p'; }
 ours() { for d in "$here"/extensions/*@*; do echo "${d##*/}"; done; }
 
@@ -64,9 +72,15 @@ snapshot_look() {
     done
     mv "$backup/settings.new" "$backup/settings"
 }
+# What GNOME uses for the add-on list while it was never saved: Zorin's taskbar, menu and icons are only in there.
+default_list() {
+    gjs -c 'print(new imports.gi.Gio.Settings({schema_id: "org.gnome.shell"}).get_default_value("enabled-extensions").print(true))'
+}
 # put each id in $3 back into (or out of) the list at dconf key $1 as it was in $2; everything else stays
 restore_list() {
     now=$(dconf read "$1"); now=${now:-@as []}
+    old=$2 usual=
+    if [ -z "$2" ] && [ "$1" = /org/gnome/shell/enabled-extensions ]; then usual=$(default_list); old=$usual; fi
     new=$(gjs -c '
         const {GLib} = imports.gi;
         const as = s => GLib.Variant.parse(new GLib.VariantType("as"), s || "@as []", null, null).deepUnpack();
@@ -74,9 +88,14 @@ restore_list() {
         const touched = ARGV.slice(2);
         const out = now.filter(x => !touched.includes(x)).concat(old.filter(x => touched.includes(x)));
         print(new GLib.Variant("as", out).print(true));
-    ' "$now" "$2" $3)
-    # a list that was never set and is empty again goes back to never set
-    if [ -z "$2" ] && [ "$new" = "@as []" ]; then dconf reset "$1"; else dconf write "$1" "$new"; fi
+    ' "$now" "$old" $3)
+    # a list that was never set and is as it was again goes back to never set
+    same=$(gjs -c '
+        const {GLib} = imports.gi;
+        const [a, b] = ARGV.map(s => GLib.Variant.parse(new GLib.VariantType("as"), s, null, null).deepUnpack().sort().join());
+        print(a === b);
+    ' "$new" "${usual:-@as []}")
+    if [ -z "$2" ] && $same; then dconf reset "$1"; else dconf write "$1" "$new"; fi
 }
 
 # add-ons from extensions.gnome.org, installed with GNOME's own tool
@@ -114,7 +133,9 @@ dependencies() {
         if ask "Install $name from extensions.gnome.org?" Y; then
             if ! from_ego "$uuid"; then echo "  $name did not install. It may not support your GNOME version yet."
             elif ! tr -d ' \n' < "$exts/$uuid/metadata.json" | grep -q "\"shell-version\":\[[^]]*\"$(shell_major)\""; then
-                echo "  $name does not list GNOME $(shell_major) yet, so GNOME will not load it. goo-shell works without it."
+                without="goo-shell works without it."
+                [ "$uuid" != openbar@neuromorph ] || without="Until it does, goo-shell draws the bar's pills itself."
+                echo "  $name does not list GNOME $(shell_major) yet, so GNOME will not load it. $without"
             fi
         fi
     done
@@ -123,8 +144,8 @@ dependencies() {
 install() {
     major=$(shell_major)
     case "$major" in
-        46 | 51) ;;
-        *) echo "goo-shell works on GNOME Shell 46 and 51. This computer has ${major:-no GNOME Shell}. Nothing was changed." >&2; exit 1 ;;
+        46 | 47 | 48 | 49 | 50 | 51) ;;
+        *) echo "goo-shell works on GNOME Shell 46 to 51. This computer has ${major:-no GNOME Shell}. Nothing was changed." >&2; exit 1 ;;
     esac
     update=false; [ ! -f "$backup/enabled" ] || update=true
     echo
@@ -140,17 +161,31 @@ install() {
     ask "Continue?" Y || { echo "Nothing was changed."; exit 0; }
     snapshot_lists
     dependencies
+    # the bar's icons need their font with or without the look; remember what is new, for uninstall
+    (cd "$here/assets/fonts" && find . -type f) | while read -r f; do
+        f=.local/share/fonts/${f#./}
+        [ -e "$HOME/$f" ] || echo "$f" >> "$backup/fonts"
+        # one you already had stays yours
+        grep -qxF "$f" "$backup/fonts" 2>/dev/null || continue
+        mkdir -p "$HOME/$(dirname "$f")"
+        cp -a "$here/assets/fonts/${f#.local/share/fonts/}" "$HOME/$f"
+    done
+    ! command -v fc-cache >/dev/null || fc-cache -f >/dev/null
+
     echo
     if $update; then sh "$here/tools/install.sh"; else sh "$here/tools/install.sh" --enable-all; fi
+    # a fresh install only: ask Everyday or Developer at the next login. Updates keep the setup as it is.
+    $update || dconf write /org/gnome/shell/extensions/goo-shell/first-run true
 
-    present=
-    for uuid in isle@zickrian.github.io $(for d in $deps; do echo "${d%:*}"; done); do
-        ! have_ext "$uuid" || present="$present $uuid"
-    done
-    if ! $update && [ -n "$present" ]; then
-        list=$(for u in $present; do printf "'%s'\n" "$u"; done | paste -sd, -)
-        restore_list /org/gnome/shell/enabled-extensions "[$list]" "$present"
+    # Isle only. The other add-ons belong to the look: apply-config.sh switches them on if it is wanted.
+    isle=isle@zickrian.github.io
+    if ! $update && have_ext $isle; then restore_list /org/gnome/shell/enabled-extensions "['$isle']" $isle; fi
+
+    # earlier versions switched Open Bar on even without the look, where its own defaults spoil Zorin's bar
+    if $update && [ ! -f "$backup/settings" ] && [ ! -f "$backup/openbar-checked" ]; then
+        restore_list /org/gnome/shell/enabled-extensions "$(cat "$backup/enabled")" openbar@neuromorph
     fi
+    : > "$backup/openbar-checked"    # once only: switching it on yourself later is respected
 
     echo
     default=Y; ! $update || default=N
@@ -168,6 +203,11 @@ uninstall() {
     echo "This removes goo-shell's add-ons and puts your settings and files back as they were before it."
     echo "Your notes, and the other add-ons it installed (Isle, Open Bar...), stay."
     ask "Uninstall?" Y || { echo "Nothing was changed."; exit 0; }
+    # app colours go back first, while Goo Shell is still running to do it
+    if [ -n "$(dconf read /org/gnome/shell/extensions/goo-shell/accent-saved)" ]; then
+        for app in gtk terminal vscode; do dconf write "/org/gnome/shell/extensions/goo-shell/accent-$app" false; done
+        sleep 2
+    fi
 
     if [ -f "$backup/settings" ]; then
         while IFS="$tab" read -r k v; do
@@ -177,6 +217,9 @@ uninstall() {
             [ -z "$f" ] || rm -f -- "${HOME:?}/${f:?}"
         done < "$backup/created"
         [ ! -d "$backup/files" ] || cp -a "$backup/files/." "$HOME/"
+    fi
+    if [ -f "$backup/fonts" ]; then
+        while read -r f; do [ -z "$f" ] || rm -f -- "${HOME:?}/${f:?}"; done < "$backup/fonts"
     fi
     touched="$(ours) $(cat "$here/config/dconf/enabled-extensions.txt" "$here/config/dconf/disabled-extensions.txt" | tr -d "[]'," )"
     restore_list /org/gnome/shell/enabled-extensions "$(cat "$backup/enabled")" "$touched"

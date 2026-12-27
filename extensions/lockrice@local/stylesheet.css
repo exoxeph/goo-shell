@@ -1,6 +1,15 @@
 
+/* both tones: on the wallpaper, seen only when the goo could not be drawn */
 .unlock-dialog-clock-date { font-family: Inter; font-size: 20pt; font-weight: 400; color: #8fd8f2; }
+/* both tones */
 .unlock-dialog-clock-hint { color: rgba(233,248,255,0.7); }
 .unlock-dialog StEntry { background-color: rgba(14,14,24,0.72); border: 1px solid rgba(143,216,242,0.5); border-radius: 999px; color: #ffffff; }
 .unlock-dialog StEntry:focus { border-color: #8fd8f2; box-shadow: 0 0 14px rgba(143,216,242,0.55); }
 .unlock-dialog .user-icon { border: 3px solid #8fd8f2; box-shadow: 0 0 22px rgba(143,216,242,0.5); }
+
+/* The password page's own words, which the theme writes in white. The class is there only in the light theme, so in the dark one the
+   theme decides; like everything here these are the dark colours, turned over on the way. */
+.lockrice-light, .lockrice-light StLabel, .lockrice-light StButton { color: #ffffff; }
+.lockrice-light .user-icon { color: #ffffff; background-color: rgba(255,255,255,0.125); }
+.lockrice-light StEntry { selected-color: #ffffff; selection-background-color: rgba(143,216,242,0.4); }
+.lockrice-light StEntry StLabel.hint-text { color: rgba(255,255,255,0.5); }

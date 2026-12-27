@@ -6,45 +6,18 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {shaderEffect, effectPoint} from './shader.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const ISLAND = {stiffness: 155, damping: 18};   // Isle's size spring: a little overshoot
-const GENTLE = {stiffness: 155, damping: 25};   // Isle's radius spring: none
-const SLOW = {stiffness: 60, damping: 11};      // the tendrils: lazier, so they lag and stretch
+import {effectPoint, shaderEffect, shapes} from './shader.js';
+import {GENTLE, ISLAND, LIFE, Spring} from './spring.js';
+import {Drains, Life, dropCode, dropFunctions, dropUniforms, rectOf} from './life.js';
+import {Strength} from './strength.js';
+import {toned} from './tone.js';
+import {Wet, around, isOpen} from './wet.js';
+
 const GAP = 2, PAD = 10, LIFT = 7, RAISE = 34;  // CSS px: pill inset, pill padding, hover swell, preview lift
 
-class Spring {
-    constructor(value = 0, config = ISLAND) {
-        this.value = this.target = value;
-        this.speed = 0;
-        this.config = config;
-    }
-
-    reset(value) {
-        this.value = this.target = value;
-        this.speed = 0;
-    }
-
-    get settled() {
-        return Math.abs(this.value - this.target) < 0.25 && Math.abs(this.speed) < 2;
-    }
-
-    step(dt) {
-        for (let left = Math.min(dt, 0.1); left > 0 && !this.settled; left -= 1 / 240) {
-            const h = Math.min(left, 1 / 240);
-            const {stiffness, damping} = this.config;
-            this.speed += (-stiffness * (this.value - this.target) - damping * this.speed) * h;
-            this.value += this.speed * h;
-        }
-        if (this.settled) {
-            this.value = this.target;
-            this.speed = 0;
-        }
-        return this.settled;
-    }
-}
-
-const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev: 4, anchor: 4, goo: 4}, `
+const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev: 4, anchor: 4, goo: 4, ...dropUniforms}, `
     vec2 p = ${effectPoint('frame')};
     float s = goo.w;
     float d = 1e5;
@@ -68,22 +41,13 @@ const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev:
         }
         d = smin(d, dp, goo.x);
     }
+    ${dropCode}
     float fill = clamp(0.5 - d, 0.0, 1.0);
     // Isle's hairline: a pill stands apart from what is behind it
     float rim = fill - clamp(0.5 - (d + 1.2 * s), 0.0, 1.0);
     cogl_color_out = vec4(vec3(0.08 * rim), fill);
 `, `
-    float box(vec2 p, vec4 r, float rad) {
-        vec2 c = (r.xy + r.zw) * 0.5;
-        vec2 h = (r.zw - r.xy) * 0.5;
-        rad = min(rad, min(h.x, h.y));
-        vec2 q = abs(p - c) - h + rad;
-        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
-    }
-    float smin(float a, float b, float k) {
-        float h = clamp(0.5 + 0.5 * (b - a) / max(k, 0.001), 0.0, 1.0);
-        return mix(b, a, h) - k * h * (1.0 - h);
-    }
+    ${shapes}
     // a strand from a (below) up to b: thick at both ends, pinched and wobbling in the middle
     float strand(vec2 p, vec2 a, vec2 b, float r, float phase, float s, float life) {
         float t = clamp((a.y - p.y) / (a.y - b.y), 0.0, 1.0);
@@ -95,23 +59,56 @@ const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev:
         float dy = max(p.y - a.y, b.y - p.y);
         return max(dx, dy);
     }
+    ${dropFunctions}
 `);
 
-const goal_both = pills => pills.every(Boolean);
-
-export default class BlobBar {
+export default toned(class BlobBar extends Extension {
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
+        this._strength = new Strength(this.dir, 'taskbar', () => {
+            for (const bar of this._bars?.values() ?? [])
+                bar.crew?.refresh();
+        });
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
             if (extension.uuid === 'zorin-taskbar@zorinos.com')
-                this._sync();
+                this._look();
         });
-        this._sync();
+        this._look();
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         Main.extensionManager.disconnect(this._changed);
+        this._calm();
         this._stop();
+        this._strength.destroy();
+        this._strength = null;
+    }
+
+    // Zorin's taskbar is there a moment after it says so, and GNOME says nothing when it starts it afresh in a round of
+    // restarts: look now, and for five seconds more
+    _look() {
+        this._calm();
+        this._sync();
+        let tries = 50;
+        this._waits = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+            this._sync();
+            if (!this._watch && --tries)
+                return GLib.SOURCE_CONTINUE;
+            this._waits = 0;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _calm() {
+        if (this._waits)
+            GLib.source_remove(this._waits);
+        this._waits = 0;
     }
 
     _sync() {
@@ -121,8 +118,22 @@ export default class BlobBar {
             return;
         this._bars = new Map();
         this._time = 0;
+        this._drains = new Drains(() => this._bars?.values() ?? [], this._strength);
+        // a full look costs over a millisecond: for a few ticks after something may have changed, while the mouse is at
+        // the bar, and otherwise twice a second in case something moved without saying so
+        this._soon = 3;
+        const soon = () => (this._soon = 3);
+        global.display.connectObject('restacked', soon, 'window-created', soon, 'grab-op-end', soon, 'in-fullscreen-changed', soon, this);
+        global.window_manager.connectObject('size-changed', soon, 'map', soon, 'minimize', soon, 'unminimize', soon, 'destroy', soon,
+            'switch-workspace', soon, this);
+        Main.overview.connectObject('showing', soon, 'hiding', soon, 'hidden', soon, this);
+        let ticks = 0;
         this._watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
             try {
+                if (!this._soon && ++ticks < 5 && !this._near())
+                    return GLib.SOURCE_CONTINUE;
+                ticks = 0;
+                this._soon = Math.max(0, this._soon - 1);
                 this._poll();
             } catch (e) {
                 console.log(`blobbar: ${e.message}`);
@@ -145,6 +156,10 @@ export default class BlobBar {
             return;
         GLib.source_remove(this._watch);
         this._watch = 0;
+        for (const from of [global.display, global.window_manager, Main.overview])
+            from.disconnectObject(this);
+        this._drains.destroy();
+        this._drains = null;
         this._clock.stop();
         this._clock = null;
         for (const bar of [...this._bars.values()])
@@ -189,9 +204,10 @@ export default class BlobBar {
             pills: [0, 1].map(() => ['x1', 'y1', 'x2', 'y2'].map(() => new Spring(0, ISLAND))),
             bump: {x1: new Spring(0, GENTLE), x2: new Spring(0, GENTLE), lift: new Spring(0, ISLAND)},
             prev: ['x1', 'y1', 'x2', 'y2'].map(() => new Spring(0, ISLAND)),
-            life: new Spring(0, SLOW),
-            open: false, shown: false, anchor: null, fresh: true,
+            life: new Spring(0, LIFE),
+            open: false, shown: false, anchor: null, fresh: true, scale,
         };
+        bar.wet = new Wet(bar, () => around(bar, this._scale), () => this._wake());
 
         // the bar's padding round the edges goes: the corner button sits in the very corner
         const pad = panel._setPanelBoxStyle;
@@ -209,17 +225,18 @@ export default class BlobBar {
             const lift = RAISE * this._scale;
             menu.set_position(menu.x, menu.y - lift);
         };
-        const animate = menu._animateOpenOrClose;
         menu._animateOpenOrClose = (show, done) => {
-            menu.menu.remove_all_transitions();
-            menu.menu[menu._translationProp] = 0;
             bar.closing = !show;
+            // only its fade and slide: from app to app it is on its way to its new place and size
+            for (const name of ['opacity', menu._translationProp.replace('_', '-'), menu._translationProp])
+                menu.menu.remove_transition(name);
+            menu.menu[menu._translationProp] = 0;
             if (show) {
                 menu.menu.opacity = 0;   // faded in as the shape gets there (see _frame)
                 done?.();
             } else {
                 menu.menu.ease({opacity: 0, duration: 90, mode: Clutter.AnimationMode.EASE_IN_QUAD,
-                    onStopped: () => done?.()});
+                    onStopped: () => bar.closing && done?.()});     // not when they open again midway: it hides them
             }
             this._wake();
         };
@@ -230,13 +247,25 @@ export default class BlobBar {
         // `live`: this panel is still the taskbar's own. A panel it has replaced (after a lid close, a screen change)
         // shares its bar container with the new one, so it must not lay that container out again.
         const box = panel.panelBox;
+        try {
+            bar.crew = new Life(bar, this._strength, () => this._wake());
+        } catch (e) {
+            console.log(`blobbar: Zorin's taskbar changed: icons stay as they are (${e.message})`);
+        }
         const destroyed = box.connect('destroy', () => (box._blobbarGone = true));
+        panel.panel.connectObject('destroy', () => {
+            bar.gone = true;
+            bar.wet.leave();
+        }, canvas);
         bar.undo = (live = true) => {
+            bar.wet.leave();
             if (!box._blobbarGone)
                 box.disconnect(destroyed);
             delete panel._setPanelBoxStyle;
             delete menu._updateClip;
             delete menu._animateOpenOrClose;
+            bar.crew?.destroy();
+            bar.crew = null;
             const alive = live && panel.panelBox && !panel.panelBox._blobbarGone && panel.panelBox.get_stage();
             for (const step of [() => alive && panel._resetGeometry(), () => alive && menu._updateClip(),
                 () => alive && menu.menu?.set_opacity(255), () => !canvas._gone && canvas.destroy()]) {
@@ -250,8 +279,12 @@ export default class BlobBar {
         };
         canvas.connect('destroy', () => {
             canvas._gone = true;
+            bar.wet.leave();
             this._bars?.delete(panel);
         });
+        const soon = () => (this._soon = 3);
+        panel.panel.connectObject('queue-relayout', soon, 'notify::allocation', soon, canvas);
+        panel.panelBox.connectObject('notify::visible', soon, 'notify::allocation', soon, canvas);
         this._bars.set(panel, bar);
         return bar;
     }
@@ -299,14 +332,6 @@ export default class BlobBar {
         });
     }
 
-    _rect(actor) {
-        if (!actor?.mapped)
-            return null;
-        const [x, y] = actor.get_transformed_position();
-        const [w, h] = actor.get_transformed_size();
-        return Number.isFinite(x) && w > 1 ? [x, y, x + w, y + h] : null;
-    }
-
     _wake() {
         if (this._clock && !this._clock.is_playing()) {
             this._last = GLib.get_monotonic_time();
@@ -314,12 +339,30 @@ export default class BlobBar {
         }
     }
 
-    // cheap look between frames: start drawing when something changed or the mouse is near the bar
+    // Zorin restacks its bar when it rebuilds it (a layout switch): the black goo must not end up over the icons.
+    _underneath(bar) {
+        const group = Main.layoutManager.uiGroup, clip = bar.panel.clipContainer;
+        const order = group.get_children();
+        if (clip.get_parent() !== group || order.indexOf(bar.canvas) < order.indexOf(clip))
+            return;
+        group.set_child_below_sibling(bar.canvas, clip);
+        bar.wet.restack();
+        if (bar.crew?.layer?.get_parent() === group)
+            group.set_child_above_sibling(bar.crew.layer, bar.canvas);
+    }
+
+    // whether the mouse is at a bar, or its previews are open
+    _near() {
+        const [, py] = global.get_pointer();
+        return [...this._bars.values()].some(bar => py > bar.top - 40 * this._scale || bar.menu.opened);
+    }
+
+    // look between frames: start drawing when something changed or the mouse is near the bar
     _poll() {
         const panels = global.zorinTaskbar?.panels ?? [];
         // panels the taskbar has thrown away
         for (const bar of [...this._bars.values()]) {
-            if (!panels.includes(bar.panel) || bar.panel.panelBox?._blobbarGone) {
+            if (bar.gone || !panels.includes(bar.panel) || bar.panel.panelBox?._blobbarGone) {
                 bar.undo(false);
                 // the panel that took its place lays the shared container out afresh
                 for (const panel of panels) {
@@ -332,11 +375,12 @@ export default class BlobBar {
                 }
             }
         }
-        for (const panel of global.zorinTaskbar?.panels ?? []) {
+        for (const panel of panels) {
             if (panel.panel?.mapped && !this._bars.has(panel) && !this._refused?.has(panel) && this._fits(panel))
                 this._build(panel);
         }
         for (const bar of this._bars.values()) {
+            this._underneath(bar);
             const before = JSON.stringify(bar.goal);
             this._measure(bar);
             const [, py] = global.get_pointer();
@@ -349,7 +393,7 @@ export default class BlobBar {
         const {panel, canvas} = bar;
         const scale = this._scale;
         const monitor = panel.monitor;
-        const row = this._rect(panel.panel);
+        const row = rectOf(panel.panel);
         canvas.visible = Boolean(row) && panel.panelBox.visible && !Main.overview.visible;
         if (!canvas.visible || !monitor)
             return;
@@ -370,6 +414,9 @@ export default class BlobBar {
         this._ends(panel.statusArea?.activities?.container, right);
         const gap = GAP * scale, pad = PAD * scale;
         const y1 = row[1] + gap, y2 = row[3] - gap;
+        bar.scale = scale;
+        // what is sinking keeps its goo until it is under
+        left[1] = Math.max(left[1], Math.min(bar.crew?.reach ?? -Infinity, monitor.x + monitor.width) - pad);
         const pill = ([a, b], low, high) => b > a
             ? [Math.max(low, a - pad), y1, Math.min(high, b + pad), y2] : null;
         const edgeL = monitor.x + gap, edgeR = monitor.x + monitor.width - gap;
@@ -379,16 +426,15 @@ export default class BlobBar {
         };
         // a window down at the bar: the two pills reach for each other and melt into one bar, so no strip of
         // wallpaper shows between them; on a clear desktop they part again
-        if (this._windowAtBar(monitor, row[1]) && goal_both(bar.goal.pills)) {
+        if (this._windowAtBar(monitor, row[1]) && bar.goal.pills.every(Boolean)) {
             const mid = monitor.x + monitor.width / 2;
             bar.goal.pills = [[edgeL, y1, mid + 60 * scale, y2], [mid - 60 * scale, y1, edgeR, y2]];
-            bar.goal.merged = true;
         }
 
         const [px, py] = global.get_pointer();
         if (py >= row[1] && py <= row[3]) {
             for (const icon of panel.taskbar?._box?.get_children() ?? []) {
-                const r = this._rect(icon);
+                const r = rectOf(icon);
                 if (r && px >= r[0] && px <= r[2]) {
                     bar.goal.hover = [r[0] + 3 * scale, r[2] - 3 * scale];
                     break;
@@ -404,11 +450,14 @@ export default class BlobBar {
         const dt = Math.max(0, (now - this._last) / 1e6);
         this._last = now;
         this._time += dt;
+        const quick = dt * this._strength.hurry;
         let busy = false;
         for (const bar of this._bars.values()) {
+            if (bar.gone)       // the taskbar threw it away: the next look clears it up
+                continue;
             this._measure(bar);
             if (bar.canvas.visible && bar.goal)
-                busy = this._step(bar, dt) || busy;
+                busy = this._step(bar, quick) || busy;
         }
         if (!busy)
             this._clock.stop();
@@ -453,15 +502,13 @@ export default class BlobBar {
         springs.push(bump.x1, bump.x2, bump.lift);
 
         // the previews: out of the icon on tendrils, back into it when they close
-        const shown = menu.opened && !bar.closing && menu.menu.visible && menu.visible;
-        const icon = this._rect(menu.currentAppIcon);
+        const shown = isOpen(bar);
+        const icon = rectOf(menu.currentAppIcon);
         if (icon)
             bar.anchor = icon;
-        const inner = shown ? this._rect(menu.menu) : null;
-        // a black margin round the pictures, kept on screen
-        const m = 8 * scale, edge = 2 * scale, mon = bar.panel.monitor;
-        const target = inner && [Math.max(mon.x + edge, inner[0] - m), inner[1] - m,
-            Math.min(mon.x + mon.width - edge, inner[2] + m), inner[3] + m];
+        const target = shown ? around(bar, scale) : null;
+        // the tendrils go on underneath, unseen, should Venom give the previews back
+        bar.wet.follow(shown);
         if (target && bar.anchor) {
             if (!bar.shown) {
                 const [ax1, ay1, ax2] = bar.anchor;
@@ -490,13 +537,13 @@ export default class BlobBar {
 
         // the window pictures fade in once the shape has nearly arrived
         const prevSize = bar.prev[2].value - bar.prev[0].value;
-        if (bar.shown && target) {
+        if (bar.shown && target && !bar.wet.on) {
             // how far the shape still is from where the pictures are, against the shape's own size
             const off = Math.max(...bar.prev.map((spring, i) => Math.abs(spring.value - target[i])));
             const reached = 1 - off / Math.max(1, (target[3] - target[1]) * 0.5);
             menu.menu.opacity = Math.round(255 * Math.max(0, Math.min(1, (reached - 0.8) / 0.2)));
         }
-        const closedAway = !bar.shown && (prevSize < 14 * scale || !bar.anchor);
+        const closedAway = bar.wet.on || !bar.shown && (prevSize < 14 * scale || !bar.anchor);
 
         const [ox, oy] = bar.origin;
         const local = r => [r[0] - ox, r[1] - oy, r[2] - ox, r[3] - oy];
@@ -507,7 +554,10 @@ export default class BlobBar {
         const speed = bar.prev.reduce((sum, spring) => sum + Math.abs(spring.speed), 0);
         // gooey only while the pills reach for each other; once they overlap the join is drawn flat
         const gap = p1[0] - p0[2];
+        const drops = {};
+        moving = bar.crew?.step(dt, drops, bar.origin) || moving;
         bar.effect.setUniforms({
+            ...drops,
             frame: bar.canvas.get_size(),
             melt: 14 * scale * Math.max(0, Math.min(1, gap / (30 * scale))),
             p0, p1,
@@ -518,6 +568,6 @@ export default class BlobBar {
         });
         bar.canvas.queue_redraw();
         // while previews are open the tendrils keep breathing
-        return moving || bar.shown;
+        return moving || bar.shown && !bar.wet.on;
     }
-}
+});

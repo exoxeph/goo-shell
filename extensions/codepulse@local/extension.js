@@ -13,17 +13,22 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {Engine} from './engine.js';
 import {Git} from './git.js';
 import {LocalRepos} from './local.js';
+import * as GitHub from './lib/github.js';
+import {failed, failedFirst} from './lib/details.mjs';
 import * as Http from './lib/http.js';
 import * as Forge from './lib/forge.js';
 import * as Fmt from './lib/format.js';
 import {ghToken, lookupToken} from './secret.js';
 import {Signals} from './signals.js';
+import {cardControls} from './ui/board.js';
 import {FullView} from './ui/view.js';
 import * as W from './ui/widgets.js';
+import {toned} from './tone.js';
 
 const noAnimation = menu => menu._getPopupAnimationFromParams ? {animate: false} : false;
 
 const TESTING = GLib.getenv('SHOT_OUT') !== null;
+const GITHUB_TEST = TESTING && GLib.getenv('SHOT_SCENARIO') === 'github';
 
 const Badge = GObject.registerClass(
 class CodepulseBadge extends PanelMenu.Button {
@@ -51,8 +56,15 @@ class CodepulseBadge extends PanelMenu.Button {
     }
 });
 
-export default class Codepulse extends Extension {
+export default toned(class Codepulse extends Extension {
+    githubCard(parent, data, link, actions) {
+        if (this._engine) cardControls(this._engine, parent, data, link, actions);
+    }
+
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         this._settings = this.getSettings();
         this._signals = new Signals();
         this._gen = 0;
@@ -60,8 +72,8 @@ export default class Codepulse extends Extension {
         this._cancellable = new Gio.Cancellable();
         Http.open();
         this._git = new Git();
-        this._migrateFolders();
-        this._local = new LocalRepos(this._git, this._settings, what => this._onLocal(what));
+        if (!GITHUB_TEST) this._migrateFolders();
+        this._local = new LocalRepos(this._git, this._settings, () => this._onLocal());
         this._engine = new Engine();
         this._applySettings();
         this._engineIds = [
@@ -72,6 +84,34 @@ export default class Codepulse extends Extension {
         const gicon = Gio.FileIcon.new(this.dir.get_child('icons').get_child('github-mark.svg'));
         this._button = new Badge(gicon);
         this._signals.connect(this._button.menu, 'open-state-changed', (_, open) => this._onOpen(open));
+        // on the menu, not the stage: its modal grab keeps key events inside it
+        this._signals.connect(this._button.menu.actor, 'captured-event', (_, event) => {
+            if (!this._view?.page || event.type() !== Clutter.EventType.KEY_PRESS ||
+                event.get_key_symbol() !== Clutter.KEY_Escape) return false;
+            this._view.back();
+            return true;
+        });
+        // GNOME 51's menus hear Escape before that signal and close: its own kind of key handler, added first, wins
+        if (Clutter.KeyController) {
+            const keys = new Clutter.KeyController();
+            keys.connect('key-press', () => {
+                if (!this._view?.page || keys.get_key()[1] !== Clutter.KEY_Escape) return Clutter.EVENT_PROPAGATE;
+                this._view.back();
+                return Clutter.EVENT_STOP;
+            });
+            this._button.menu.actor.add_action_full('codepulse-escape', Clutter.EventPhase.CAPTURE, keys);
+        }
+        // right click: this part's page in Goo Shell's settings (its own window without Goo Shell)
+        this._signals.connect(this._button, 'captured-event', (_, event) => {
+            if (event.type() !== Clutter.EventType.BUTTON_PRESS || event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            const goo = Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools;
+            if (goo)
+                goo.openSettings('github');
+            else
+                this.openPreferences();
+            return Clutter.EVENT_STOP;
+        });
         this._centre(this._button.menu);
         Main.panel.addToStatusArea(this.uuid, this._button, 0, 'right');
         // PopupMenu refuses to open while its box is empty, so the view exists from the start
@@ -89,20 +129,19 @@ export default class Codepulse extends Extension {
         if (!this._engine.configured && !TESTING)
             this._engine.start();
         // read-only, so it also runs under the test driver
-        this._local.start();
+        if (!GITHUB_TEST) this._local.start();
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         this._widgetListeners.clear();
         this._gen++;
         this._unwatchKeyring();
         this._cancellable?.cancel();
         this._cancellable = null;
-        for (const name of ['_fetchTimer', '_treeTimer', '_tickTimer', '_staggerTimer']) {
-            if (this[name])
-                GLib.Source.remove(this[name]);
-            this[name] = 0;
-        }
+        this._stopTimers('_fetchTimer', '_treeTimer', '_tickTimer', '_staggerTimer');
         this._signals?.clear();
         this._signals = null;
         for (const id of this._engineIds ?? [])
@@ -130,6 +169,14 @@ export default class Codepulse extends Extension {
             delete globalThis.__codepulseTest;
         this._test = null;
         this._settings = null;
+    }
+
+    _stopTimers(...names) {
+        for (const name of names) {
+            if (this[name])
+                GLib.Source.remove(this[name]);
+            this[name] = 0;
+        }
     }
 
     // ── settings and token ──────────────────────────────────────────────────
@@ -193,9 +240,8 @@ export default class Codepulse extends Extension {
         this._button.setCount(this._engine.badge.needsYou, local);
     }
 
-    _onLocal(what) {
-        if (what === 'local' || what === 'repos')
-            this._updateBadge();
+    _onLocal() {
+        this._updateBadge();
         if (this._button?.menu.isOpen)
             this._view?.queue('tree');
     }
@@ -244,17 +290,13 @@ export default class Codepulse extends Extension {
         if (this._keyringSub)
             Gio.DBus.session.signal_unsubscribe(this._keyringSub);
         this._keyringSub = 0;
-        if (this._keyringIdle)
-            GLib.Source.remove(this._keyringIdle);
-        this._keyringIdle = 0;
+        this._stopTimers('_keyringIdle');
     }
 
     // ── background fetch (opt-in, fetch only) ───────────────────────────────
 
     _scheduleFetch(first) {
-        if (this._fetchTimer)
-            GLib.Source.remove(this._fetchTimer);
-        this._fetchTimer = 0;
+        this._stopTimers('_fetchTimer');
         if (TESTING || !this._settings.get_boolean('auto-fetch'))
             return;
         // the first round waits a minute so it never competes with the login
@@ -353,7 +395,7 @@ export default class Codepulse extends Extension {
             const view = this._ensureView();
             this._engine.setPopupOpen(true);
             view.render();
-            this._local?.refresh();
+            if (!GITHUB_TEST) this._local?.refresh();
             if (!this._engine.token && !TESTING)
                 this._loadToken();
             if (view.tab === 'tree')
@@ -368,12 +410,9 @@ export default class Codepulse extends Extension {
                 return GLib.SOURCE_CONTINUE;
             });
         } else {
+            this._view?.dropPage();
             this._engine.setPopupOpen(false);
-            for (const name of ['_treeTimer', '_tickTimer']) {
-                if (this[name])
-                    GLib.Source.remove(this[name]);
-                this[name] = 0;
-            }
+            this._stopTimers('_treeTimer', '_tickTimer');
             if (!TESTING)
                 this._settings.set_int64('last-looked', Date.now());
             this._lastLooked = null;
@@ -411,10 +450,24 @@ export default class Codepulse extends Extension {
 
     // ── desktop notifications (Gitpulse main.qml announce()) ────────────────
 
-    _announce(items) {
+    _announce(items, run = null) {
         if (!items.length || !this._settings.get_boolean('notify') || this._engine.quiet)
             return;
         try {
+            if (!run) {
+                const engine = this._engine, gen = engine.generation;
+                for (const item of items.filter(i => i.runId && i.tone === 'negative')) {
+                    GitHub.pages(engine.accountFor(item.account), '/repos/' + item.repo +
+                        '/actions/runs/' + item.runId + '/jobs', 'jobs', res => {
+                        if (engine !== this._engine || gen !== engine.generation) return;
+                        const job = res.ok && failedFirst(res.data).find(failed);
+                        const step = failedFirst(job?.steps || []).find(failed);
+                        this._announce([{...item, title: [item.title, job?.name, step?.name].filter(Boolean).join(' · ')}], item);
+                    });
+                }
+                items = items.filter(i => !i.runId || i.tone !== 'negative');
+                if (!items.length) return;
+            }
             if (!this._source) {
                 this._source = new MessageTray.Source({title: 'Code', iconName: 'mail-unread-symbolic'});
                 this._source.connect('destroy', () => {
@@ -434,7 +487,12 @@ export default class Codepulse extends Extension {
                 url = acct ? Forge.notificationsUrl(acct) : 'https://github.com/notifications';
             }
             const n = new MessageTray.Notification({source: this._source, title, body});
-            n.connect('activated', () => W.openUrl(url));
+            n.connect('activated', () => {
+                if (!run) return W.openUrl(url);
+                this._button.menu.open(noAnimation(this._button.menu));
+                this._view.show('actions');
+                this._view.openPage(run);
+            });
             this._source.addNotification(n);
         } catch (e) {
             console.warn(`codepulse: notification failed: ${e.message}`);
@@ -445,6 +503,14 @@ export default class Codepulse extends Extension {
 
     _testHook() {
         return {
+            github: (transport, account = {token: 'synthetic', login: 'test-bot'}) => {
+                Http.testTransport(transport);
+                this._engine.installFixtures(e => {
+                    e.token = account.token;
+                    e.identities.github = {login: account.login, id: 'fixture'};
+                });
+                return this._view;
+            },
             fixtures: () => {
                 return import('./fixtures.js').then(m => {
                     this._engine?.installFixtures(m.install);
@@ -482,14 +548,6 @@ export default class Codepulse extends Extension {
                 this._ensureView().show(tab);
                 return this._view.tab;
             },
-            expandRun: () => {
-                const tab = this._ensureView().tabs.get('actions');
-                const run = this._engine.sections.actions.find(r => r.tone === 'negative');
-                tab.open = run?.id ?? '';
-                tab.confirm = run?.id ?? '';
-                this._view.render();
-                return tab.open;
-            },
             picker: open => {
                 this._ensureView().tabs.get('tree').pickerOpen = open;
                 this._view.render();
@@ -518,4 +576,4 @@ export default class Codepulse extends Extension {
             },
         };
     }
-}
+});

@@ -1,5 +1,13 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.parasite" path="/org/gnome/shell/extensions/parasite/">
+    <key name="style" type="s">
+      <choices>
+        <choice value="lite"/>
+        <choice value="venom"/>
+      </choices>
+      <default>'lite'</default>
+      <summary>Which animations: lite is every one from before; venom has its own for the island and the GitHub panel</summary>
+    </key>
     <key name="menus" type="b">
       <default>true</default>
       <summary>Menus</summary>
@@ -19,6 +27,34 @@
     <key name="island" type="b">
       <default>true</default>
       <summary>Island drips</summary>
+    </key>
+    <key name="reactions" type="b">
+      <default>true</default>
+      <summary>Symbiote reactions</summary>
+    </key>
+    <key name="taskbar" type="b">
+      <default>true</default>
+      <summary>Living taskbar</summary>
+      <description>Read by the taskbar goo add-on (blobbar)</description>
+    </key>
+    <key name="strength" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="subtle"/>
+        <choice value="full"/>
+      </choices>
+      <default>'subtle'</default>
+      <summary>How lively the symbiote is: reactions, lock screen and taskbar</summary>
+    </key>
+    <key name="speed" type="s">
+      <choices>
+        <choice value="calm"/>
+        <choice value="normal"/>
+        <choice value="fast"/>
+        <choice value="light"/>
+      </choices>
+      <default>'normal'</default>
+      <summary>How quickly the goo moves, everywhere; light is fast and without strands, for slower computers</summary>
     </key>
   </schema>
 </schemalist>

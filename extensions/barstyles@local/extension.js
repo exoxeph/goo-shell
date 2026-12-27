@@ -8,7 +8,10 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Bezel} from './bezel.js';
+import {Goo} from './goo.js';
+import {Pills} from './pills.js';
 import {restore} from './settings.js';
+import {ink, toned} from './tone.js';
 
 const VERTICAL = 'orientation' in St.BoxLayout.prototype
     ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
@@ -39,7 +42,7 @@ function sketch(area, mode) {
         cr.setSourceRGB(0.17, 0.19, 0.24);
         cr.paint();
         const island = () => {
-            cr.setSourceRGB(0, 0, 0);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             round(26, mode === 'bezel' ? 5 : 0, 20, 9, 4.5);
             cr.fill();
         };
@@ -50,7 +53,7 @@ function sketch(area, mode) {
             cr.fill();
         };
         if (mode === 'bezel') {
-            cr.setSourceRGB(0, 0, 0);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             cr.rectangle(0, 0, 72, 40);
             round(4, 6, 64, 30, 5);
             cr.setFillRule(Cairo.FillRule.EVEN_ODD);
@@ -58,10 +61,10 @@ function sketch(area, mode) {
             cr.setFillRule(Cairo.FillRule.WINDING);
             island();
         } else if (mode === 'capsule') {
-            cr.setSourceRGB(0, 0, 0);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             round(8, 0, 56, 10, 5);
             cr.fill();
-            cr.setSourceRGB(0.91, 0.97, 1);
+            cr.setSourceRGB(...ink([0.91, 0.97, 1]));
             for (const x of [14, 18, 22, 50, 54, 58])
                 round(x - 1.2, 3.8, 2.4, 2.4, 1.2);
             cr.fill();
@@ -78,8 +81,11 @@ function sketch(area, mode) {
 const looks = () => Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.looks ?? null;
 const GAP = 8;
 
-export default class BarStyles extends Extension {
+export default toned(class BarStyles extends Extension {
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         this._file = GLib.build_filenamev([GLib.get_user_config_dir(), 'barstyle']);
         this._mode = 'spread';
         try {
@@ -91,7 +97,9 @@ export default class BarStyles extends Extension {
         }
 
         this._warned = false;
+        this._worked = false;
         this._bezel = null;
+        this._pills = null;
         this._middle = this._lastIsland = null;
         this._dead = new WeakSet();
         this._moved = new Map();
@@ -100,7 +108,7 @@ export default class BarStyles extends Extension {
         this._restore();
 
         this._capsule = new St.Widget({
-            style: 'background-color: #000000; border-radius: 0 0 18px 18px;',
+            style: ink('background-color: #000000; border-radius: 0 0 18px 18px;'),
             visible: false,
         });
         Main.uiGroup.insert_child_below(this._capsule, Main.layoutManager.panelBox);
@@ -130,7 +138,7 @@ export default class BarStyles extends Extension {
         if (typeof Main.panel._tryDragWindow === 'function') {
             const drag = Main.panel._tryDragWindow;
             this._originalDrag = Object.getOwnPropertyDescriptor(Main.panel, '_tryDragWindow');
-            this._drag = event => this._mode === 'spread'
+            this._drag = event => this._mode === 'spread' || global.zorinTaskbar?.panels?.some(p => p.panel === Main.panel)
                 ? drag.call(Main.panel, event) : Clutter.EVENT_PROPAGATE;
             Main.panel._tryDragWindow = this._drag;
         } else {
@@ -147,20 +155,45 @@ export default class BarStyles extends Extension {
             };
         }
 
-        // icons come and go and the island changes width, so keep the layout current
+        this._pills = new Pills();
+        this._goo = new Goo(() => {
+            this._soon = true;
+        });
+
+        // icons come and go and the island changes width, so keep the layout current: soon after the bar asks to be laid
+        // out again, and once a second in case something moved without saying so
+        this._soon = false;
+        const soon = () => {
+            this._soon = true;      // returns nothing: a listener that answers true keeps GNOME’s events from everyone after it
+        };
+        for (const box of [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox, Main.layoutManager.panelBox]) {
+            box.connectObject('queue-relayout', soon, 'notify::allocation', soon, 'notify::visible', soon,
+                'child-added', soon, 'child-removed', soon, this);
+        }
+        Main.overview.connectObject('showing', soon, 'hidden', soon, this);
+        let ticks = 0;
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-            this._apply();
+            if (this._soon || ++ticks >= 5) {
+                ticks = 0;
+                this._soon = false;
+                this._apply();
+            }
             return GLib.SOURCE_CONTINUE;
         });
         this._apply();
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         if (this._pickerIdle)
             GLib.source_remove(this._pickerIdle);
         this._pickerIdle = 0;
         if (GLib.getenv('SHOT_OUT') !== null)
             delete globalThis.__barstylesTest;
+        for (const from of [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox, Main.layoutManager.panelBox, Main.overview])
+            from.disconnectObject(this);
         if (this._drag && Main.panel._tryDragWindow === this._drag) {
             if (this._originalDrag)
                 Object.defineProperty(Main.panel, '_tryDragWindow', this._originalDrag);
@@ -168,22 +201,17 @@ export default class BarStyles extends Extension {
                 delete Main.panel._tryDragWindow;
         }
         this._drag = null;
-        if (this._gesture)
-            this._gesture.enabled = this._dragEnabled;
+        this._goo?.leave();
+        this._goo = null;
+        this._pills?.destroy();
+        this._pills = null;
+        this._standAside();
         this._gesture = null;
-        this._leaveBezel();
-        this._watch(null);
-        this._uncover(new Set());
-        this._balance(false);
-        for (const box of [Main.panel._leftBox, Main.panel._rightBox]) {
-            box.remove_transition('translation-x');
-            box.translation_x = 0;
-            delete box._barstylesShift;
-        }
         this._capsule.destroy();
+        this._tuck(false);
         this._button?.destroy();
         this._capsule = this._button = null;
-        this._tiles = this._items = this._looksItem = this._mode = null;
+        this._tiles = this._looksItem = this._mode = null;
     }
 
     // ---- the menu: four pictures of the top bar, then Wallpaper & feel ----
@@ -196,8 +224,6 @@ export default class BarStyles extends Extension {
         column.add_child(new St.Label({text: 'TOP BAR', style_class: 'barstyles-heading'}));
         const row = new St.BoxLayout({style_class: 'barstyles-tiles', x_expand: true});
         this._tiles = new Map();
-        // kept for Isle Home and the tests: an item per style that selects it
-        this._items = new Map();
         for (const [id, label] of STYLES) {
             const picture = new St.DrawingArea({style_class: 'barstyles-sketch'});
             picture.connect('repaint', () => sketch(picture, id));
@@ -209,7 +235,6 @@ export default class BarStyles extends Extension {
             tile.connect('clicked', () => this._select(id));
             row.add_child(tile);
             this._tiles.set(id, tile);
-            this._items.set(id, {activate: () => this._select(id)});
         }
         column.add_child(row);
         section.add_child(column);
@@ -248,10 +273,10 @@ export default class BarStyles extends Extension {
         } catch {
             // no feel chosen yet
         }
-        for (const [id, tile] of this._tiles ?? new Map()) {
+        for (const [id, tile] of this._tiles) {
             if (id === this._mode) {
                 tile.add_style_pseudo_class('checked');
-                tile.style = `border-color: ${accent};`;
+                tile.style = ink(`border-color: ${accent};`);
             } else {
                 tile.remove_style_pseudo_class('checked');
                 tile.style = null;
@@ -276,8 +301,11 @@ export default class BarStyles extends Extension {
     _select(id) {
         if (!STYLES.some(([style]) => style === id))
             throw new Error(`Unknown bar style ${id}`);
-        this._waitUntil = 0;
         this._mode = id;
+        if (this._goo.on) {
+            this._arrange();
+            Main.panel.get_allocation_box();        // lays them out now: the goo sets off for where they will be
+        }
         this._apply();
         GLib.file_set_contents(this._file, this._mode);
     }
@@ -311,15 +339,27 @@ export default class BarStyles extends Extension {
         try {
             if (this._bezel) {
                 this._bezel.update(this._watched);
+                this._bezel.bare = this._goo.on;
+                this._bezel.joined = this._goo.joined;
+                this._worked = true;
             } else {
                 if (!this._watched && GLib.get_monotonic_time() < this._waitUntil)
                     return;
-                this._bezel = new Bezel();
+                this._bezel = new Bezel(this._goo.on);
                 this._bezel.start(this._watched);
             }
         } catch (error) {
-            this._mode = 'grouped';
             this._leaveBezel();
+            // Isle comes and goes with a lock, a moment before or after this add-on. Only once per time that it worked: an Isle
+            // set up so that it never can must not be tried for ever
+            if (this._worked)
+                this._waitUntil = GLib.get_monotonic_time() + 5000000;
+            this._worked = false;
+            if (GLib.get_monotonic_time() < this._waitUntil) {
+                this._soon = true;
+                return;
+            }
+            this._mode = 'grouped';
             this._warn(error);
         }
     }
@@ -350,17 +390,18 @@ export default class BarStyles extends Extension {
         reach(island, 2);
         if (!Number.isFinite(left) || right <= left)
             return null;
-        const [x, w] = [left, right - left];
         // only while its size is changing (and a moment after) does it draw past its own size: a margin then; at
         // rest its own edge, so the icons sitting right beside it stay
         const now = GLib.get_monotonic_time();
-        if (this._lastIsland?.[0] !== x || this._lastIsland?.[1] !== x + w) {
-            this._lastIsland = [x, x + w];
+        if (this._lastIsland?.[0] !== left || this._lastIsland?.[1] !== right) {
+            this._lastIsland = [left, right];
             this._islandMoved = now;
         }
         const changing = now - (this._islandMoved ?? 0) < 400000;
+        if (changing)
+            this._soon = true;   // its margin goes again once it rests
         const margin = changing ? 48 * St.ThemeContext.get_for_stage(global.stage).scale_factor : 0;
-        return [x - margin, x + w + margin];
+        return [left - margin, right + margin];
     }
 
     // whether the pointer is on Isle's island (all of it, as big as it is drawn right now)
@@ -400,7 +441,7 @@ export default class BarStyles extends Extension {
         const first = box._barstylesShift === undefined;
         box._barstylesShift = to;
         box.remove_transition('translation-x');
-        if (first)
+        if (first || this._goo.on)
             box.translation_x = to;
         else
             box.ease({translation_x: to, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
@@ -423,7 +464,7 @@ export default class BarStyles extends Extension {
                 for (const item of box.get_children()) {
                     if (this._dead.has(item) || !item.visible || !item.mapped)
                         continue;
-                    const [x] = item.get_transformed_position();
+                    const x = item.get_transformed_position()[0] - item.translation_x;
                     const [w] = item.get_transformed_size();
                     if (w > 1 && x + shift < island[1] && x + shift + w > island[0])
                         include(item);
@@ -475,7 +516,12 @@ export default class BarStyles extends Extension {
         const children = right.get_children().filter(a => !this._dead.has(a));
         const quick = Main.panel.statusArea.quickSettings?.container;
         const items = [...this._moved.keys(), ...children.filter(a => a !== quick)];
-        const width = a => !this._dead.has(a) && a.visible ? a.get_preferred_width(-1)[1] : 0;
+        const widths = new Map();   // asked for many times below
+        const width = a => {
+            if (!widths.has(a))
+                widths.set(a, !this._dead.has(a) && a.visible ? a.get_preferred_width(-1)[1] : 0);
+            return widths.get(a);
+        };
         const sum = list => list.reduce((s, a) => s + width(a), 0);
         const own = sum(left.get_children().filter(a => !this._moved.has(a)));
         let best = 0;
@@ -512,13 +558,68 @@ export default class BarStyles extends Extension {
         }
     }
 
+    // Our top bar buttons would only crowd a taskbar. Their menus and shortcuts still work from elsewhere.
+    _tuck(hide) {
+        this._tucked ??= new Map();
+        const wanted = hide ? [this.uuid, 'codepulse@local', 'deskwidgets-dashboard']
+            .map(role => Main.panel.statusArea[role]?.container).filter(Boolean) : [];
+        for (const actor of wanted) {
+            if (!this._tucked.has(actor))
+                this._tucked.set(actor, actor.connect('destroy', () => this._tucked.delete(actor)));
+            actor.hide();
+        }
+        if (!hide) {
+            for (const [actor, id] of this._tucked) {
+                actor.disconnect(id);
+                actor.show();
+            }
+            this._tucked.clear();
+        }
+    }
+
+    // Everything _apply() arranges, undone. The chosen style is kept for when there is a top bar again.
+    _standAside() {
+        this._goo?.leave();
+        this._leaveBezel();
+        this._watch(null);
+        this._uncover(new Set());
+        this._balance(false);
+        if (this._gesture)
+            this._gesture.enabled = this._dragEnabled;
+        for (const box of [Main.panel._leftBox, Main.panel._rightBox]) {
+            box.remove_transition('translation-x');
+            box.translation_x = 0;
+            delete box._barstylesShift;
+        }
+        this._capsule.visible = false;
+        this._middle = null;
+    }
+
     _apply() {
+        // Most Zorin layouts have no separate top bar: Main.panel is then the taskbar itself, and arranging it
+        // would push Zorin's own buttons on top of each other. Leave it alone until a top bar is back.
+        const merged = Boolean(global.zorinTaskbar?.panels?.some(p => p.panel === Main.panel));
+        this._tuck(merged);
+        this._pills.aside = merged;
+        if (merged) {
+            this._standAside();
+            return;
+        }
+        this._goo.ask();
+        const laid = this._arrange();
+        if (laid)
+            this._goo.lay(laid);
+    }
+
+    // everything in its place; where the island and the slab are, or null while the bar is still being laid out
+    _arrange() {
         const panel = Main.panel;
         const left = panel._leftBox, center = panel._centerBox, right = panel._rightBox;
         const island = this._island();
         this._syncBezel();
         const grouped = this._mode === 'grouped' || this._mode === 'capsule';
-        this._paintTiles();
+        if (this._button?.menu.isOpen)
+            this._paintTiles();
         if (this._gesture)
             this._gesture.enabled = this._dragEnabled && this._mode === 'spread';
         this._balance(grouped);
@@ -533,16 +634,19 @@ export default class BarStyles extends Extension {
         const settled = center.width > 0 && middleStart > 0 && left.x + left.width <= middleStart + 1 &&
             right.x >= middleEnd - 1;
         if (grouped && !settled) {
+            this._soon = true;
             this._cover(island);
-            return;
+            return null;
         }
         // Isle makes room in the middle as it grows; while the pointer is on it (a hover that will pass) the icons
         // stay where they are and the island grows over them, instead of sliding out and back. A lasting change
         // (music, a longer clock) is followed once the pointer is elsewhere.
-        if (this._hoveringIsland() && this._middle)
+        if (this._hoveringIsland() && this._middle) {
             [middleStart, middleEnd] = this._middle;
-        else
+            this._soon = true;
+        } else {
             this._middle = [middleStart, middleEnd];
+        }
         if (grouped && middleEnd > middleStart) {
             const gap = GAP * St.ThemeContext.get_for_stage(global.stage).scale_factor;
             const leftWidth = Math.min(left.width, left.get_preferred_width(-1)[1]);
@@ -560,11 +664,13 @@ export default class BarStyles extends Extension {
         this._cover(island);
 
         const box = Main.layoutManager.panelBox;
-        const show = this._mode === 'capsule' && end > start && box.visible && !Main.overview.visible;
+        const shown = box.visible && !Main.overview.visible, show = this._mode === 'capsule' && end > start && shown && !this._goo.on;
         this._capsule.visible = show;
         if (show) {
             this._capsule.set_position(box.x + panel.x + start, box.y);
             this._capsule.set_size(end - start, panel.height);
         }
+        const at = box.x + panel.x + (middleStart + middleEnd) / 2, wide = Math.min(middleEnd - middleStart, this._watched?._width?.value || Infinity) / 2;
+        return {mode: this._mode, isle: this._watched ? [at - wide, at + wide] : null, half: (end - start) / 2, shown};
     }
-}
+});

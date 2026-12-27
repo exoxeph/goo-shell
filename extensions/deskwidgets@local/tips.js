@@ -4,6 +4,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {islandActor} from './dashboard/growth.js';
 import {Signals} from './signals.js';
 
 // names that are too long, or say less than a shorter word
@@ -32,7 +33,6 @@ export class Tips {
     constructor() {
         this.label = new St.Label({style_class: 'dw-tip', visible: false, reactive: false});
         Main.uiGroup.add_child(this.label);
-        const island = () => Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
         this.watched = new Map();
         const watch = actor => {
             if (!actor || this.watched.has(actor))
@@ -47,9 +47,9 @@ export class Tips {
             ]);
         };
         watch(Main.panel);
-        watch(island());
+        watch(islandActor());
         // Isle may start after us
-        this.signals.on(Main.layoutManager.uiGroup, 'child-added', () => watch(island()));
+        this.signals.on(Main.layoutManager.uiGroup, 'child-added', () => watch(islandActor()));
     }
 
     // Motion reaches the panel and the island from any button inside them (crossing events stop short).

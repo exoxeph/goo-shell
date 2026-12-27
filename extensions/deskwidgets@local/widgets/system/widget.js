@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {starter, provider, text, row} from '../../host/starter.js';
 
+// °C at which a cat finds the place pleasant, and too much
+const WARM = 60, HOT = 85;
+
 export function create(context) {
-    return starter(context, ctx => {
+    let degrees = 0;
+    const card = starter(context, ctx => {
         const {body, clear, small, large, empty, guard} = ctx;
         provider(ctx, 'barstats@local', source => {
             if (!source?.watchStats)
                 return empty('Enable Barstats for readings');
             let fields;
             return source.watchStats(guard(data => {
+                degrees = parseFloat(data?.temperature) || 0;
                 if (!data) {
                     fields = null;
                     return empty('Waiting for Barstats');
@@ -37,4 +42,5 @@ export function create(context) {
             }));
         });
     });
+    return {...card, feel: () => degrees >= HOT ? 'hot' : degrees >= WARM ? 'warm' : null};
 }

@@ -7,7 +7,11 @@ import GObject from 'gi://GObject';
 export class Signals {
     _connections = [];
 
-    on(source, name, callback) {
+    on(source, name, handler) {
+        // GNOME's own events stop at a listener that answers true, whatever it meant by it
+        const callback = source instanceof GObject.Object ? handler : (...args) => {
+            handler(...args);
+        };
         if (!(source instanceof GObject.Object)) {
             // Shell's JavaScript EventEmitter (overview, extension manager).
             source.connectObject(name, callback, this);
@@ -15,6 +19,11 @@ export class Signals {
             return;
         }
         this._connections.push([source, source.connect(name, callback)]);
+    }
+
+    /** `source` is being destroyed, and its handlers with it. */
+    forget(source) {
+        this._connections = this._connections.filter(([each]) => each !== source);
     }
 
     clear() {

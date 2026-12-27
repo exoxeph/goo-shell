@@ -108,8 +108,11 @@
 .db-mono { font-family: monospace; }
 
 .db-space .db-panel { background-color: #0d0d0f; }
+/* Venom: what hangs from the flood is the panels */
+.db-space.db-flooded .db-panel { background-color: transparent; border-color: transparent; }
 .db-paper { background-color: #141416; border-radius: 18px; }
 .db-chip.db-link:hover { background-color: #253248; }
+/* both tones: dims what lies behind the card */
 .db-dim { background-color: rgba(0,0,0,0.34); }
 .db-coach {
     background-color: #fff; color: #000; border-radius: 28px;
@@ -123,12 +126,15 @@
 .db-accept { background-color: #000; color: #fff; padding: 13px; font-size: 15px;
     font-weight: 600; border-radius: 18px; }
 .db-accept:hover, .db-accept:focus { background-color: #27272a; }
+/* both tones: the makers' own colours */
 .db-claude { background-color: #dd7953; color: #15100d; border-radius: 16px; font-weight: bold; }
+/* both tones */
 .db-codex { background-color: #030303; color: white; border: 1px solid #777; border-radius: 16px; font-weight: bold; }
 .db-compact-row { spacing: 5px; }
 .db-detail-link { font-size: 12px; color: #9fcaff; padding: 4px; border-radius: 8px; }
 .db-detail-link:hover, .db-detail-link:focus { background-color: #333340; color: white; }
 .db-space .db-drawer { background-color: #09090b; border: 1px solid #34343b; spacing: 14px; }
+.db-space.db-flooded .db-drawer { background-color: transparent; border-color: transparent; }
 .db-drawer-content { spacing: 12px; }
 .db-drawer-title { font-size: 20px; font-weight: 700; color: #fafafa; }
 .db-log { background-color: #17171a; color: #d7d7e5; font-size: 12px; padding: 12px; border-radius: 16px; }
@@ -141,6 +147,7 @@
 .lk-row { spacing: 8px; }
 .lk-chip { border-radius: 999px; padding: 7px 14px; background-color: #15161c; color: #c9d6e2; font-size: 13px; font-weight: 600; }
 .lk-chip:hover, .lk-chip:focus { background-color: #262833; color: white; }
+/* both tones: written on the accent */
 .lk-chip.lk-on { color: #04131a; font-weight: 700; }
 .lk-quiet { color: #8a96a3; }
 .lk-auto { spacing: 8px; }
@@ -150,6 +157,7 @@
 .lk-card { width: 128px; height: 80px; border-radius: 16px; border: 3px solid transparent; background-color: #15161c; padding: 0; }
 .lk-card:hover { border-color: rgba(255,255,255,0.35); }
 .lk-image { border-radius: 13px; background-size: cover; background-color: #1c1d24; }
+.lk-widget { background-color: rgba(0,0,0,0.88); border: 1px solid rgba(255,255,255,0.45); border-radius: 3px; }
 .lk-dot { width: 12px; height: 12px; border-radius: 99px; border: 2px solid black; margin: 0 6px 6px 0; }
 .lk-swatch { width: 20px; height: 20px; border-radius: 99px; border: 2px solid black; }
 .lk-swatch:hover, .lk-swatch:focus { border-color: rgba(255,255,255,0.6); }
@@ -184,7 +192,8 @@
     border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 12px 48px rgba(0, 0, 0, 0.85); }
 .dw-gallery-columns { spacing: 40px; }
 .dw-gallery-title { font-size: 38px; font-weight: 650; letter-spacing: -1px; }
-.dw-catalog { spacing: 3px; }
+.dw-catalog { spacing: 5px; }
+.dw-gallery-columns .dw-choice { font-size: 16px; }
 .dw-catalog .dw-choice { padding: 13px 15px; background-color: transparent; }
 .dw-catalog .dw-choice:hover { background-color: #242426; }
 .dw-option { font-size: 18px; }
@@ -206,3 +215,80 @@
 /* Hover words under icon-only buttons */
 .dw-tip { background-color: #000; color: #fff; font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.14); }
+
+/* the black body behind it is the notch itself (host/notch.js) */
+.dw-card.dw-gallery { background-color: transparent; border: none; box-shadow: none; }
+
+.db-due { spacing: 7px; }
+.db-due .db-heading { min-width: 44px; }
+.db-editor.db-time { width: 74px; padding: 7px 10px; min-height: 0; }
+
+.dw-list { spacing: 7px; }
+.dw-task { spacing: 9px; }
+.dw-task-info { spacing: 1px; }
+.dw-task-title { color: white; font-size: 14px; }
+.dw-task-meta { color: #9a9aa3; font-size: 12px; }
+.dw-group { color: #9a9aa3; font-size: 11px; font-weight: 700; letter-spacing: 1px; padding-top: 3px; }
+.dw-task-meta.dw-late, .dw-group.dw-late { color: #ff8b8e; }
+.dw-check { min-width: 24px; min-height: 24px; border-radius: 12px; color: white; font-size: 15px; }
+.dw-check:hover, .dw-check:focus { background-color: #303033; }
+
+.db-note { text-align: left; }
+.db-note .db-title { padding-bottom: 4px; }
+.dw-note-card { padding: 7px 10px; border-radius: 14px; background-color: #17171a; }
+.dw-note-card:hover, .dw-note-card:focus { background-color: #272729; }
+.dw-starter .db-dot { padding: 0 3px; font-size: 15px; border-radius: 9px; }
+.dw-starter .db-tabs { spacing: 1px; }
+
+/* sticky note: one slim bar, then the note */
+.dw-bar { spacing: 2px; }
+.dw-bar .dw-group { padding: 0 6px; }
+.dw-action.dw-tool { min-width: 26px; min-height: 26px; padding: 0; border-radius: 13px; color: #b9b9c2; font-size: 16px; }
+.dw-action.dw-tool:hover, .dw-action.dw-tool:focus { background-color: #272729; color: white; }
+.dw-action.dw-tool.dw-new { background-color: #ececf3; color: #101014; }
+.dw-scroll { -st-vfade-offset: 16px; }
+.dw-scroll StScrollBar { min-width: 3px; width: 3px; padding: 0; }
+.dw-scroll StScrollBar StBin#trough, .dw-scroll StScrollBar StBin#vtrough { background-color: transparent; border: none; }
+.dw-scroll StScrollBar StButton#vhandle { background-color: rgba(255,255,255,0.22); border: none; margin: 0; border-radius: 2px; }
+.dw-scroll StScrollBar StButton#vhandle:hover { background-color: rgba(255,255,255,0.45); }
+.dw-page { padding: 0 9px 10px 0; }
+.dw-read { spacing: 5px; }
+.dw-line { spacing: 8px; }
+.dw-gap { height: 7px; }
+.dw-first { color: white; font-size: 16px; font-weight: 600; }
+.dw-note-line { color: #e4e4ea; font-size: 14px; }
+.dw-words { border-radius: 8px; padding: 1px 4px; text-align: left; }
+.dw-words:hover, .dw-words:focus { background-color: #17171a; }
+.dw-words.dw-faded .dw-note-line, .dw-words.dw-faded .dw-first { color: #72727c; }
+.dw-box { min-width: 16px; min-height: 16px; border-radius: 6px; border: 2px solid #5c5c66; color: #101014; font-size: 11px; font-weight: 800; margin-top: 2px; }
+.dw-box:hover, .dw-box:focus { border-color: white; }
+.dw-box.dw-ticked { background-color: #ececf3; border-color: #ececf3; }
+
+.dw-bars { spacing: 3px; }
+.dw-bar-level { width: 4px; border-radius: 2px; }
+
+/* Markdown paper and floating controls */
+.md-sheet { spacing: 3px; padding: 8px 10px 32px; }
+.md-slot { spacing: 8px; }
+.md-lines { spacing: 4px; }
+.md-line { spacing: 8px; }
+.md-read { border-radius: 10px; padding: 3px 6px; }
+.md-read:hover, .md-read:focus { background-color: #1b1b20; }
+.md-heading { padding-top: 8px; }
+.md-blank .md-read { min-height: 7px; padding: 1px; }
+.md-check { width: 17px; height: 17px; border: 1px solid #9292a0; border-radius: 6px; }
+.md-check:hover { border-color: white; }
+.md-done { background-color: #a997ff; color: #171520; border-color: #a997ff; }
+.md-rule { height: 1px; background-color: #41414a; margin: 8px 0; }
+.md-quote, .md-callout { border-left: 3px solid #a995ff; padding: 6px 12px; }
+.md-callout { background-color: #272239; border-radius: 10px; }
+.md-code, .md-tools { background-color: #1b1b21; border-radius: 16px; padding: 12px; spacing: 8px; }
+.md-tools { border: 1px solid #41414d; box-shadow: 0 4px 10px rgba(0,0,0,0.25); }
+.md-tools .db-button { padding: 10px 14px; background-color: #303038; }
+.md-tools .db-button:hover { background-color: #484454; }
+.md-cell { padding: 7px; border-bottom: 1px solid #373740; }
+
+/* both tones: dims what lies behind the picture */
+.md-full { background-color: rgba(0, 0, 0, 0.88); }
+/* the cat's furniture stands on the desktop itself */
+.dw-card.dw-furniture { background-color: transparent; padding: 8px 0; min-height: 0; }

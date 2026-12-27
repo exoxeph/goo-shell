@@ -5,11 +5,15 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
+import {initials} from '../git.js';
 import * as Contract from '../lib/contract.js';
 import * as Fmt from '../lib/format.js';
+import {ink} from '../tone.js';
 import * as W from './widgets.js';
 
 const HEAT = ['#18181b', '#0e3a5c', '#155e8f', '#1d8fd1', '#4fc3ff'];
+
+const colour = lang => lang.color || Fmt.languageColor(lang.name) || '#71717a';
 
 function stat(value, name) {
     const b = W.vbox('cp-stat');
@@ -29,7 +33,7 @@ function bigStat(value, name, caption) {
 function dial(clock) {
     return W.drawing(170, 170, (cr, w, h) => {
         const cx = w / 2, cy = h / 2, r = 58;
-        cr.setSourceRGBA(...W.rgba('#27272a'));
+        cr.setSourceRGBA(...W.rgba(ink('#27272a')));
         cr.setLineWidth(1.5);
         cr.arc(cx, cy, r, 0, 2 * Math.PI);
         cr.stroke();
@@ -38,17 +42,17 @@ function dial(clock) {
             const n = clock?.hours[hr] ?? 0;
             const a = hr / 24 * 2 * Math.PI - Math.PI / 2;
             const len = 6 + (n / peak) * 46;
-            cr.setSourceRGBA(...W.rgba(n ? '#60a5fa' : '#3f3f46', n ? 0.35 + 0.65 * n / peak : 1));
+            cr.setSourceRGBA(...W.rgba(ink(n ? '#60a5fa' : '#3f3f46'), n ? 0.35 + 0.65 * n / peak : 1));
             cr.setLineWidth(n ? 4 : 2);
             cr.setLineCap(1);
             cr.moveTo(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12);
             cr.lineTo(cx + Math.cos(a) * (12 + len), cy + Math.sin(a) * (12 + len));
             cr.stroke();
         }
-        cr.setSourceRGBA(...W.rgba('#60a5fa'));
+        cr.setSourceRGBA(...W.rgba(ink('#60a5fa')));
         cr.arc(cx, cy, 4, 0, 2 * Math.PI);
         cr.fill();
-        cr.setSourceRGBA(...W.rgba('#71717a'));
+        cr.setSourceRGBA(...W.rgba(ink('#71717a')));
         cr.selectFontFace('Inter', 0, 0);
         cr.setFontSize(10);
         for (const [t, x, y] of [['00', cx - 6, 12], ['06', w - 14, cy + 4], ['12', cx - 6, h - 4], ['18', 2, cy + 4]]) {
@@ -67,7 +71,7 @@ function heatmap(calendar, width) {
             week.forEach((day, y) => {
                 if (!day)
                     return;
-                cr.setSourceRGBA(...W.rgba(HEAT[day.level] ?? HEAT[0]));
+                cr.setSourceRGBA(...W.rgba(ink(HEAT[day.level] ?? HEAT[0])));
                 W.roundRect(cr, x * (cell + gap), y * (cell + gap), cell, cell, 2);
                 cr.fill();
             });
@@ -85,10 +89,10 @@ function trend(calendar, width) {
         days.forEach((d, i) => cr.lineTo(i * step, y(d)));
         cr.lineTo(w, h);
         cr.closePath();
-        cr.setSourceRGBA(...W.rgba('#3b82f6', 0.18));
+        cr.setSourceRGBA(...W.rgba(ink('#3b82f6'), 0.18));
         cr.fill();
         days.forEach((d, i) => (i ? cr.lineTo : cr.moveTo).call(cr, i * step, y(d)));
-        cr.setSourceRGBA(...W.rgba('#60a5fa'));
+        cr.setSourceRGBA(...W.rgba(ink('#60a5fa')));
         cr.setLineWidth(2);
         cr.stroke();
     });
@@ -102,7 +106,7 @@ function languageBar(langs, width) {
         cr.clip();
         for (const l of langs) {
             const lw = w * l.share / 100;
-            cr.setSourceRGBA(...W.rgba(l.color || Fmt.languageColor(l.name) || '#71717a'));
+            cr.setSourceRGBA(...W.rgba(colour(l)));
             cr.rectangle(x, 0, lw + 0.5, 10);
             cr.fill();
             x += lw;
@@ -112,7 +116,7 @@ function languageBar(langs, width) {
     for (const l of langs) {
         const item = W.box('cp-lang');
         item.add_child(new St.Widget({style_class: 'cp-lang-dot',
-            style: `background-color: ${l.color || Fmt.languageColor(l.name) || '#71717a'};`, y_align: Clutter.ActorAlign.CENTER}));
+            style: `background-color: ${colour(l)};`, y_align: Clutter.ActorAlign.CENTER}));
         item.add_child(W.label(`${l.name} ${Math.round(l.share)}%`, 'cp-lang-name'));
         legend.add_child(item);
     }
@@ -142,7 +146,7 @@ export class ProfileTab {
         // left: identity and stats
         const left = W.card('', '', 'cp-profile-left');
         const who = W.box('cp-who');
-        who.add_child(W.avatar(Fmt.humanise((p?.name || viewer?.name || viewer?.login || '?')).split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase(), true, 'cp-avatar-big'));
+        who.add_child(W.avatar(initials(p?.name || viewer?.name || viewer?.login), true, 'cp-avatar-big'));
         const names = W.vbox('cp-who-text');
         names.add_child(W.label(p?.name || viewer?.name || viewer?.login, 'cp-who-name'));
         names.add_child(W.label(`@${p?.login || viewer?.login}`, 'cp-who-login cp-mono'));
@@ -252,7 +256,7 @@ export class StatusTab {
             r.add_child(W.drawing(1240, 14, (cr, w) => {
                 const cw = w / strip.length;
                 strip.forEach((d, i) => {
-                    const col = {positive: '#22c55e', neutral: '#f59e0b', negative: '#ef4444', accent: '#60a5fa'}[d.tone] ?? '#3f3f46';
+                    const col = {positive: '#22c55e', neutral: '#f59e0b', negative: '#ef4444', accent: '#60a5fa'}[d.tone] ?? ink('#3f3f46');
                     cr.setSourceRGBA(...W.rgba(col, d.impact ? 1 : 0.55));
                     W.roundRect(cr, i * cw + 0.75, 0, cw - 1.5, 14, 2);
                     cr.fill();

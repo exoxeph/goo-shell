@@ -2,6 +2,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ISLE, enter} from './settings.js';
+import {ink} from './tone.js';
 
 // CSS pixels, like Isle's open notch shoulder. Set to zero for square corners.
 const RADIUS = 22;
@@ -37,7 +38,7 @@ function corner(right, bottom) {
         try {
             cr.translate(right ? w : 0, bottom ? h : 0);
             cr.scale(right ? -w : w, bottom ? -h : h);
-            cr.setSourceRGBA(0, 0, 0, 1);
+            cr.setSourceRGB(...ink([0, 0, 0]));
             cr.moveTo(0, 0);
             cr.lineTo(1, 0);
             cr.arcNegative(1, 1, 1, -Math.PI / 2, -Math.PI);
@@ -56,6 +57,27 @@ export class Bezel {
     _joins = [];
     _island = null;
     _islandSignals = [];
+    _joined = false;
+
+    /** `bare`: Venom's goo is the band and its corners (goo.js); only what meets the island is still drawn here. */
+    constructor(bare = false) {
+        this._bare = bare;
+    }
+
+    set bare(bare) {
+        if (bare === this._bare)
+            return;
+        this._bare = bare;
+        this.sync();
+    }
+
+    /** Whether that goo has come as far as the island. */
+    set joined(joined) {
+        if (joined === this._joined)
+            return;
+        this._joined = joined;
+        this._syncJoins();
+    }
 
     start(island) {
         check(island);
@@ -125,7 +147,7 @@ export class Bezel {
     _syncJoins() {
         const island = this._island;
         const {primaryMonitor: monitor, panelBox} = Main.layoutManager;
-        if (!island?.mapped || !island.opacity || !monitor || island._monitor !== monitor ||
+        if (this._bare && !this._joined || !island?.mapped || !island.opacity || !monitor || island._monitor !== monitor ||
             !panelBox.mapped || Main.sessionMode.isLocked || monitor.inFullscreen || island._lift) {
             this._joins.forEach(area => area.hide());
             return;
@@ -150,7 +172,7 @@ export class Bezel {
         this._syncJoins();
         const {primaryMonitor: monitor, panelBox} = Main.layoutManager;
         const size = Math.round(RADIUS * St.ThemeContext.get_for_stage(global.stage).scale_factor);
-        const show = monitor && size > 0 && !Main.sessionMode.isLocked && panelBox.mapped &&
+        const show = !this._bare && monitor && size > 0 && !Main.sessionMode.isLocked && panelBox.mapped &&
             panelBox.height > 0 && !global.display.get_monitor_in_fullscreen(monitor.index);
         this.corners.forEach((area, i) => {
             area.visible = Boolean(show);

@@ -14,6 +14,9 @@ const uuid = 'isle@zickrian.github.io';
 
 export default class IsleHome extends Extension {
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         this._settings = this.getSettings();
         this._signals = new Signals();
         this._panelSignals = new Signals(source => {
@@ -52,7 +55,6 @@ export default class IsleHome extends Extension {
                 widgetTab: () => this._target?.widgets?.tab,
                 openHome: () => this._open(),
                 cards: () => (this._target?.home._shown ?? []).map(name => name === 'idleMusic' ? 'music' : name),
-                layout: () => this._target?.measure?.() ?? null,
                 state,
             };
             globalThis.__isleHomeTest = this._test;
@@ -221,6 +223,9 @@ export default class IsleHome extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         this._token = null;
         if (this._idle)
             GLib.Source.remove(this._idle);

@@ -50,6 +50,25 @@ check "your add-ons and one added later are on; goo is not" 'e=$(dconf read /org
 check "settings are back" 'dconf read /org/gnome/desktop/interface/color-scheme | grep -q prefer-light && dconf read /org/gnome/desktop/background/picture-uri | grep -q mine.png'
 check "your shortcuts are back" 'dconf read $keys/custom-keybindings | grep -q custom0 && ! dconf read $keys/custom-keybindings | grep -q isle-switch-ai'
 check "your file is back and added files are gone" 'grep -qx mine "$HOME/.config/barstyle" && [ ! -e "$HOME/Pictures/lockscreen-cat.png" ]'
+# someone who wants the add-ons but not the look: yes to continue, no to the look
+if command -v script >/dev/null; then
+    font="$HOME/.local/share/fonts/nerd-symbols"
+    check "uninstall removed the font it added" '[ -z "$(find "$font" -type f 2>/dev/null)" ]'
+    printf 'y\nn\n' | script -qec 'cat /dist/get.sh | sh' /dev/null > /tmp/nolook.log 2>&1
+    on() { dconf read /org/gnome/shell/enabled-extensions; }
+    check "without the look, goo is on but Open Bar and Modern Clock are not" 'on | grep -q parasite@local && ! on | grep -qE "openbar|modernclock|unlockDialog"'
+    check "without the look, your colours stay and the font is there" 'dconf read /org/gnome/desktop/interface/color-scheme | grep -q prefer-light && [ -n "$(find "$font" -type f)" ]'
+    # an older version switched Open Bar on for these people: one update takes it back, once
+    dconf write /org/gnome/shell/enabled-extensions "$(on | sed "s/]$/, 'openbar@neuromorph']/")"
+    rm -f "$HOME/.local/share/goo-shell/backup/openbar-checked"
+    GOO_YES=1 run > /tmp/update2.log
+    check "updating an old install without the look switches Open Bar off" '! on | grep -q openbar'
+    dconf write /org/gnome/shell/enabled-extensions "$(on | sed "s/]$/, 'openbar@neuromorph']/")"
+    GOO_YES=1 run > /tmp/update3.log
+    check "switching it on yourself afterwards is respected" 'on | grep -q openbar'
+    GOO_YES=1 run uninstall > /tmp/uninstall2.log
+    check "uninstall after that removes the font and goo" '[ -z "$(find "$font" -type f 2>/dev/null)" ] && ! on | grep -q "@local"'
+fi
 echo "--- settings that differ from before"
 dconf dump / > /tmp/after.ini
 if command -v diff >/dev/null; then diff /tmp/before.ini /tmp/after.ini; else grep -vxF -f /tmp/before.ini /tmp/after.ini; fi

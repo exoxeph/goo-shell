@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "box",
+  "name": "Box",
+  "icon": "face-smile-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small"
+  ],
+  "settings": []
+}

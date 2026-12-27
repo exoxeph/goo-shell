@@ -2,11 +2,11 @@
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {ISLAND, SLOW, Spring} from './goo.js';
+import {mood} from './mood.js';
 import {Part} from './part.js';
 import {effectPoint, shaderEffect} from './shader.js';
+import {ISLAND, SLOW, Spring} from './spring.js';
 
 // Sample the stretch between the moving lip and its trailing mass. As in Windows,
 // seeking backwards and stepping forward must give the same frame.
@@ -69,7 +69,7 @@ const Drips = shaderEffect('Island', {frame: 2, body: 4, motion: 4}, `
     }
 `);
 
-function geometry(actor) {
+export function geometry(actor) {
     const {_width: w, _height: h, _islandFraction: offset} = actor;
     if (typeof actor._box !== 'function' || typeof w?.settled !== 'boolean' ||
         typeof h?.settled !== 'boolean' ||
@@ -97,28 +97,15 @@ export class Island extends Part {
         this._settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._changed = this._settings.connect('changed::enable-animations', () =>
             this._guard(() => this._reset()));
-        const group = this._group = Main.layoutManager.uiGroup;
-        const added = ['child-added', 'actor-added'].find(name =>
-            GObject.signal_lookup(name, group.constructor.$gtype));
-        if (!added || !group.insert_child_below || !group.set_child_below_sibling)
-            throw new Error('Cannot watch the island layer');
-        this._added = group.connect(added, (_, actor) => this._guard(() => this._watch(actor)));
-        for (const actor of group.get_children())
-            this._watch(actor);
+        this._watchTop();
     }
 
     disable() {
         super.disable();
-        if (this._added)
-            this._group.disconnect(this._added);
         if (this._changed)
             this._settings.disconnect(this._changed);
         for (const state of this._items())
             this._remove(state);
-    }
-
-    _items() {
-        return this._states?.values() ?? [];
     }
 
     _watch(actor) {
@@ -152,7 +139,7 @@ export class Island extends Part {
         }
         state.box = box;
         if (!actor.mapped || actor.opacity !== 255 || !this._settings.get_boolean('enable-animations') ||
-            box.width <= 1 || box.height <= 1) {
+            box.width <= 1 || box.height <= 1 || mood.swallowing || mood.webbed) {
             this._hide(state);
             return;
         }
@@ -181,7 +168,7 @@ export class Island extends Part {
             this._remove(state);
             return false;
         }
-        state.t = this._frozen ?? Math.min(1, state.t + dt / DURATION);
+        state.t = this._frozen ?? Math.min(1, state.t + dt * mood.pace / DURATION);
         const t = state.t;
         const carry = Math.max(0, 1 - 4 * t) ** 2;
         const [amount, phase, direction] = state.start ?? [0, 0, state.direction];

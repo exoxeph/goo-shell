@@ -6,12 +6,28 @@
 // with the growth's result (to fade contents, tint a button), done() once the body has been swallowed.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {mood} from './mood.js';
+
+/** What hides a grey box whose place the goo takes. */
+export const CLEAR = 'background-color: transparent; box-shadow: none; border-color: transparent;';
+
+/** How opaque what the goo carries is: it shows once the body is most of the way there. */
+export const opacityAt = grown => Math.round(255 * Math.max(0, Math.min(1, (grown - 0.8) / 0.2)));
 
 export class Part {
+    // nobody else's: a part may use the same words for its own
+    #added = 0;
+    #last = null;
+    #onFail;
+    #time = 0;
+
     constructor(name, onFail) {
         this.name = name;
-        this._onFail = onFail;
+        this.#onFail = onFail;
     }
 
     get _scale() {
@@ -19,7 +35,8 @@ export class Part {
     }
 
     enable() {
-        this._time = 0;
+        this._group = Main.layoutManager.uiGroup;
+        this.#time = 0;
         this._frozen = null;
         this._manual = false;
         this._clock = new Clutter.Timeline({actor: global.stage, duration: 1000, repeat_count: -1});
@@ -29,11 +46,25 @@ export class Part {
     disable() {
         this._clock?.stop();
         this._clock = null;
+        if (this.#added)
+            this._group.disconnect(this.#added);
+        this.#added = 0;
     }
 
-    /** The items to draw; each part keeps its own. */
+    // `_watch` hears of all that lies on the top layer, now and later: Isle's island comes and goes
+    _watchTop() {
+        const group = this._group;
+        const added = ['child-added', 'actor-added'].find(name => GObject.signal_lookup(name, group.constructor.$gtype));
+        if (!added)
+            throw new Error('Cannot watch the top layer');
+        this.#added = group.connect(added, (_, actor) => this._guard(() => this._watch(actor)));
+        for (const actor of group.get_children())
+            this._watch(actor);
+    }
+
+    /** The items to draw: a Map's or a Set's, where a part keeps them. */
     _items() {
-        return [];
+        return this._states?.values() ?? [];
     }
 
     // anything going wrong: this part steps aside, and Zorin's own version shows again
@@ -42,23 +73,29 @@ export class Part {
             return fn();
         } catch (e) {
             console.log(`parasite: ${this.name} stepped aside: ${e.message}\n${e.stack}`);
-            this._onFail?.(this);
+            this.#onFail?.(this);
             return undefined;
         }
     }
 
     _wake() {
         if (this._clock && !this._clock.is_playing() && this._frozen === null && !this._manual) {
-            this._last = GLib.get_monotonic_time();
+            this.#last = GLib.get_monotonic_time();
             this._clock.start();
         }
     }
 
-    _frame(step) {
+    // seconds of goo time since the last frame
+    _tick(step) {
         const now = GLib.get_monotonic_time();
-        const dt = step ?? Math.min(0.05, (now - (this._last ?? now)) / 1e6);
-        this._last = now;
-        this._time += dt;
+        const dt = step ?? Math.min(0.05, (now - (this.#last ?? now)) / 1e6) * mood.hurry;
+        this.#last = now;
+        return dt;
+    }
+
+    _frame(step) {
+        const dt = this._tick(step);
+        this.#time += dt;
         let busy = false;
         for (const item of [...this._items()]) {
             if (item.growth?.shown)
@@ -82,7 +119,7 @@ export class Part {
             return growth.open;
         }
         const target = growth.open ? item.target() : null;
-        const result = growth.step(dt, {anchor, target, radius: item.radius(), scale: this._scale, time: this._time,
+        const result = growth.step(dt, {anchor, target, radius: item.radius(), scale: this._scale, time: this.#time,
             frozen: this._frozen !== null});
         item.after(result);
         if (result.done) {

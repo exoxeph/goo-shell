@@ -62,7 +62,7 @@ function record(root, board, before, after) {
     }
 }
 
-function localFile(root, relative, create) {
+export function localFile(root, relative, create) {
     if (!GLib.path_is_absolute(root))
         throw Error('Choose an absolute notes folder');
     let path = GLib.canonicalize_filename(root, null);

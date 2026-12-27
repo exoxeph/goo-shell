@@ -7,9 +7,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {Growth, rectOf} from './growth.js';
-import {Part} from './part.js';
-
-const CLEAR = 'background-color: transparent; box-shadow: none; border-color: transparent;';
+import {mood} from './mood.js';
+import {CLEAR, Part, opacityAt} from './part.js';
+import {ink} from './tone.js';
 
 export class Menus extends Part {
     enable() {
@@ -31,10 +31,6 @@ export class Menus extends Part {
         for (const state of [...(this._states?.values() ?? [])])
             this._detach(state);
         this._states = null;
-    }
-
-    _items() {
-        return this._states?.values() ?? [];
     }
 
     // the menus of the top bar's and the taskbar's buttons
@@ -126,11 +122,17 @@ export class Menus extends Part {
         // nowhere safe to go under the menu: no goo for it, Zorin's own box stays
         if (!lowest)
             throw new Error('the menu is not where GNOME usually puts it');
-        state.growth = new Growth({inside, place: canvas => group.insert_child_below(canvas, lowest)});
+        state.growth = new Growth({inside, place: canvas => group.insert_child_below(canvas, lowest), mood});
         return state.growth;
     }
 
     _toggle(state, open) {
+        if (mood.own?.(state.menu, open)) {
+            // Lite's last goo of it may still be on its way back
+            state.growth?.hide();
+            this._done(state);
+            return;
+        }
         if (open) {
             state.held = null;
             const anchor = state.anchor();
@@ -160,10 +162,8 @@ export class Menus extends Part {
             if (menu.sourceActor && !state.growth?.inside)
                 state.oldSourceStyle = menu.sourceActor.get_style();
         } else {
-            if (!menu.box._parasiteGone) {
-                menu.box.set_style(state.oldStyle ?? null);
-                menu.box.opacity = 255;
-            }
+            menu.box.set_style(state.oldStyle ?? null);
+            menu.box.opacity = 255;
             if (bp._border)
                 bp._border.opacity = 255;
         }
@@ -174,7 +174,7 @@ export class Menus extends Part {
     // as much as the body is there, and back as it is swallowed
     _after(state, {left, grown}) {
         if (state.growth.open)
-            state.menu.box.opacity = Math.round(255 * Math.max(0, Math.min(1, (grown - 0.8) / 0.2)));
+            state.menu.box.opacity = opacityAt(grown);
         this._tint(state, 2.5 * left);
     }
 
@@ -186,8 +186,10 @@ export class Menus extends Part {
         if (alpha === state.tint)
             return;
         state.tint = alpha;
+        // the top bar is turned over as a whole
+        const goo = `rgba(0, 0, 0, ${alpha})`, own = state.growth?.inside ? ink(goo) : goo;
         source.set_style(alpha > 0
-            ? `${state.oldSourceStyle ?? ''} background-color: rgba(0,0,0,${alpha}); box-shadow: none; border-color: transparent;`
+            ? `${state.oldSourceStyle ?? ''} background-color: ${own}; box-shadow: none; border-color: transparent;`
             : state.oldSourceStyle ?? null);
     }
 

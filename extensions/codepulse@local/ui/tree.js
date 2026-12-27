@@ -5,7 +5,9 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {expand, initials} from '../git.js';
 import {severity} from '../local.js';
+import {ink} from '../tone.js';
 import * as W from './widgets.js';
 
 const SEVERITY_BAR = {4: 'red', 3: 'amber', 2: 'blue', 1: 'grey', 0: 'green', [-1]: 'grey'};
@@ -19,7 +21,7 @@ function laneX(col) {
 }
 
 function laneColor(index) {
-    return W.LANE_COLORS[index % W.LANE_COLORS.length];
+    return ink(W.LANE_COLORS[index % W.LANE_COLORS.length]);
 }
 
 function laneTone(index) {
@@ -79,7 +81,7 @@ function graph(commits, lanes) {
             const cx = laneX(c.col), cy = y(i);
             const color = W.rgba(laneColor(c.color));
             if (c.merge || c.head) {
-                cr.setSourceRGBA(0.04, 0.04, 0.05, 1);
+                cr.setSourceRGBA(...ink([0.04, 0.04, 0.05, 1]));
                 cr.arc(cx, cy, c.head ? 8 : 6.5, 0, 2 * Math.PI);
                 cr.fill();
                 cr.setSourceRGBA(...color);
@@ -93,6 +95,18 @@ function graph(commits, lanes) {
             }
         });
     }, 'cp-graph');
+}
+
+/** A number with its name above it, coloured when it is not zero. */
+function tile(name, value, tone, unit = '') {
+    const b = W.vbox('cp-tile', {x_expand: true});
+    b.add_child(W.label(name.toUpperCase(), 'cp-tile-name'));
+    const v = W.box();
+    v.add_child(W.label(value === null ? '—' : String(value), `cp-tile-value ${value ? tone : ''}`));
+    if (unit)
+        v.add_child(W.label(unit, 'cp-tile-unit'));
+    b.add_child(v);
+    return b;
 }
 
 export class TreeTab {
@@ -122,6 +136,12 @@ export class TreeTab {
         if (!want)
             return null;
         return this.repos.find(r => r.path === want) ?? this.repos.find(r => r.name === want) ?? null;
+    }
+
+    /** How often the background check runs, in words; '' when it is off. */
+    get checkEvery() {
+        return this.settings.get_boolean('auto-fetch')
+            ? `every ${Math.round(this.settings.get_int('fetch-interval') / 60)} min` : '';
     }
 
     folderText() {
@@ -203,7 +223,7 @@ export class TreeTab {
                 status = [[t.toPush ? `${t.toPush} to push` : '', t.toPull ? `${t.toPull} to pull` : '',
                     t.notCommitted ? `${t.notCommitted} not committed` : ''].filter(Boolean).join(' · '), 'amber'];
         }
-        return {title: repo.name, subtitle: parts.join(' · '), branch: t?.head, status, avatar: 'IM'};
+        return {title: repo.name, subtitle: parts.join(' · '), status, avatar: t?.me.name ? initials(t.me.name) : 'GH'};
     }
 
     allHeader() {
@@ -226,7 +246,7 @@ export class TreeTab {
         else
             status = ['✓ everything pushed', 'green'];
         return {title: 'All repos', subtitle: `${n} repo${n === 1 ? '' : 's'} in ${this.folderText()}`, status,
-            avatar: 'IM'};
+            avatar: 'GH'};
     }
 
     tabBarExtra() {
@@ -376,12 +396,6 @@ export class TreeTab {
         const side = W.vbox('cp-tree-side');
         const vs = W.card('This laptop · repos');
         const tiles = W.box('cp-tiles');
-        const tile = (name, value, tone) => {
-            const b = W.vbox('cp-tile', {x_expand: true});
-            b.add_child(W.label(name.toUpperCase(), 'cp-tile-name'));
-            b.add_child(W.label(String(value), `cp-tile-value ${value ? tone : ''}`));
-            return b;
-        };
         tiles.add_child(tile('Not pushed', L.toPush, 'cp-text-red'));
         tiles.add_child(tile('Not committed', L.count(o => o.notCommitted), 'cp-text-amber'));
         tiles.add_child(tile('To pull', L.count(o => o.toPull), 'cp-text-blue'));
@@ -392,7 +406,7 @@ export class TreeTab {
         const folders = W.card('Folders', 'up to 3 levels deep');
         const list = W.vbox('cp-branch-list');
         for (const f of this.settings.get_strv('repo-folders')) {
-            const full = f.startsWith('~') ? GLib.get_home_dir() + f.slice(1) : f;
+            const full = expand(f);
             const n = this.repos.filter(r => r.path.startsWith(`${full.replace(/\/$/, '')}/`)).length;
             const row = W.box('cp-branch-row', {x_expand: true});
             row.add_child(new St.Icon({icon_name: 'folder-symbolic', style_class: 'cp-icon cp-folder-icon'}));
@@ -405,11 +419,10 @@ export class TreeTab {
         side.add_child(folders);
 
         const how = W.card('How to read this');
-        const fetch = this.settings.get_boolean('auto-fetch');
         for (const line of [
             ['red', 'not pushed: commits only on this laptop'],
             ['amber', 'not committed: changed or new files'],
-            ['blue', fetch ? 'to pull: from the background check (every 5 min)' : 'to pull: as of your last fetch (background check is off)'],
+            ['blue', this.checkEvery ? `to pull: from the background check (${this.checkEvery})` : 'to pull: as of your last fetch (background check is off)'],
             ['grey', 'no upstream: branch not linked to GitHub'],
         ]) {
             const row = W.box('cp-legend-row');
@@ -453,19 +466,9 @@ export class TreeTab {
         const side = W.vbox('cp-tree-side');
         const vs = W.card(`This laptop vs GitHub (${t.head})`);
         const tiles = W.box('cp-tiles');
-        const tile = (name, value, unit = '') => {
-            const b = W.vbox('cp-tile', {x_expand: true});
-            b.add_child(W.label(name.toUpperCase(), 'cp-tile-name'));
-            const v = W.box();
-            v.add_child(W.label(value === null ? '—' : String(value), `cp-tile-value ${value ? 'cp-text-amber' : ''}`));
-            if (unit)
-                v.add_child(W.label(unit, 'cp-tile-unit'));
-            b.add_child(v);
-            return b;
-        };
-        tiles.add_child(tile('To push', t.toPush));
-        tiles.add_child(tile('To pull', t.toPull));
-        tiles.add_child(tile('Not committed', t.notCommitted, t.notCommitted === 1 ? 'file' : 'files'));
+        tiles.add_child(tile('To push', t.toPush, 'cp-text-amber'));
+        tiles.add_child(tile('To pull', t.toPull, 'cp-text-amber'));
+        tiles.add_child(tile('Not committed', t.notCommitted, 'cp-text-amber', t.notCommitted === 1 ? 'file' : 'files'));
         vs.add_child(tiles);
         side.add_child(vs);
 
@@ -499,14 +502,14 @@ export class TreeTab {
             // "up to date" is only as fresh as the last fetch
             const state = b.state === 'up to date' && !t.checkedAt ? 'matches last fetch' : b.state;
             extras.push(W.pill(state, b.tone === 'good' ? 'green' : b.tone === 'warn' ? 'amber' : 'grey'));
-            const dot = colorOf.get(b.name) ?? (b.current ? W.LANE_COLORS[0] : ['main', 'master'].includes(b.name) ? '#4ade80' : '#71717a');
+            const dot = colorOf.get(b.name) ?? ink(b.current ? W.LANE_COLORS[0] : ['main', 'master'].includes(b.name) ? '#4ade80' : '#71717a');
             list.add_child(branchRow(dot, b.name, extras, W.ago(b.age), b.hint));
         }
         if (t.stale.length) {
             const names = t.stale.slice(0, 2).map(b => b.name).join(' · ') + (t.stale.length > 2 ? ` · +${t.stale.length - 2}` : '');
             const months = a => Math.floor(a / 86400 / 30);
             const lo = months(t.stale[0].age), hi = months(t.stale[t.stale.length - 1].age);
-            list.add_child(branchRow('#52525b', names, [W.pill('old', 'grey')],
+            list.add_child(branchRow(ink('#52525b'), names, [W.pill('old', 'grey')],
                 lo === hi ? `${lo} months` : `${lo}–${hi} months`, 'stale'));
         }
         br.add_child(W.scroll(list, 'cp-scroll cp-branch-scroll'));
@@ -522,7 +525,7 @@ export class TreeTab {
                 const n = pushes.data.length, gap = 6, bw = (w - gap * (n - 1)) / n;
                 pushes.data.forEach((d, i) => {
                     const bh = d.count ? 8 + (h - 8) * d.count / max : 4;
-                    cr.setSourceRGBA(...W.rgba(d.count ? '#60a5fa' : '#27272a'));
+                    cr.setSourceRGBA(...W.rgba(ink(d.count ? '#60a5fa' : '#27272a')));
                     W.roundRect(cr, i * (bw + gap), h - bh, bw, bh, 3);
                     cr.fill();
                 });

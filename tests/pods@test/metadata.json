@@ -1,0 +1,6 @@
+{
+  "uuid": "pods@test",
+  "name": "Desk Pods integration driver",
+  "description": "Virtual pointer and screenshots in a throwaway Wayland session",
+  "shell-version": ["46", "47", "48", "49", "50", "51"]
+}

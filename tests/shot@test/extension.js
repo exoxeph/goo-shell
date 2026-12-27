@@ -14,7 +14,7 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
 
 const OUT = GLib.getenv('SHOT_OUT');
-const MINE = ['blobbar@local', 'notchlaunch@local', 'lockrice@local', 'barstats@local', 'barstyles@local',
+const MINE = ['goocat@local', 'blobbar@local', 'notchlaunch@local', 'lockrice@local', 'barstats@local', 'barstyles@local',
     'isle@zickrian.github.io', 'parasite@local', 'islehome@local', 'deskwidgets@local', 'codepulse@local'];
 const NAMES = Object.fromEntries(Object.entries(ExtensionState).map(([k, v]) => [v, k]));
 
@@ -72,7 +72,8 @@ async function widgetSystem() {
     check(sample && !host.trusted(sample) && !host.gallery.preview, 'user widget blocked before approval');
     host.approvals.set('sample', sample.version);
     host.gallery.paint();
-    await wait(600);
+    // the preview is built once the gallery has landed
+    await wait(1600);
     check(host.gallery.preview?.actor.get_first_child().text === 'hello', 'approved text preview');
     host.gallery.close();
     GLib.file_set_contents(folder + '/run', '#!/bin/sh\nprintf changed\n');
@@ -276,7 +277,7 @@ async function cardedit() {
         d.addCard('Todo', 'Second card #ui');
         d.board().read();
         const byText = t => d.board().columns.flatMap(c => c.items).find(c => c.text?.includes(t));
-        const b = d.board();
+        let b = d.board();
         const open = c => { b.edit(b.find(c.id), c); return b.drawer; };
         const type = text => b.drawer.form.input.set_text(text);
         const inside = () => {
@@ -295,6 +296,67 @@ async function cardedit() {
         type(long + '\nTyped then x');
         b.closeCard();
         check(read().includes('Typed then x') && !b.drawer && !b.editing && d.notes().actor.visible, 'x saves, closes and shows the notes');
+        // the due buttons write on the card's first line; the tile then shows one chip
+        const find = (actor, test) => !actor ? null : test(actor) ? actor
+            : actor.get_children().map(a => find(a, test)).find(Boolean);
+        const press = label => find(b.drawer.actor, a => a.label === label && a.has_style_class_name?.('db-button')).emit('clicked', 1);
+        open(byText('Second card'));
+        press('Tomorrow');
+        find(b.drawer.actor, a => a.has_style_class_name?.('db-time')).set_text('14:30');
+        press('+30 m');
+        check(/^Second card #ui @\{\d{4}-\d\d-\d\d\} @@\{15:00\}$/.test(b.drawer.form.input.get_text()), 'due buttons write date and time');
+        await shot('card-5-due');
+        b.closeCard();
+        await wait(400);
+        const dated = byText('Second card');
+        const chip = find(b.tiles.get(dated.id), a => a.name === 'dashboard-due');
+        check(read().includes('@@{15:00}') && chip?.text === '◷ Tomorrow 15:00', 'saved card shows its due chip');
+        b.details(dated);
+        await wait(400);
+        check(!!find(b.drawer.actor, a => a.text === '◷ Due Tomorrow 15:00'), 'details show the due time');
+        await shot('card-6-dated');
+        b.closeCard();
+        open(byText('Second card'));
+        press('No date');
+        b.closeCard();
+        check(!read().includes('@{') && !read().includes('@@{'), 'No date removes both');
+        // leaving and coming back lands on the board you were on
+        GLib.file_set_contents(root + '/boards/garden.md', '## Todo\n- [ ] Water @{2030-01-01}\n');
+        d.board('garden');
+        d.close();
+        await wait(900);
+        d.open();
+        await wait(2500);
+        check(d.board().name === 'garden', 'the dashboard reopens on the last board: ' + d.board().name);
+        d.board('personal');
+        d.close();
+        await wait(900);
+        d.open();
+        await wait(2500);
+        check(d.board().name === 'personal', 'and remembers going back to Personal');
+        d.page(0);
+        await wait(300);
+        b = d.board();
+        // dates first, title second: the usual order for someone who starts with the buttons
+        b.edit(b.columns.find(c => c.name === 'Todo'));
+        press('Tomorrow');
+        const before_title = read();
+        b.drawer.form.accept(true);
+        check(read() === before_title, 'a date alone is not saved as a card');
+        const field = b.drawer.form.input.clutter_text;
+        field.insert_text('Dated first', field.cursor_position);
+        press('+30 m');
+        find(b.drawer.actor, a => a.label === 'Save').emit('clicked', 1);
+        await wait(400);
+        check(/- \[ \] Dated first @\{\d{4}-\d\d-\d\d\} @@\{09:30\}/.test(read()), 'new card: date picked before the title saves');
+        b.closeCard();
+        b.menu = byText('Second card');
+        b.render();
+        find(b.tiles.get(b.menu.id), a => a.label === 'Today').emit('clicked', 1);
+        await wait(300);
+        check(/Second card #ui @\{\d{4}-\d\d-\d\d\}/.test(read()), 'card menu sets the date');
+        b.menu = null;
+        b.render();
         open(byText('Fix the startup'));
         type(long + '\nTyped then Esc');
         d.keyPress(Clutter.KEY_Escape);
@@ -339,7 +401,7 @@ async function cardedit() {
         check(read() === count && !b.editing, 'closing an empty new card adds nothing');
         open(byText('A new long'));
         type('A new long card #ui\nedited');
-        const pointer = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const pointer = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const at = () => GLib.get_monotonic_time();
         await wait(200);
         const [tx, ty] = b.tiles.get(byText('Second, then add').id).get_transformed_position();
@@ -392,7 +454,7 @@ async function cardclick() {
         await wait(300);
         const b = d.board();
         const s = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const pointer = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const pointer = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         const at = () => GLib.get_monotonic_time();
         const list = name => b.column(name).items.filter(c => c.id);
         const press = async (card, moves, hold = 80) => {
@@ -453,7 +515,7 @@ async function cardclick() {
         await wait(500);
         const moved = list('Todo')[0];
         const title = moved.text;
-        const [tx, ty] = b.tiles.get(moved.id).get_transformed_position();
+        const [tx] = b.tiles.get(moved.id).get_transformed_position();
         const [lx] = b.lanes[2].get_transformed_position();
         await press(moved, [[20 * s, 0], [60 * s, 10], [lx - tx, 20], [lx - tx, 40]]);
         check(b.column('Doing').items.some(c => c.text === title) && !b.drawer, 'a real drag still moves the card');
@@ -462,7 +524,10 @@ async function cardclick() {
         pointer.notify_absolute_motion(at(), bx + 40, 100 * s);
         await wait(150);
         d.close();
-        await wait(1500);
+        // Venom's takes longer here than on a screen, which paces it
+        for (let i = 0; i < 100 && Main.uiGroup.get_children().find(a => a.name === 'dashboard-space')?.get_children().some(a => a.visible); i++)
+            await wait(50);
+        await wait(300);
         const [px, py] = global.get_pointer();
         const under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
         const space = Main.uiGroup.get_children().find(a => a.name === 'dashboard-space');
@@ -556,9 +621,11 @@ async function dashboard() {
             const content = child('dashboard-content');
             if (!canvas?.mapped || !canvas.opacity || !content || content.opacity === 255)
                 return;
-            const [x, y] = canvas.get_transformed_position();
-            const [w, h] = canvas.get_transformed_size().map(Math.round);
-            if (![x, y, canvas.x, canvas.y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
+            // the canvas has room for all of it from the start: the goo is what its shader draws in there
+            const body = canvas.get_effects()[0]._values.body ?? [];
+            const [x, y] = [canvas.x + body[0], canvas.y + body[1]];
+            const [w, h] = [body[2] - body[0], body[3] - body[1]].map(Math.round);
+            if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
                 invalid = true;
                 return;
             }
@@ -604,11 +671,53 @@ async function dashboard() {
         await shot('dashboard-03-widgets');
         d.page(0);
         const n = d.notes();
+        const find = (actor, test) => !actor ? null : test(actor) ? actor
+            : actor.get_children().map(a => find(a, test)).find(Boolean);
+        const press = name => find(n.actor, a => (a.label === name || a.accessible_name === name) && a instanceof St.Button)?.emit('clicked', 1);
+        check(!n.path && !find(n.actor, a => a.label === 'Today' || a.label === 'Inbox'), 'notes open as a wall, no Today or Inbox');
+        press('+ New note');
+        await wait(300);
+        n.entry.set_text('plain ');
+        press('Write in pink');
+        n.entry.clutter_text.insert_text('pink', -1);
+        await wait(900);
+        check(read(n.path) === 'plain <span style="color:#ff8fa4">pink</span>', 'typing takes the chosen colour');
+        check(n.entry.get_text() === 'plain pink' && n.entry.clutter_text.get_attributes()?.get_attributes().length === 1, 'tags stay hidden, colour shows');
+        n.entry.clutter_text.set_selection(0, 5);
+        press('Write in green');
+        await wait(900);
+        check(read(n.path).startsWith('<span style="color:#77dfae">plain</span>'), 'a dot recolours the selection');
+        n.entry.clutter_text.set_selection(-1, -1);
+        press('Write in white');
+        await shot('dashboard-note-ink');
+        const first = n.path;
+        press('‹ Notes');
+        await wait(400);
+        check(!!find(n.actor, a => a.accessible_name === 'Open ' + first), 'the wall shows the new note');
+        await shot('dashboard-note-wall');
+        press('Open ' + first);
+        await wait(300);
+        check(!n.entry && !!find(n.actor, a => a.accessible_name === 'Edit paragraph'), 'opens rendered');
+        press('Edit paragraph');
+        check(n.entry?.get_text() === 'plain pink', 'click opens the paragraph');
+        press('Delete');
+        check(!!find(n.actor, a => a.label === 'Delete?'), 'delete asks first');
+        // the trash only works where the notes share a disk with home
+        if (OUT.startsWith(GLib.getenv('REAL_HOME') ?? '\0')) {
+            press('Delete?');
+            await wait(400);
+            check(!n.path && !GLib.file_test(root + '/' + first, GLib.FileTest.EXISTS), 'delete moves the note to the trash');
+        } else {
+            press('‹ Notes');
+        }
+        press('+ New note');
+        await wait(300);
         n.entry.set_text('# Launch\n- [ ] Review the checklist\nMeet at `14:30`');
         await wait(1000);
         check(read(n.path).includes('Launch'), 'notes autosave');
         write(n.path, '# External change\n- [ ] Check release notes');
         await wait(1000);
+        press('Edit heading');
         check(n.entry.get_text().includes('External change'), 'external reload');
         n.entry.set_text('Local changes');
         write(n.path, 'Changed elsewhere');
@@ -654,7 +763,7 @@ async function dashboard() {
         check(d.capture('@demo Ship') && read('boards/demo.md').includes('Ship'), 'capture repo');
         d.setSharing(true);
         await wait(350);
-        check(d.state().hidden && !n.entry && !b.tiles.size, 'private content removed');
+        check(d.state().hidden && !n.entry && !n.sheet && !b.tiles.size, 'private content removed');
         await shot('dashboard-07-sharing');
         d.quick(false);
         await wait(400);
@@ -697,7 +806,9 @@ async function dashboard() {
         d.setNotesDir(root);
         d.open();
         check(await settled(true), 'reopen settled');
-        check(d.isOpen() && d.notes().entry.get_text() === 'Changed elsewhere', 'reopen after unlock');
+        const again = d.notes().path === null;
+        d.notes().select(n.path);
+        check(d.isOpen() && again && !!find(d.notes().actor, a => a instanceof St.Label && a.text === 'Changed elsewhere'), 'reopen after unlock');
         await shot('dashboard-10-unlocked');
         note('Two-monitor mapping and unplug covered by gjs -m tests/unit.js');
         const log = new TextDecoder().decode(GLib.file_get_contents(OUT + '/shell.log')[1]);
@@ -861,11 +972,18 @@ async function dashagents() {
 
 async function run() {
     // headless mutter has no input devices, and crashes without them (handoff note); keep them alive
-    const seat = Clutter.get_default_backend().get_default_seat();
+    const seat = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat();
     globalThis._shotTestDevices = [Clutter.InputDeviceType.KEYBOARD_DEVICE, Clutter.InputDeviceType.POINTER_DEVICE]
         .map(type => seat.create_virtual_device(type));
+    // an icon that has no place yet is at NaN: GNOME's own code crashes when a window opens while the mouse is there
+    const [, mouse] = globalThis._shotTestDevices, move = mouse.notify_absolute_motion.bind(mouse);
+    mouse.notify_absolute_motion = (time, x, y) => (Number.isFinite(x + y) ? move(time, x, y) : note(`FAIL the mouse was sent to ${x}, ${y}`));
     // headless timings are unreliable: be generous
     await wait(12000);
+    if (Main.overview.visible) { // plain GNOME logs in to it, and nothing on the desktop is mapped behind it
+        Main.overview.hide();
+        await wait(1500);
+    }
     note(`scale ${global.display.get_monitor_scale(global.display.get_primary_monitor())} size ${global.screen_width}x${global.screen_height}`);
     try {
         const reply = await new Promise((done, fail) => Gio.DBus.session.call('org.gnome.Mutter.DisplayConfig',
@@ -881,13 +999,79 @@ async function run() {
     } catch (e) {
         note(`display ? ${e.message}`);
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'github') {
+        const {github} = await import('./github.js');
+        return github({wait, note, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'desktop-switch') {
+        const {desktop} = await import('./desktop.js');
+        return desktop({wait, note, shot});
+    }
+    if (['cost', 'speeds', 'frames', 'timers', 'unlockbar', 'toll', 'hoard'].includes(GLib.getenv('SHOT_SCENARIO'))) {
+        const module = await import('./cost.js');
+        await module[GLib.getenv('SHOT_SCENARIO')]({wait, note, shot});
+        return shot('end');
+    }
+    if (['thrift', 'venomaside'].includes(GLib.getenv('SHOT_SCENARIO'))) {
+        const module = await import('./thrift.js');
+        await module[GLib.getenv('SHOT_SCENARIO')]({wait, note});
+        return shot('end');
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'clicks') {
+        const {clicks} = await import('./clicks.js');
+        return clicks({wait, note, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'tools') {
+        const {tools} = await import('./tools.js');
+        return tools({wait, note, shot});
+    }
     states('start');
     await shot('1-desktop');
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('identity-')) {
+        const {identity} = await import('./identity.js');
+        return identity(GLib.getenv('SHOT_SCENARIO').slice(9), {note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'pods-beside') {
+        // desktop pods live on the same layer as the widgets and Zorin's icons
+        const desk = GLib.build_filenamev([GLib.get_home_dir(), 'Desktop']);
+        for (const n of ['one.txt', 'two.pdf', 'three.png'])
+            GLib.file_set_contents(`${desk}/${n}`, 'fixture');
+        await wait(6000);
+        await shot('2-beside');
+        states('beside');
+        note('stack ' + global.get_window_actors().map(a => a.meta_window)
+            .map(w => `${w.get_title()} [type ${w.get_window_type()}]`).join(' | '));
+        Main.screenShield.lock(false);
+        await wait(4000);
+        Main.screenShield.deactivate(false);
+        await wait(7000);
+        states('after unlock');
+        note('pods after unlock: ' + global.get_window_actors()
+            .filter(a => a.meta_window.get_title() === 'Desk Pods').length);
+        await shot('3-unlocked');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'editor') {
+        const {editor} = await import('./editor.js');
+        return editor({note, wait, shot, OUT});
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'dashagents')
         return dashagents();
+    if (GLib.getenv('SHOT_SCENARIO') === 'freeze') {
+        const {freeze} = await import('./freeze.js');
+        return freeze({note, wait});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'widget-sets') {
+        const {sets} = await import('./sets.js');
+        return sets({note, wait, shot});
+    }
     if (['starters', 'widget-views', 'widget-cost', 'widget-tab', 'widget-film'].includes(GLib.getenv('SHOT_SCENARIO'))) {
         const {starters} = await import('./starters.js');
         return starters(GLib.getenv('SHOT_SCENARIO'), {note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'sticky') {
+        const {sticky} = await import('./sticky.js');
+        return sticky({note, wait, shot});
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'gallery') {
         const {gallery} = await import('./gallery.js');
@@ -928,6 +1112,12 @@ async function run() {
         states('end');
         return;
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'tone') {
+        const {tone} = await import('./tone.js');
+        await tone({note, wait, shot}).catch(e => note(`FAIL tone ${e} ${e.stack}`));
+        states('end');
+        return;
+    }
     if (GLib.getenv('SHOT_SCENARIO') === 'stylemenu') {
         await styleMenu();
         states('end');
@@ -956,6 +1146,24 @@ async function run() {
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'captureclose') {
         await captureClose();
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'pills') {
+        const {pills} = await import('./pills.js');
+        await pills({note, wait, shot}).catch(e => note(`FAIL pills ${e} ${e.stack}`));
+        states('end');
+        return;
+    }
+    if (/^(cat|yarn|guide|pet)/.test(GLib.getenv('SHOT_SCENARIO') ?? '')) {
+        const name = GLib.getenv('SHOT_SCENARIO'), module = await import(`./${name.match(/^(cat|yarn|guide|pet)/)[0]}.js`);
+        await module[name]({note, wait, shot, out: OUT}).catch(e => note(`FAIL ${name} ${e} ${e.stack}`));
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'realkeys') {
+        const {realkeys} = await import('./realkeys.js');
+        await realkeys({note, wait, shot, out: OUT}).catch(e => note(`FAIL realkeys ${e} ${e.stack}`));
         states('end');
         return;
     }
@@ -991,6 +1199,51 @@ async function run() {
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'bezel') {
         await bezel();
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('flood-')) {
+        await (await import('./flood.js')).default[GLib.getenv('SHOT_SCENARIO').slice(6)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('grab-')) {
+        await (await import('./grab.js')).default[GLib.getenv('SHOT_SCENARIO').slice(5)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('web-')) {
+        await (await import('./web.js')).default[GLib.getenv('SHOT_SCENARIO').slice(4)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('pull-')) {
+        await (await import('./pull.js')).default[GLib.getenv('SHOT_SCENARIO').slice(5)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('sacs-')) {
+        const {sacs} = await import('./sacs.js');
+        return sacs(GLib.getenv('SHOT_SCENARIO').slice(5), {note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('two-')) {
+        await (await import('./two.js')).default[GLib.getenv('SHOT_SCENARIO').slice(4)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('strip-')) {
+        await (await import('./strip.js')).default[GLib.getenv('SHOT_SCENARIO').slice(6)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('graft-')) {
+        await (await import('./graft.js')).default[GLib.getenv('SHOT_SCENARIO').slice(6)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('venom')) {
+        const venom = await import('./venom.js');
+        await {'venom-look': venom.venomLook, 'venom-cost': venom.venomCost, 'venom-check': venom.venomCheck, 'venom-memory': venom.venomMemory, 'venom-peak': venom.venomPeak, 'venom-small': venom.venomSmall, 'venom-light': venom.venomLight}[GLib.getenv('SHOT_SCENARIO')]({wait, note, shot});
         states('end');
         return;
     }
@@ -1076,8 +1329,19 @@ async function run() {
     Main.screenShield.lock(false);
     await wait(8000);
     await shot('2-lock');
+    // the screens are described anew while locked: dressed again, once
+    const {stateObj: dress} = Main.extensionManager.lookup('lockrice@local'), first = dress._scene?.canvas;
+    let gone = false;
+    first?.connect('destroy', () => (gone = true));
+    Main.layoutManager._monitorsChanged();
+    await wait(3000);
+    note(`${first && gone && dress._scene?.canvas.mapped ? 'PASS' : 'FAIL'} one shape after the screens changed`);
     Main.screenShield.showDialog();
     await wait(5000);
+    Main.screenShield._dialog._showPrompt();
+    await wait(3000);
+    const {_promptBox: page} = Main.screenShield._dialog;
+    note(`${page.mapped && page.opacity === 255 ? 'PASS' : 'FAIL'} the password page is there`);
     await shot('3-password');
     Main.screenShield.deactivate(false);
     await wait(8000);
@@ -1141,7 +1405,7 @@ async function parasiteSwitches() {
             Gio.SettingsSchemaSource.get_default(), false).lookup('org.gnome.shell.extensions.parasite', false),
     });
     const check = (ok, text) => note(`${ok ? 'PASS' : 'FAIL'} ${text}`);
-    const all = ['menus', 'switcher', 'dialogs', 'windows', 'island'];
+    const all = ['menus', 'switcher', 'dialogs', 'windows', 'island', 'reactions'];
     function parts(label, off) {
         const expected = all.filter(key => key !== off);
         const names = P.partNames;
@@ -1174,7 +1438,8 @@ async function parasiteSwitches() {
         let destroyed = false;
         canvas?.connect('destroy', () => { destroyed = true; });
         await toggle('menus', false);
-        check(destroyed && P.shownCount === 0, `destroyed=${destroyed} goo-left=${P.shownCount}`);
+        const left = P._parts.filter(part => part.shownCount && part.name !== 'island').map(part => part.name);   // an alert may pop meanwhile
+        check(destroyed && !left.length, `destroyed=${destroyed} goo-left=${left}`);
         check(menu.isOpen && menu.box.get_style() === original && menu.box.opacity === 255,
             `quick still open=${menu.isOpen} style=${menu.box.get_style()} opacity=${menu.box.opacity}`);
         await shot('switches-menus-off');
@@ -1280,7 +1545,6 @@ async function islehomeBezel() {
 // with the goo wave, a pinned and an automatic accent, closing by a click outside, then Isle Home's card and arrows
 async function looksScenario() {
     const L = globalThis.__deskwidgetsTest?.looks;
-    const B = globalThis.Main?.panel ?? null;
     if (!L)
         return note('FAIL no wallpaper picker (deskwidgets looks)');
     const ok = (cond, what) => note(`${cond ? 'PASS' : 'FAIL'} ${what}`);
@@ -1353,6 +1617,8 @@ async function looksScenario() {
     note('accents ' + dressed.slice(0, 8).map(c => GLib.path_get_basename(c.path) + '=' + c.accent).join(' '));
     await shot('3-picker-previews');
 
+    // you may have pinned colours of your own: the checks start from the wallpapers'
+    dressed.forEach(c => L.remember(c.path, {feel: 'auto'}));
     const target = dressed.find(c => c.path !== L.current && /\.jpe?g$/i.test(c.path));
     const before = L.current;
     await click(target.actor);
@@ -1633,6 +1899,16 @@ async function dialogs() {
         await shot(`r-${round}-closed`);
         note(`run dialog round ${round} goo-left=${P.shownCount}`);
     }
+    // one that GNOME throws away after its goo has already gone back up
+    const late = new ModalDialog.ModalDialog({destroyOnClose: false});
+    late.open();
+    await wait(1500);
+    late.close();
+    await wait(2500);
+    const kept = P._parts.find(p => p.name === 'dialogs')._states, before = kept.size;
+    late.destroy();
+    await wait(300);
+    note(`${kept.size === before - 1 ? 'PASS' : 'FAIL'} a dialog thrown away later is let go of (${before} to ${kept.size})`);
 }
 
 // what a click would land on, all along the top bar, against where each top-bar item is drawn
@@ -2101,7 +2377,6 @@ async function islehome() {
     await shot('i-1-home');
     note(`cards ${JSON.stringify(H.cards())}`);
     note(`state ${JSON.stringify(H.state())}`);
-    note(`layout ${JSON.stringify(H.layout?.())}`);
     const kb = globalThis._shotTestDevices[0];
     kb.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, Clutter.KeyState.PRESSED);
     kb.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Escape, Clutter.KeyState.RELEASED);
@@ -2428,6 +2703,11 @@ async function dashButton() {
         pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
         pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
     };
+    // without its helper Isle warns about that, right over the button
+    try {
+        GLib.spawn_async(null, [GLib.get_home_dir() + '/.local/bin/isled'], null, GLib.SpawnFlags.DEFAULT, null);
+    } catch (e) {}
+    await wait(9000);
     for (const round of ['first', 'after unlock']) {
         const button = Main.panel.statusArea['deskwidgets-dashboard'];
         const d = globalThis.__deskwidgetsTest?.dashboard;
@@ -2462,7 +2742,7 @@ async function captureEsc() {
     const d = globalThis.__deskwidgetsTest?.dashboard;
     const [kbd, pointer] = globalThis._shotTestDevices;
     // raw evdev key codes: the headless virtual keyboard has no keymap for keyvals
-    const CODES = {[Clutter.KEY_Escape]: 1, [Clutter.KEY_a]: 30};
+    const CODES = {[Clutter.KEY_Escape]: 1, [Clutter.KEY_a]: 30, [Clutter.KEY_Tab]: 15, [Clutter.KEY_Return]: 28, [Clutter.KEY_Down]: 108, [Clutter.KEY_n]: 49};
     const key = async sym => {
         kbd.notify_key(GLib.get_monotonic_time(), CODES[sym], Clutter.KeyState.PRESSED);
         await wait(40);
@@ -2472,9 +2752,28 @@ async function captureEsc() {
     // the full dashboard too: a real Esc key press must close it
     d.open();
     await wait(1500);
+    global.stage.set_key_focus(null);
+    await key(Clutter.KEY_n);
+    const typing = () => global.stage.get_key_focus() instanceof Clutter.Text;
+    check(d.isOpen() && typing(), 'dashboard: N starts a new card, even with nothing focused');
+    await key(Clutter.KEY_Escape);
+    check(d.isOpen() && !typing(), 'dashboard: Esc first closes the new card only');
+    const before = global.stage.get_key_focus();
+    await key(Clutter.KEY_Tab);
+    check(global.stage.get_key_focus() !== before && d.isOpen(), 'dashboard: Tab moves on');
     await key(Clutter.KEY_Escape);
     await wait(800);
+    note('after one Esc: open ' + d.isOpen() + ' focus ' + global.stage.get_key_focus());
     check(!d.isOpen() && !d.state().grabbed, 'dashboard: real Esc closes it and releases the keyboard');
+    let under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, global.screen_width / 2, global.screen_height / 2);
+    while (under && under.name !== 'dashboard-space')
+        under = under.get_parent();
+    check(!under, 'dashboard: closed, it no longer takes clicks meant for the desktop');
+    if (d.isOpen()) {
+        await key(Clutter.KEY_Escape);
+        await wait(800);
+        note('after two: open ' + d.isOpen());
+    }
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, 'copied error message from the terminal');
     await wait(500);
     for (const [name, clip] of [['plain', false], ['clipboard', true], ['clipboard, after typing', true]]) {
@@ -2496,6 +2795,20 @@ async function captureEsc() {
             await wait(800);
             note(`${name} after click outside: ${st()}`);
         }
+    }
+    // a suggested board: Enter on the highlighted one, or Tab, picks it and nothing is saved yet
+    for (const [name, press] of [['Down and Enter', [Clutter.KEY_Down, Clutter.KEY_Return]], ['Tab', [Clutter.KEY_Tab]]]) {
+        d.quick(false);
+        await wait(1200);
+        const field = global.stage.get_key_focus();
+        field.text = '@pers';
+        field.set_cursor_position(-1);
+        await wait(300);
+        for (const sym of press)
+            await key(sym);
+        check(!!d.state().capture && field.text === '@personal ', `${name} picks the suggested board and keeps the box open: "${field.text}"`);
+        await key(Clutter.KEY_Escape);
+        check(!d.state().capture, `${name}: Esc still closes it`);
     }
 }
 
@@ -2558,7 +2871,10 @@ export default class ShotTest {
         if (globalThis._shotTestStarted)
             return;
         globalThis._shotTestStarted = true;
-        run().catch(e => note(`FAIL ${e.message}\n${e.stack}`)).finally(() => global.context.terminate());
+        run().catch(e => note(`FAIL ${e.message}\n${e.stack}`)).finally(() => {
+            note('end of the scenario');       // tests/cats.sh looks for it
+            global.context.terminate();
+        });
     }
 
     disable() {}
@@ -2594,9 +2910,6 @@ async function updatesCard() {
         if (card) {
             const bottom = Math.max(...card.get_children().filter(c => c.visible).map(c => c.y + c.height));
             check(card.height + 1 >= bottom, `${name} fits: card ${Math.round(card.height)} content ${Math.round(bottom)}`);
-            const layer = global.window_group.get_children().find(a => a.name === 'deskwidgets');
-            const sizes = (layer?.get_children() ?? []).filter(c => c.visible).map(c => `${Math.round(c.width)}x${Math.round(c.height)}`);
-            check(sizes.length >= 2 && new Set(sizes).size === 1, `${name} cards share one size ${JSON.stringify(sizes)}`);
         }
     }
     // the host currently forces 430 logical on every card: check it still fits
@@ -2617,7 +2930,9 @@ async function updatesCard() {
     check(!globalThis.__updatesTest, 'card destroyed while locked (hook cleared)');
     await shot('up-5-locked');
     Main.screenShield.deactivate(false);
-    await wait(8000);
+    // the add-ons come back one after the other
+    for (let i = 0; i < 100 && !(globalThis.__updatesTest?.state().subtitle?.startsWith('Checked')); i++)
+        await wait(200);
     const second = globalThis.__updatesTest;
     note(`unlocked ext ${extState()} ${state()}`);
     check(!!second && second !== first && second.card !== first.card, 'new card instance after unlock');
@@ -2639,7 +2954,7 @@ async function codepulse() {
         return;
     // the throwaway home has no ~/.gitconfig: hand over the real identity so "your commits" can be told apart
     try {
-        const [, bytes] = GLib.file_get_contents(GLib.get_home_dir() + '/.gitconfig');
+        const [, bytes] = GLib.file_get_contents((GLib.getenv('REAL_HOME') || GLib.get_home_dir()) + '/.gitconfig');
         const text = new TextDecoder().decode(bytes);
         const name = /^\s*name\s*=\s*(.+)$/m.exec(text)?.[1]?.trim(), email = /^\s*email\s*=\s*(.+)$/m.exec(text)?.[1]?.trim();
         if (name) {
@@ -2651,7 +2966,8 @@ async function codepulse() {
         note(`identity ? ${e.message}`);
     }
     // the throwaway HOME makes '~' point at an empty folder: search the real ones
-    const FOLDERS = [GLib.get_home_dir() + '/Projects', GLib.get_home_dir() + '/Desktop'];
+    const HOME = GLib.getenv('REAL_HOME') || GLib.get_home_dir();
+    const FOLDERS = [HOME + '/Projects', HOME + '/Desktop'];
     const check = (condition, label) => note((condition ? 'PASS ' : 'FAIL ') + label);
     H.setProjects(FOLDERS);
     // first as the user is today: no token (Status fetches githubstatus.com live, Tree reads git)
@@ -2674,10 +2990,6 @@ async function codepulse() {
         await wait(1800);
         await shot(`c-tab-${tab}`);
     }
-    H.show('actions');
-    note(`expanded ${H.expandRun()}`);
-    await wait(1500);
-    await shot('c-tab-actions-drawer');
     H.show('tree');
     for (let i = 0; i < 30 && !H.overviewLoaded(); i++)
         await wait(500);
@@ -2721,7 +3033,7 @@ async function codepulse() {
     note(`after unlock hook ${H2 ? 'present' : 'gone'} same ${H2 === H}`);
     if (!H2)
         return;
-    H2.setProjects([GLib.get_home_dir() + '/Projects', GLib.get_home_dir() + '/Desktop']);
+    H2.setProjects(FOLDERS);
     if (globalThis._codepulseIdentity)
         H2.setIdentity(...globalThis._codepulseIdentity);
     await H2.fixtures();

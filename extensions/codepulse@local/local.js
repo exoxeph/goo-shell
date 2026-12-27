@@ -23,7 +23,7 @@ export function severity(o) {
 }
 
 export class LocalRepos {
-    /** `changed(what)` is called with 'repos' after a scan and 'local' as rows arrive. */
+    /** `changed()` is called after a scan and as rows arrive. */
     constructor(git, settings, changed) {
         this.git = git;
         this.settings = settings;
@@ -88,14 +88,14 @@ export class LocalRepos {
         for (const key of [...this.info.keys()].filter(k => !paths.has(k)))
             this.info.delete(key);
         this.scannedAt = Date.now();
-        this.changed('repos');
+        this.changed();
         for (const repo of repos) {
             if (!this._alive || this._again)
                 return;
             await this.readOne(repo.path, false);
         }
         if (this._alive)
-            this.changed('local');
+            this.changed();
     }
 
     /** Re-read one repo's row (also after a fetch). */
@@ -112,7 +112,7 @@ export class LocalRepos {
                 at: Date.now()});
         }
         if (announce && this._alive)
-            this.changed('local');
+            this.changed();
     }
 
     /** Rows sorted worst first, then by the newest commit. */

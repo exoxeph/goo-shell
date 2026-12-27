@@ -11,6 +11,8 @@ They are not stored in this repo. Install them from their source; `tools/install
 | Open Bar | `openbar@neuromorph` | 49 | https://github.com/neuromorph/openbar |
 | Lock screen background | `unlockDialogBackground@sun.wxg@gmail.com` | 35 | https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground |
 
+Open Bar has no version for GNOME 50 and later yet. There `barstyles@local/pills.js` draws the same pills until it does.
+
 ## Zorin and GNOME extensions used as they come (system packages)
 
 - `zorin-taskbar@zorinos.com`

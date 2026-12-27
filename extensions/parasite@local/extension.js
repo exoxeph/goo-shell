@@ -8,16 +8,42 @@ import {Switcher} from './switcher.js';
 import {Dialogs} from './dialogs.js';
 import {Windows} from './windows.js';
 import {Island} from './island.js';
+import {Reactions} from './reactions.js';
+import {setSpeed, setStrength} from './mood.js';
+import {toned} from './tone.js';
+import {Apps} from './venom/windows.js';
+import {Barbs} from './venom/barbs.js';
+import {Flood} from './venom/flood.js';
+import {Github} from './venom/github.js';
+import {Grab} from './venom/grasp.js';
+import {Venom} from './venom/island.js';
+import {Bar} from './venom/panel.js';
+import {Pods} from './venom/desk.js';
+import {Stretch} from './venom/preview.js';
 
-export default class Parasite extends Extension {
+// what a part follows besides its own switch; Venom's parts draw what they have an own way for, and Lite's the rest
+const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island'],
+    github: ['style', 'menus'], grab: ['style', 'switcher'], flood: ['style'], bar: ['style'], stretch: ['style'], pods: ['style'],
+    apps: ['style', 'windows']};
+
+export default toned(class Parasite extends Extension {
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         this._parts = [];
         this._settings = this.getSettings();
         this._signals = [];
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island]) {
+        for (const [key, set] of [['strength', setStrength], ['speed', setSpeed]]) {
+            const read = () => set(this._settings.get_string(key));
+            read();
+            this._signals.push(this._settings.connect(`changed::${key}`, read));
+        }
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Flood, Bar, Stretch, Pods, Apps, Venom, Barbs]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
-            this._signals.push(this._settings.connect('changed::' + key, sync));
+            for (const name of FOLLOWS[key] ?? [key])
+                this._signals.push(this._settings.connect(`changed::${name}`, sync));
             sync();
         }
         // the headless test driver (it sets SHOT_OUT) steers the animation frame by frame
@@ -26,19 +52,28 @@ export default class Parasite extends Extension {
     }
 
     disable() {
-        for (const id of this._signals ?? [])
+        if (!this._on)
+            return;
+        this._on = false;
+        for (const id of this._signals)
             this._settings.disconnect(id);
         this._signals = [];
         this._settings = null;
-        for (const part of this._parts ?? [])
+        for (const part of this._parts)
             this._quietly(() => part.disable());
         this._parts = [];
         delete globalThis.__parasiteTest;
     }
 
+    _wanted(key) {
+        if (FOLLOWS[key]?.[0] === 'style')
+            return this._settings.get_string('style') === 'venom' && FOLLOWS[key].slice(1).every(name => this._settings.get_boolean(name));
+        return this._settings.get_boolean(key) && !(key === 'reactions' && this._settings.get_string('strength') === 'off');
+    }
+
     _sync(Part, key) {
         const active = this._parts.find(part => part.name === key);
-        if (!this._settings.get_boolean(key)) {
+        if (!this._wanted(key)) {
             if (active)
                 this._drop(active);
             return;
@@ -72,6 +107,31 @@ export default class Parasite extends Extension {
         }
     }
 
+    /** For the dashboard: Venom's way of opening one of its pages (venom/flood.js), or null. */
+    flood(page) {
+        return this._parts?.find(part => part.name === 'flood')?.pool(page) ?? null;
+    }
+
+    /** For the bar styles: Venom's goo for the top bar (venom/panel.js), or null. */
+    bar(page) {
+        return this._parts?.find(part => part.name === 'bar')?.pane(page) ?? null;
+    }
+
+    /** For the taskbar's look: Venom's goo for previews that open (venom/preview.js), or null. */
+    stretch(page) {
+        return this._parts?.find(part => part.name === 'stretch')?.pane(page) ?? null;
+    }
+
+    /** For the desktop pods: Venom's goo for those that open (venom/desk.js), or null. */
+    pods(page) {
+        return this._parts?.find(part => part.name === 'pods')?.pane(page) ?? null;
+    }
+
+    /** For the taskbar's own drops: whether Venom takes this window down (venom/windows.js). */
+    sinks(actor) {
+        return this._parts?.find(part => part.name === 'apps')?.takes(actor) ?? false;
+    }
+
     // tests only
     freeze(t) {
         this._parts.forEach(p => p.freeze?.(t));
@@ -96,4 +156,4 @@ export default class Parasite extends Extension {
     get partNames() {
         return this._parts.map(p => p.name);
     }
-}
+});

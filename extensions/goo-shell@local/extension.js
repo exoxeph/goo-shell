@@ -6,9 +6,14 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Updates from './updates.js';
 import {UpdateButton} from './button.js';
+import {Tools} from './tools/tools.js';
+import {toned} from './tools/tone.js';
 
-export default class GooShell extends Extension {
+export default toned(class GooShell extends Extension {
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         // Bar Styles may load later, including after unlocking.
         this._changed = Main.extensionManager.connect('extension-state-changed',
             (_manager, extension) => {
@@ -25,8 +30,13 @@ export default class GooShell extends Extension {
             this._settings.connect('changed::latest-version', () => this._show()),
         ];
         this._show();
+        this.tools = new Tools(this, this._settings);
         // Not at once: the network is often not up yet at login.
         this._wait(60);
+    }
+
+    get _installed() {
+        return Updates.installedVersion(this.dir, this.metadata['version-name']);
     }
 
     // An hourly look at the clock: a day counts through sleep, and a failed check is retried an hour later.
@@ -57,7 +67,7 @@ export default class GooShell extends Extension {
     // The icon is there exactly while the latest release is newer than the copy on disk.
     _show() {
         const latest = this._settings.get_string('latest-version');
-        const installed = Updates.installedVersion(this.dir, this.metadata['version-name']);
+        const installed = this._installed;
         const wanted = this._settings.get_boolean('check-updates') && Updates.isNewer(latest, installed);
         if (this._update && (!wanted || this._update.latest !== latest)) {
             this._update.destroy();
@@ -87,8 +97,7 @@ export default class GooShell extends Extension {
 
         const line = this._version = new PopupMenu.PopupMenuItem('', {reactive: false, can_focus: false});
         line.label.add_style_class_name('goo-version');
-        const name = () => (line.label.text = 'Version ' +
-            Updates.installedVersion(this.dir, this.metadata['version-name']));
+        const name = () => (line.label.text = `Version ${this._installed}`);
         name();
         // Read again at every opening, so an update shows without logging out.
         const opened = menu.connect('open-state-changed', (_, open) => open && name());
@@ -100,6 +109,11 @@ export default class GooShell extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
+        this.tools.destroy();
+        this.tools = null;
         GLib.source_remove(this._timer);
         this._cancel.cancel();
         this._session.abort();
@@ -116,4 +130,4 @@ export default class GooShell extends Extension {
         this._version?.destroy();
         this._item = null;
     }
-}
+});

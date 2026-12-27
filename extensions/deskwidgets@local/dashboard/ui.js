@@ -57,6 +57,11 @@ export function editor(text, hint, mono = false) {
     t.line_wrap = true;
     t.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
     t.ellipsize = Pango.EllipsizeMode.NONE;
+    // Only the text itself takes a click; the padding, or an empty box, must too.
+    entry.connect('button-press-event', () => {
+        entry.grab_key_focus();
+        return false;
+    });
     return entry;
 }
 // An editor that fills its panel and scrolls. The entry takes only its wrapped

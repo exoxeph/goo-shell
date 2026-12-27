@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "yarn",
+  "name": "Yarn",
+  "icon": "applications-games-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium"
+  ],
+  "settings": []
+}

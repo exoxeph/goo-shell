@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
+// Signal bookkeeping: lets go of everything it was connected to, also what has been destroyed meanwhile.
 import Clutter from 'gi://Clutter';
 
 const gone = new WeakSet();

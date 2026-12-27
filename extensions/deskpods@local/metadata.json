@@ -1,0 +1,6 @@
+{
+  "uuid": "deskpods@local",
+  "name": "Desk Pods",
+  "description": "A folding strip of folders, collections and recent files on the desktop",
+  "shell-version": ["46", "47", "48", "49", "50", "51"]
+}

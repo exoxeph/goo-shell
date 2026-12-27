@@ -5,15 +5,17 @@ import St from 'gi://St';
 import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {toned} from './tone.js';
 
-const ITEMS = [ // key, icon, colour, widest text it shows (sets a fixed width)
-    ['cpu', '\uf2db', '#ffb366', '100%'],
-    ['temp', '\uf2c9', '#ff7a6b', '100°C'],
-    ['ram', '\uefc5', '#8fd3a7', '99.9 GB'],
-    ['disk', '\uf0a0', '#86b8ff', '100%'],
-    ['down', '\uf019', '#6fd6e0', '99.9 MB/s'],
-    ['up', '\uf093', '#c9a2ff', '99.9 MB/s'],
+const ITEMS = [ // key, icon, colour on a dark bar, on a light one, widest text it shows (sets a fixed width)
+    ['cpu', '\uf2db', '#ffb366', '#8a4200', '100%'],
+    ['temp', '\uf2c9', '#ff7a6b', '#a3211a', '100°C'],
+    ['ram', '\uefc5', '#8fd3a7', '#11592f', '99.9 GB'],
+    ['disk', '\uf0a0', '#86b8ff', '#0b4a96', '100%'],
+    ['down', '\uf019', '#6fd6e0', '#005763', '99.9 MB/s'],
+    ['up', '\uf093', '#c9a2ff', '#5b2ba0', '99.9 MB/s'],
 ];
+const DARK_TEXT = 'barstats-dark-text';
 
 const read = path => {
     try {
@@ -27,7 +29,7 @@ const rate = bytes => bytes >= 1048576
     ? `${(bytes / 1048576).toFixed(1)} MB/s`
     : `${Math.round(bytes / 1024)} KB/s`;
 
-export default class BarStats extends Extension {
+export default toned(class BarStats extends Extension {
     _listeners = new Set();
 
     watchStats(callback) {
@@ -37,6 +39,9 @@ export default class BarStats extends Extension {
     }
 
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
             if (extension.uuid === 'zorin-taskbar@zorinos.com')
@@ -46,6 +51,9 @@ export default class BarStats extends Extension {
     }
 
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         this._listeners.clear();
         this._stats = null;
         Main.extensionManager.disconnect(this._changed);
@@ -61,7 +69,8 @@ export default class BarStats extends Extension {
         this._box = null;
         this._temp = null;
         for (let i = 0; i < 20; i++) {
-            if (read(`/sys/class/hwmon/hwmon${i}/name`).trim() === 'coretemp')
+            // Intel, then AMD: the first reading is the whole processor's
+            if (['coretemp', 'k10temp', 'zenpower'].includes(read(`/sys/class/hwmon/hwmon${i}/name`).trim()))
                 this._temp = `/sys/class/hwmon/hwmon${i}/temp1_input`;
         }
         this._taskbar = global.zorinTaskbar;
@@ -86,6 +95,7 @@ export default class BarStats extends Extension {
         this._labels = null;
         this._box?.destroy();
         this._box = null;
+        Main.panel.remove_style_class_name(DARK_TEXT);
     }
 
     _attach() {
@@ -100,17 +110,17 @@ export default class BarStats extends Extension {
                 this._box = null;
         });
         this._labels = {};
-        for (const [key, icon, colour, widest] of ITEMS) {
+        this._icons = [];
+        for (const [key, icon, dark, light, widest] of ITEMS) {
             const item = new St.BoxLayout({style: 'spacing: 5px;'});
-            item.add_child(new St.Label({
-                text: icon,
-                y_align: Clutter.ActorAlign.CENTER,
-                style: `font-family: "Symbols Nerd Font Mono"; font-size: 17px; color: ${colour};`,
-            }));
+            const label = new St.Label({text: icon, y_align: Clutter.ActorAlign.CENTER});
+            this._icons.push({label, dark, light});
+            item.add_child(label);
             // Every number keeps one width: equal-width digits ("tnum") and a width fixed to the widest text it can
             // show. Otherwise each update (9% -> 10%, 1 KB/s -> 12 KB/s) resized the taskbar's pill, and blobbar's
             // goo re-animated to the new size every 2 s, keeping the whole screen redrawing (~15% idle CPU).
-            const style = 'font-size: 13px; color: #ffffff; font-feature-settings: "tnum";';
+            // no colour of its own: it follows the bar's text, light or dark
+            const style = 'font-size: 13px; font-feature-settings: "tnum";';
             this._labels[key] = new St.Label({text: '…', y_align: Clutter.ActorAlign.CENTER, style});
             const probe = new St.Label({text: widest, style});
             this._labels[key].clutter_text.x_align = Clutter.ActorAlign.END;
@@ -130,7 +140,28 @@ export default class BarStats extends Extension {
             this._box.add_child(item);
         }
         target.add_child(this._box);
+        this._tone = null;
+        this._box.connect('style-changed', () => this._colour());
+        this._colour();
         this._update();
+    }
+
+    // The bar's own text colour tells a light bar from a dark one. On a light bar the icons get their deep colours,
+    // and the system icons beside them, which Isle makes white for its own black bar, go back to the bar's colour.
+    _colour() {
+        if (!this._box?.get_stage())
+            return;
+        const {red, green, blue} = this._box.get_theme_node().get_foreground_color();
+        const light = red * 0.3 + green * 0.59 + blue * 0.11 < 110;
+        if (light === this._tone)
+            return;
+        this._tone = light;
+        for (const icon of this._icons)
+            icon.label.style = `font-family: "Symbols Nerd Font Mono"; font-size: 17px; color: ${light ? icon.light : icon.dark};`;
+        if (light && Main.panel.contains(this._box))
+            Main.panel.add_style_class_name(DARK_TEXT);
+        else
+            Main.panel.remove_style_class_name(DARK_TEXT);
     }
 
     _sample() {
@@ -148,9 +179,43 @@ export default class BarStats extends Extension {
         return {total: cpu.reduce((a, b) => a + b, 0), idle: cpu[3] + cpu[4], down, up, time: GLib.get_monotonic_time()};
     }
 
+    // With the taskbar at the top, Isle's island sits over its middle. On a narrow screen the readings it would
+    // cover are left out, from the left.
+    _clearIsland() {
+        const island = Main.layoutManager.uiGroup.get_children().find(a => a.name === 'isleIsland');
+        const items = this._box.get_children();
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const gap = 14 * scale;
+        const [x, y] = this._box.get_transformed_position();
+        const [width, height] = this._box.get_transformed_size();
+        if (!this._box.mapped || !Number.isFinite(x))
+            return;
+        let limit = -Infinity;
+        if (island?.mapped) {
+            const [ix, iy] = island.get_transformed_position();
+            const [iw, ih] = island.get_transformed_size();
+            if (ih > 2 * height)
+                return; // opened: it covers things on purpose, and closes again
+            const full = items.reduce((sum, item) => sum + item.get_preferred_width(-1)[1] + gap, 0);
+            // what sits left of the readings (the workspace dots) needs its room too
+            const siblings = this._box.get_parent().get_children();
+            const before = siblings.slice(0, siblings.indexOf(this._box)).filter(a => a.visible)
+                .reduce((sum, a) => sum + a.get_preferred_width(-1)[1] + gap, 0);
+            if (iy < y + height && iy + ih > y && x + width > ix + iw && x + width - full - before < ix + iw)
+                limit = ix + iw + before;
+        }
+        let edge = x + width - 10 * scale;
+        for (const item of [...items].reverse()) {
+            edge -= item.get_preferred_width(-1)[1];
+            item.visible = edge >= limit;
+            edge -= gap;
+        }
+    }
+
     _update() {
         if (!this._box)
             return;
+        this._clearIsland();
         const now = this._sample();
         const prev = this._prev;
         this._prev = now;
@@ -161,7 +226,7 @@ export default class BarStats extends Extension {
             this._labels.up.text = rate((now.up - prev.up) / seconds);
         }
         if (this._temp)
-            this._labels.temp.text = `${Math.round(Number(read(this._temp)) / 1000)}°C`;
+            this._labels.temp.text = (heat => heat ? `${Math.round(heat / 1000)}°C` : '—')(Number(read(this._temp)));
         const mem = read('/proc/meminfo');
         const kb = key => Number(mem.match(new RegExp(`${key}:\\s+(\\d+)`))?.[1] ?? 0);
         const total = kb('MemTotal');
@@ -182,4 +247,4 @@ export default class BarStats extends Extension {
         const size = fs.get_attribute_uint64('filesystem::size');
         this._labels.disk.text = `${Math.round(100 * (1 - fs.get_attribute_uint64('filesystem::free') / size))}%`;
     }
-}
+});

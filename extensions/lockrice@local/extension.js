@@ -7,28 +7,20 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {Scene, NOTCH} from './goo.js';
-import {Column, NotchContent, Weather, askingCard, greetingCard, namePill, padlock, placePill, scaleFactor,
-    smallLock} from './dress.js';
+import {Strength} from './strength.js';
+import {ASKING, Column, NotchContent, Weather, greetingCard, grow, held, mourn, namePill, padlock, placePill, rain, rectOf,
+    scaleFactor, smallLock, turn, watchTyping} from './dress.js';
+import {isLight, toned} from './tone.js';
 
-// the window panes in the picture, as fractions of the screen
-const PANE = {x: 0.105, y: 0.085, width: 0.81, height: 0.72};
-const DROPS = 80;
-const ASKING = {width: 236, height: 86};
 const GREETING = {width: 330, height: 206};
 
-const grow = ([x1, y1, x2, y2], dx, dy) => [x1 - dx, y1 - dy, x2 + dx, y2 + dy];
-
-function rectOf(actor) {
-    if (!actor?.mapped)
-        return null;
-    const [x, y] = actor.get_transformed_position();
-    const [w, h] = actor.get_transformed_size();
-    return Number.isFinite(x) && w > 1 && h > 1 ? [x, y, x + w, y + h] : null;
-}
-
-export default class LockRice extends Extension {
+export default toned(class LockRice extends Extension {
     enable() {
+        if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
+            return;
+        this._on = true;
         this._weather = new Weather(w => this._column?.weather(w), 'lockrice');
+        this._strength = new Strength(this.dir, 'reactions');
         this._parts = [];
         this._greetId = 0;
         this._failed = false;
@@ -44,7 +36,7 @@ export default class LockRice extends Extension {
                 this._tick();
             }
             if (this._locked && !locked && !this._failed)
-                this._greet('Yay, you are back!', true);
+                this._greet();
             this._locked = locked;
         });
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
@@ -65,6 +57,9 @@ export default class LockRice extends Extension {
 
     // Stays on in the lock screen (see session-modes).
     disable() {
+        if (!this._on)
+            return;
+        this._on = false;
         GLib.source_remove(this._timer);
         this._endWelcome();
         Main.sessionMode.disconnect(this._modeId);
@@ -72,6 +67,13 @@ export default class LockRice extends Extension {
         this._endGreeting();
         this._detach();
         this._lastBody = null;
+        this._strength.destroy();
+        this._strength = null;
+    }
+
+    // How lively the reactions are now; 0: not at all.
+    get _power() {
+        return St.Settings.get().enable_animations ? this._strength?.power ?? 0 : 0;
     }
 
     _detach() {
@@ -87,6 +89,8 @@ export default class LockRice extends Extension {
         for (const [label, visible] of this._labels ?? [])
             label.visible = visible;
         this._labels = null;
+        this._promptBox?.remove_style_class_name('lockrice-light');
+        this._promptBox = null;
         this._dialog = null;
     }
 
@@ -114,8 +118,8 @@ export default class LockRice extends Extension {
         if (!clock?._time || !clock._date || !clock._hint || !dialog._backgroundGroup ||
             !dialog._promptBox || !Main.screenShield._lockDialogGroup || !Main.layoutManager.primaryMonitor)
             return;
-        // GNOME rebuilds the background when screens change, and the shape with it
-        if (this._dialog !== dialog || !this._scene || this._scene.destroyed)
+        // GNOME describes the screens anew when they change
+        if (this._dialog !== dialog || !this._scene || this._scene.destroyed || this._monitor !== Main.layoutManager.primaryMonitor)
             this._attach(dialog);
         this._weather.tick();
         this._column.update();
@@ -123,24 +127,9 @@ export default class LockRice extends Extension {
         const asking = dialog._activePage === dialog._promptBox;
         if (asking !== this._asking) {
             this._asking = asking;
-            const size = asking ? ASKING : NOTCH;
-            this._scene.setNotch(size.width, size.height);
-            if (asking) {
-                const [card, face] = askingCard(this.dir);
-                this._watcher = face;
-                this._failedAt = 0;
-                this._notch.show(card);
-            } else {
-                this._unwatchPassword();
-                this._watcher = null;
-                this._notch.show(smallLock());
-                this._column.wake();
-            }
-            this._column.actor.ease({opacity: asking ? 0 : 255, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-            this._pill.ease({
-                translation_y: asking ? 90 * scaleFactor() : 0, opacity: asking ? 0 : 255,
-                duration: 350, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            });
+            this._failedAt = 0;
+            this._unwatchPassword();
+            this._watcher = turn(asking, this.dir, {scene: this._scene, notch: this._notch, column: this._column, pill: this._pill});
         }
         this._hold(dialog);
         if (asking)
@@ -149,16 +138,11 @@ export default class LockRice extends Extension {
 
     // What the body holds: the clock column, or the password box once it is up.
     _hold(dialog) {
-        const s = scaleFactor();
         const column = this._column.place(this._monitor);
-        if (!column)
+        const prompt = this._asking && column ? rectOf(dialog._authPrompt) ?? rectOf(dialog._promptBox) : null;
+        const rect = held(column, prompt);
+        if (!rect)
             return;
-        let rect = grow(column, 44 * s, 30 * s);
-        if (this._asking) {
-            const prompt = rectOf(dialog._authPrompt) ?? rectOf(dialog._promptBox);
-            if (prompt)
-                rect = grow(prompt, 48 * s, 34 * s);
-        }
         this._scene.setBody(rect);
         this._lastBody = rect;
     }
@@ -169,7 +153,7 @@ export default class LockRice extends Extension {
         this._dialog = dialog;
         this._asking = null;
         this._dialogId = dialog.connect('destroy', () => {
-            this._labels = null;
+            this._labels = this._promptBox = null;
             this._detach();
         });
         const monitor = this._monitor = Main.layoutManager.primaryMonitor;
@@ -177,13 +161,21 @@ export default class LockRice extends Extension {
         this._labels = [clock._time, clock._date, clock._hint].map(label => [label, label.visible]);
         for (const [label] of this._labels)
             label.hide();
+        // the theme writes the password page in white, for a dark wallpaper; here it lies on white goo
+        if (isLight()) {
+            this._promptBox = dialog._promptBox;
+            this._promptBox.add_style_class_name('lockrice-light');
+        }
 
         // over the wallpaper, under GNOME's password box: rain, then the shape
-        const back = dialog._backgroundGroup;
+        // not among GNOME's own backgrounds: an add-on for those expects a blur on each, and without one never shows the password box
+        const back = this._track(new Clutter.Actor());
+        dialog.insert_child_above(back, dialog._backgroundGroup);
         if (St.Settings.get().enable_animations)
-            this._rain(back, monitor);
+            rain(monitor, actor => back.add_child(actor));
         this._scene = new Scene(monitor, scaleFactor());
-        back.add_child(this._track(this._scene.canvas));
+        this._scene.hurry = this._strength.hurry;
+        back.add_child(this._scene.canvas);
 
         // over everything, taking no clicks: the column, the notch's content and the name pill
         const layer = this._track(new St.Widget({reactive: false}));
@@ -201,34 +193,6 @@ export default class LockRice extends Extension {
         this._pill.ease({translation_y: 0, duration: 600, mode: Clutter.AnimationMode.EASE_OUT_BACK});
     }
 
-    _rain(back, monitor) {
-        const width = Math.round(monitor.width * PANE.width);
-        const height = Math.round(monitor.height * PANE.height);
-        const rain = new St.Widget({
-            x: Math.round(monitor.x + monitor.width * PANE.x),
-            y: Math.round(monitor.y + monitor.height * PANE.y),
-            width, height, clip_to_allocation: true,
-        });
-        // Each drop needs a stage clock before its transition starts.
-        back.add_child(this._track(rain));
-        for (let i = 0; i < DROPS; i++) {
-            const length = 14 + Math.random() * 22;
-            const drop = new St.Widget({
-                style: 'background-color: rgba(190,215,255,0.45);',
-                width: 2, height: length,
-                x: Math.random() * width, y: -length - Math.random() * height,
-                rotation_angle_z: 18,
-            });
-            rain.add_child(drop);
-            const fall = new Clutter.PropertyTransition({property_name: 'translation-y'});
-            fall.set_from(0);
-            fall.set_to(2 * height + 60);
-            fall.set_duration(Math.round(1400 + Math.random() * 1400));
-            fall.set_repeat_count(-1);
-            drop.add_transition('fall', fall);
-        }
-    }
-
     _unwatchPassword() {
         if (this._failureId)
             this._verifier.disconnect(this._failureId);
@@ -236,7 +200,6 @@ export default class LockRice extends Extension {
         this._verifier = null;
     }
 
-    // Curious while you wait, eyes following the typing (only its length is read), sad at a wrong password.
     _watchPassword(dialog) {
         const prompt = dialog._authPrompt;
         const face = this._watcher;
@@ -248,20 +211,25 @@ export default class LockRice extends Extension {
             this._verifier = prompt._userVerifier;
             this._failureId = this._verifier.connect('verification-failed', () => {
                 this._failedAt = GLib.get_monotonic_time();
-                this._watcher?.bot.setForm('error');
-                this._watcher?.bot.gesture('shake');
+                mourn(this._watcher);
+                // it recoils too: only the shape behind the password box, which stays where it is and keeps the keys
+                try {
+                    if (this._power > 0)
+                        this._scene?.recoil(this._power);
+                } catch (e) {
+                    console.log(`lockrice: ${e.message}`);
+                }
             });
         }
         if (this._failedAt && GLib.get_monotonic_time() - this._failedAt < 2.5e6)
             return;
-        const length = prompt._entry?.clutter_text?.text.length ?? 0;
-        face.look = length ? {x: Math.min(1, length / 14) * 1.6 - 0.8, y: 0.8} : null;
-        face.bot.setForm(length ? 'listening' : 'thinking');
+        watchTyping(face, prompt);
     }
 
     // A shape and notch content of their own, over the desktop or a cover; gone with `end()`.
     _overlay(parent = Main.uiGroup) {
         const scene = new Scene(Main.layoutManager.primaryMonitor, scaleFactor());
+        scene.hurry = this._strength.hurry;
         const notch = new NotchContent();
         const layer = new St.Widget({reactive: false});
         layer.add_child(notch.actor);
@@ -348,7 +316,10 @@ export default class LockRice extends Extension {
         this._pivot = ui.get_pivot_point();
         ui.set_pivot_point(0.5, 0.5);
         ui.set_scale(0.94, 0.94);
-        ui.ease({scale_x: 1, scale_y: 1, delay: 120, duration: 900, mode: Clutter.AnimationMode.EASE_OUT_QUART});
+        // GNOME measures the bars where they are on screen: asked while they are drawn smaller, it decides they touch no
+        // edge and gives their space away. Ask again once they are back, or windows and widgets go under the taskbar.
+        ui.ease({scale_x: 1, scale_y: 1, delay: 120, duration: 900, mode: Clutter.AnimationMode.EASE_OUT_QUART,
+            onStopped: () => Main.layoutManager._queueUpdateRegions?.()});
         cover.ease({opacity: 0, delay: 120, duration: 800, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
             onStopped: () => {
                 if (this._cover === cover) {
@@ -394,14 +365,14 @@ export default class LockRice extends Extension {
 
     // After unlocking: the body that held the password box is swallowed into the notch, the padlock opens, the mascot
     // cheers, and it all shrinks back into Isle.
-    _greet(text, unlocked) {
+    _greet() {
         this._endGreeting();
-        console.log(`lockrice: greeting "${text}"`);
+        console.log('lockrice: greeting');
         const overlay = this._greeting = this._overlay();
         const {scene, notch} = overlay;
         const open = () => {
             scene.setNotch(GREETING.width, GREETING.height);
-            notch.show(greetingCard(this.dir, text));
+            notch.show(greetingCard(this.dir, 'Yay, you are back!'));
         };
         const close = () => {
             notch.show(null);
@@ -409,21 +380,22 @@ export default class LockRice extends Extension {
         };
         const fade = () => overlay.fade(() => this._greeting === overlay && this._endGreeting());
 
-        let steps;
-        if (unlocked) {
-            scene.setNotch(ASKING.width, ASKING.height, true);
-            notch.show(padlock(false));
-            const held = this._lastBody;
-            if (held) {
-                scene.setBody(held, held);
-                steps = [[60, () => scene.setBody(null)], [440, () => notch.show(padlock(true))], [800, open],
-                    [3400, close], [600, fade]];
-            } else {
-                steps = [[500, () => notch.show(padlock(true))], [800, open], [3400, close], [600, fade]];
-            }
+        scene.setNotch(ASKING.width, ASKING.height, true);
+        notch.show(padlock(false));
+        const body = this._lastBody;
+        if (body)
+            scene.setBody(body, body);
+        const steps = [...body ? [[60, () => scene.setBody(null)]] : [], [body ? 440 : 500, () => notch.show(padlock(true))],
+            [800, open]];
+        const reach = this._power;
+        if (reach > 0) {
+            // awake: a stretch just before it settles back into the island
+            steps.push([3100, () => scene.setNotch(GREETING.width * (1 - 0.2 * reach), GREETING.height * (1 + 0.22 * reach))],
+                [300, close]);
         } else {
-            steps = [[150, open], [5500, close], [600, fade]];
+            steps.push([3400, close]);
         }
+        steps.push([600, fade]);
         const run = () => {
             const step = steps.shift();
             if (!step)
@@ -446,4 +418,4 @@ export default class LockRice extends Extension {
         this._greeting = null;
         greeting?.end();
     }
-}
+});

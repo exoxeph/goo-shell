@@ -1,5 +1,5 @@
 // Updates card: counts pending System / Snap / Flatpak updates and shows the biggest ones.
-// It only counts and shows. Installing is always done by Zorin's own updater.
+// It only counts and shows. Installing is always done by your system's own updater.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -7,6 +7,7 @@ import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {VERTICAL} from '../box.js';
+import {ink} from '../dashboard/tone.js';
 import {Checker, loadCache, saveCache} from '../updates/sources.js';
 import {KINDS, KIND_LABELS, nextDue, summarize} from '../updates/summary.js';
 
@@ -27,12 +28,11 @@ export class UpdatesCard {
     _sources = [];            // GLib source ids
     _sleepId = 0;
 
-    constructor({openSettings, size = 'large', test = true} = {}) {
-        this._openSettings = openSettings ?? null;
+    constructor({size = 'large', test = true} = {}) {
         this._checker = new Checker(msg => console.debug(`updatescard: ${msg}`));
         this._build();
         this.actor.add_style_class_name('dw-' + size);
-        const [header, tiles, section, list, message, buttons, foot] = this.actor.get_children();
+        const [header, tiles, section, list, , buttons, foot] = this.actor.get_children();
         if (size !== 'large') {
             this._compact = true;
             section.hide();
@@ -61,7 +61,7 @@ export class UpdatesCard {
     }
 
     setAccent(accent) {
-        this._caption.style = 'color: ' + accent + ';';
+        this._caption.style = ink('color: ' + accent + ';');
     }
 
     _build() {
@@ -117,7 +117,7 @@ export class UpdatesCard {
         buttons.add_child(this._checkButton);
         this.actor.add_child(buttons);
 
-        const foot = label('dw-up-foot', "It only counts and shows. Installing is always done by Zorin's own updater.");
+        const foot = label('dw-up-foot', "It only counts and shows. Installing is always done by your system's own updater.");
         foot.x_align = center;
         foot.clutter_text.line_wrap = true;
         foot.clutter_text.line_alignment = Pango.Alignment.CENTER;

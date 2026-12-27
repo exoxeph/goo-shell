@@ -1,7 +1,7 @@
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import {add, box, button, label, wrap} from '../dashboard/ui.js';
-import {assignee, assign, working, valid} from '../agents/model.js';
+import {assignee, assign, working, valid, dueOf, setDue, dayOf, shiftDay} from '../agents/model.js';
 import {template} from './model.js';
 
 export function settings(view) {
@@ -64,15 +64,23 @@ export function controls(view, tile, card) {
                 return GLib.SOURCE_CONTINUE;
             };
             tick();
-            if (view.host.opened && !active.stale)
-                view.ticks.push(GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, tick));
-            else if (view.host.opened)
-                view.ticks.push(GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, tick));
+            if (view.host.opened)
+                view.ticks.push(GLib.timeout_add_seconds(GLib.PRIORITY_LOW, active.stale ? 60 : 3, tick));
         }
     }
     if (name || card.details.some(s => s.startsWith('  > ')))
         add(tile, button('Details', () => view.details(card), 'db-detail-link'));
     if (view.menu === card) {
+        add(tile, label('DUE'));
+        const due = dueOf(card.text);
+        const today = dayOf();
+        for (const [title, date] of [['Today', today], ['Tomorrow', shiftDay(today, 1)],
+            ['Next week', shiftDay(today, 7)], ['No date', null]]) {
+            add(tile, button(title, () => {
+                card.text = setDue(card.text, date, date && due?.time);
+                view.save();
+            }));
+        }
         add(tile, label('ASSIGN TO'));
         for (const person of ['Claude Code','Codex','Me'])
             add(tile, button(person, () => {
