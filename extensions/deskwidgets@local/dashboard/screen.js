@@ -18,12 +18,13 @@ export class Screen {
         if (background)
             add(wall, new Clutter.Clone({source: background, x: -x, y: -y,
                 width: global.stage.width, height: global.stage.height}));
-        add(wall, new St.Widget({width, height, style: ink('background-color: rgba(3,3,6,0.86);')}));
+        this.dim = new St.Widget({width, height, style: ink('background-color: rgba(3,3,6,0.86);')});
+        add(wall, this.dim);
         const top = (monitor.index === host.primary ? 68 : 28) * host.scale;
         this.content = box(true, 'db-space', {name: 'dashboard-content', y: top, width, height: height - top});
         this.notice = box(true);
         this.body = box(false, 'db-body', {y_expand: true});
-        const nav = box(false, 'db-nav', {x_align: center});
+        const nav = this.nav = box(false, 'db-nav', {x_align: center});
         this.dots = ['Work', 'Widgets'].map((name, i) => button(name, () => host.page(i, this)));
         add(nav, ...this.dots, button('?', () => this.showTips()), button('×', () => host.close()));
         add(actor, wall, add(this.content, this.notice, this.body, nav));
@@ -94,6 +95,8 @@ export class Screen {
         }
     }
     show(index) {
+        if (this.board && index !== this.index)
+            this.wet?.pane(true);
         this.index = index;
         this.dots.forEach((dot, i) => {
             dot.label = (i === index ? '●  ' : '○  ') + ['Work', 'Widgets'][i];
@@ -101,7 +104,7 @@ export class Screen {
         });
         if (!this.board && !index) {
             this.board = new Board(this.host, this);
-            this.notes = new Notes(this.host);
+            this.notes = new Notes(this.host, this);
             // Fix both requests before the box layout distributes space.
             // Content changes must never compete with the split.
             const inner = this.content.get_theme_node().adjust_for_width(this.monitor.width);
@@ -114,7 +117,10 @@ export class Screen {
         }
         if (this.board) {
             if (index) this.board.closeCard();
+            const back = !index && !this.board.actor.visible;
             this.board.actor.visible = !index;
+            if (back)           // Clutter's rows forget how high they are while they are hidden, and the chips would have no height
+                this.board.render();
             this.notes.actor.visible = !index && !this.board.drawer;
         }
         if (!this.widgets) {

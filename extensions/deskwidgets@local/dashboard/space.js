@@ -15,7 +15,7 @@ import {Privacy} from './privacy.js';
 import {Screen} from './screen.js';
 import {assignment} from './pages.js';
 import {connectors} from './monitors.js';
-import {pour} from './motion.js';
+import {show} from './flood.js';
 import {box, add, button, label, center} from './ui.js';
 
 export class Dashboard {
@@ -240,7 +240,7 @@ export class Dashboard {
         }
         for (const screen of this.screens) {
             screen.privacy(false);
-            pour(this, screen, true);
+            show(this, screen, true);
         }
         if (!this.active.index)
             this.active.board?.focus();
@@ -420,10 +420,12 @@ export class Dashboard {
             this.dismiss();
             if (!this.opened)
                 return;
+            for (const screen of this.screens)
+                screen.wet?.keep();
             this.release();
             this.pause();
             for (const screen of this.screens)
-                pour(this, screen, false, () => screen.actor.hide());
+                show(this, screen, false, () => screen.actor.hide());
             this.expiry = timeout(60000, () => {
                 this.expiry = 0;
                 this.reset();

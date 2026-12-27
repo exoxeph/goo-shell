@@ -108,6 +108,8 @@
 .db-mono { font-family: monospace; }
 
 .db-space .db-panel { background-color: #0d0d0f; }
+/* Venom: what hangs from the flood is the panels */
+.db-space.db-flooded .db-panel { background-color: transparent; border-color: transparent; }
 .db-paper { background-color: #141416; border-radius: 18px; }
 .db-chip.db-link:hover { background-color: #253248; }
 /* both tones: dims what lies behind the card */
@@ -132,6 +134,7 @@
 .db-detail-link { font-size: 12px; color: #9fcaff; padding: 4px; border-radius: 8px; }
 .db-detail-link:hover, .db-detail-link:focus { background-color: #333340; color: white; }
 .db-space .db-drawer { background-color: #09090b; border: 1px solid #34343b; spacing: 14px; }
+.db-space.db-flooded .db-drawer { background-color: transparent; border-color: transparent; }
 .db-drawer-content { spacing: 12px; }
 .db-drawer-title { font-size: 20px; font-weight: 700; color: #fafafa; }
 .db-log { background-color: #17171a; color: #d7d7e5; font-size: 12px; padding: 12px; border-radius: 16px; }

@@ -13,12 +13,15 @@ import {add, box, label, button, wrap, scroll, conflict, mask, spacer} from '../
 export class Notes {
     actor = box(true, 'db-panel', {reactive: true});
     path = null;
-    constructor(host) {
+    stacks = null;      // the two columns of the wall, while that is what shows
+    constructor(host, screen) {
         this.host = host;
+        this.screen = screen;
         this.select(null);
     }
     /** A note's path, or null for the wall of all notes. */
     select(path) {
+        this.screen.wet?.pane();
         this.stop();
         this.path = path;
         this.doc = path ? this.host.document(path) : null;
@@ -53,9 +56,11 @@ export class Notes {
             return;
         }
         const columns = box(false, 'db-row');
-        const stacks = [box(true, 'db-row', {x_expand: true}), box(true, 'db-row', {x_expand: true})];
+        const stacks = this.stacks = [box(true, 'db-row', {x_expand: true}), box(true, 'db-row', {x_expand: true})];
         add(columns, ...stacks);
         const found = listNotes(this.host.root);
+        if (!found.length)
+            this.stacks = null;
         found.forEach(({path}, i) => {
             const {title, body} = summary(this.host.root, path, 4);
             const card = new St.Button({style_class: 'db-tile db-note', can_focus: true, x_expand: true,
@@ -76,9 +81,10 @@ export class Notes {
         add(this.actor, found.length ? scroll(columns) : label('No notes yet'));
     }
     render() {
+        this.screen.wet?.pane();
         this.cancel();
         this.actor.destroy_all_children();
-        this.sheet = this.entry = null;
+        this.stacks = this.sheet = this.entry = null;
         const {doc, path} = this;
         if (!path)
             return this.wall();
@@ -117,9 +123,10 @@ export class Notes {
     find() {
         if (this.host.hidden)
             return;
+        this.screen.wet?.pane();
         this.cancel();
         this.actor.destroy_all_children();
-        this.sheet = this.entry = null;
+        this.stacks = this.sheet = this.entry = null;
         const entry = new St.Entry({hint_text: 'Search notes…', x_expand: true, can_focus: true});
         const results = box(true);
         add(this.actor, add(box(), entry, button('Back', () => this.render())), scroll(results));

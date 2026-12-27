@@ -1,6 +1,7 @@
 import {onKey} from '../keys.js';
 import {Drawer, Editor} from './drawer.js';
 import {preview} from './preview.js';
+import {drop as letGo, follow, forget, lift} from './carry.js';
 import {picture} from '../notes/reader.js';
 import {prose} from '../notes/prose.js';
 import {autocomplete} from './address.js';
@@ -70,6 +71,7 @@ export class Board {
     }
     details(card, draft = '') {
         if (this.host.hidden || this.editing || !this.find(card.id)) return;
+        this.screen.wet?.pane();
         this.closeDetails(false);
         this.id = card.id;
         this.index = this.columns.indexOf(this.find(card.id));
@@ -77,6 +79,7 @@ export class Board {
     }
     closeDetails(focus = true) {
         if (!this.drawer) return;
+        this.screen.wet?.pane();
         this.drawer.destroy();
         this.drawer = null;
         if (focus) this.focus();
@@ -256,6 +259,7 @@ export class Board {
         }
         if (this.editing || this.doc.conflict || this.doc.error)
             return;
+        this.screen.wet?.pane();
         const value = visibleText(card);
         this.editing = {column, card, value, start: value, details: card.details};
         this.index = this.columns.indexOf(column);
@@ -520,7 +524,10 @@ export class Board {
             d.blob.set_size(d.tile.width, d.tile.height);
             d.blob.set_pivot_point(0.5, 0.5);
             this.host.overlay.add_child(d.blob);
-            d.tile.add_style_class_name('db-drag');
+            if (this.screen.wet)
+                lift(this, d);
+            else
+                d.tile.add_style_class_name('db-drag');
         }
         const index = this.lanes.findIndex(lane => {
             const [left, top] = lane.get_transformed_position();
@@ -534,6 +541,10 @@ export class Board {
         });
         d.slot = this.tiles.get(d.before?.id) ?? this.buttons[index];
         d.slot?.add_style_class_name('db-slot');
+        if (this.screen.wet && d.home) {
+            follow(this, d, x, y);
+            return;
+        }
         const target = d.slot?.get_transformed_position()[1] ?? y;
         const stretch = Math.min(0.4, Math.abs(target - y) / 450);
         d.blob.set_scale(1 - stretch / 3, 1 + stretch);
@@ -547,6 +558,13 @@ export class Board {
             return;
         }
         d.slot?.remove_style_class_name('db-slot');
+        if (d.home) {
+            if (drop && this.screen.wet)
+                letGo(this, d, d.to && (() => this.move(d.card.id, d.to.name, d.before)));
+            else
+                forget(this, d);
+            return;
+        }
         d.tile.remove_style_class_name('db-drag');
         d.blob.destroy();
         if (drop && d.to) {

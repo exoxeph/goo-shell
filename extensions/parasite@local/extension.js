@@ -12,13 +12,14 @@ import {Reactions} from './reactions.js';
 import {setSpeed, setStrength} from './mood.js';
 import {toned} from './tone.js';
 import {Barbs} from './venom/barbs.js';
+import {Flood} from './venom/flood.js';
 import {Github} from './venom/github.js';
 import {Grab} from './venom/grasp.js';
 import {Venom} from './venom/island.js';
 
 // what a part follows besides its own switch; Venom's parts draw what they have an own way for, and Lite's the rest
 const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island'],
-    github: ['style', 'menus'], grab: ['style', 'switcher']};
+    github: ['style', 'menus'], grab: ['style', 'switcher'], flood: ['style']};
 
 export default toned(class Parasite extends Extension {
     enable() {
@@ -33,7 +34,7 @@ export default toned(class Parasite extends Extension {
             read();
             this._signals.push(this._settings.connect(`changed::${key}`, read));
         }
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Venom, Barbs]) {
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Flood, Venom, Barbs]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
             for (const name of FOLLOWS[key] ?? [key])
@@ -99,6 +100,11 @@ export default toned(class Parasite extends Extension {
         } catch (e) {
             console.log(`parasite: ${e.message}`);
         }
+    }
+
+    /** For the dashboard: Venom's way of opening one of its pages (venom/flood.js), or null. */
+    flood(page) {
+        return this._parts?.find(part => part.name === 'flood')?.pool(page) ?? null;
     }
 
     // tests only
