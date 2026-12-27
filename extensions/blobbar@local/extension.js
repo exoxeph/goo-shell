@@ -13,6 +13,7 @@ import {GENTLE, ISLAND, LIFE, Spring} from './spring.js';
 import {Drains, Life, dropCode, dropFunctions, dropUniforms, rectOf} from './life.js';
 import {Strength} from './strength.js';
 import {toned} from './tone.js';
+import {Wet, around, isOpen} from './wet.js';
 
 const GAP = 2, PAD = 10, LIFT = 7, RAISE = 34;  // CSS px: pill inset, pill padding, hover swell, preview lift
 
@@ -73,9 +74,9 @@ export default toned(class BlobBar extends Extension {
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
             if (extension.uuid === 'zorin-taskbar@zorinos.com')
-                this._sync();
+                this._look();
         });
-        this._sync();
+        this._look();
     }
 
     disable() {
@@ -83,9 +84,31 @@ export default toned(class BlobBar extends Extension {
             return;
         this._on = false;
         Main.extensionManager.disconnect(this._changed);
+        this._calm();
         this._stop();
         this._strength.destroy();
         this._strength = null;
+    }
+
+    // Zorin's taskbar is there a moment after it says so, and GNOME says nothing when it starts it afresh in a round of
+    // restarts: look now, and for five seconds more
+    _look() {
+        this._calm();
+        this._sync();
+        let tries = 50;
+        this._waits = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+            this._sync();
+            if (!this._watch && --tries)
+                return GLib.SOURCE_CONTINUE;
+            this._waits = 0;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _calm() {
+        if (this._waits)
+            GLib.source_remove(this._waits);
+        this._waits = 0;
     }
 
     _sync() {
@@ -184,6 +207,7 @@ export default toned(class BlobBar extends Extension {
             life: new Spring(0, LIFE),
             open: false, shown: false, anchor: null, fresh: true, scale,
         };
+        bar.wet = new Wet(bar, () => around(bar, this._scale), () => this._wake());
 
         // the bar's padding round the edges goes: the corner button sits in the very corner
         const pad = panel._setPanelBoxStyle;
@@ -202,15 +226,17 @@ export default toned(class BlobBar extends Extension {
             menu.set_position(menu.x, menu.y - lift);
         };
         menu._animateOpenOrClose = (show, done) => {
-            menu.menu.remove_all_transitions();
-            menu.menu[menu._translationProp] = 0;
             bar.closing = !show;
+            // only its fade and slide: from app to app it is on its way to its new place and size
+            for (const name of ['opacity', menu._translationProp.replace('_', '-'), menu._translationProp])
+                menu.menu.remove_transition(name);
+            menu.menu[menu._translationProp] = 0;
             if (show) {
                 menu.menu.opacity = 0;   // faded in as the shape gets there (see _frame)
                 done?.();
             } else {
                 menu.menu.ease({opacity: 0, duration: 90, mode: Clutter.AnimationMode.EASE_IN_QUAD,
-                    onStopped: () => done?.()});
+                    onStopped: () => bar.closing && done?.()});     // not when they open again midway: it hides them
             }
             this._wake();
         };
@@ -227,7 +253,12 @@ export default toned(class BlobBar extends Extension {
             console.log(`blobbar: Zorin's taskbar changed: icons stay as they are (${e.message})`);
         }
         const destroyed = box.connect('destroy', () => (box._blobbarGone = true));
+        panel.panel.connectObject('destroy', () => {
+            bar.gone = true;
+            bar.wet.leave();
+        }, canvas);
         bar.undo = (live = true) => {
+            bar.wet.leave();
             if (!box._blobbarGone)
                 box.disconnect(destroyed);
             delete panel._setPanelBoxStyle;
@@ -248,6 +279,7 @@ export default toned(class BlobBar extends Extension {
         };
         canvas.connect('destroy', () => {
             canvas._gone = true;
+            bar.wet.leave();
             this._bars?.delete(panel);
         });
         const soon = () => (this._soon = 3);
@@ -314,6 +346,7 @@ export default toned(class BlobBar extends Extension {
         if (clip.get_parent() !== group || order.indexOf(bar.canvas) < order.indexOf(clip))
             return;
         group.set_child_below_sibling(bar.canvas, clip);
+        bar.wet.restack();
         if (bar.crew?.layer?.get_parent() === group)
             group.set_child_above_sibling(bar.crew.layer, bar.canvas);
     }
@@ -329,7 +362,7 @@ export default toned(class BlobBar extends Extension {
         const panels = global.zorinTaskbar?.panels ?? [];
         // panels the taskbar has thrown away
         for (const bar of [...this._bars.values()]) {
-            if (!panels.includes(bar.panel) || bar.panel.panelBox?._blobbarGone) {
+            if (bar.gone || !panels.includes(bar.panel) || bar.panel.panelBox?._blobbarGone) {
                 bar.undo(false);
                 // the panel that took its place lays the shared container out afresh
                 for (const panel of panels) {
@@ -420,6 +453,8 @@ export default toned(class BlobBar extends Extension {
         const quick = dt * this._strength.hurry;
         let busy = false;
         for (const bar of this._bars.values()) {
+            if (bar.gone)       // the taskbar threw it away: the next look clears it up
+                continue;
             this._measure(bar);
             if (bar.canvas.visible && bar.goal)
                 busy = this._step(bar, quick) || busy;
@@ -467,15 +502,13 @@ export default toned(class BlobBar extends Extension {
         springs.push(bump.x1, bump.x2, bump.lift);
 
         // the previews: out of the icon on tendrils, back into it when they close
-        const shown = menu.opened && !bar.closing && menu.menu.visible && menu.visible;
+        const shown = isOpen(bar);
         const icon = rectOf(menu.currentAppIcon);
         if (icon)
             bar.anchor = icon;
-        const inner = shown ? rectOf(menu.menu) : null;
-        // a black margin round the pictures, kept on screen
-        const m = 8 * scale, edge = 2 * scale, mon = bar.panel.monitor;
-        const target = inner && [Math.max(mon.x + edge, inner[0] - m), inner[1] - m,
-            Math.min(mon.x + mon.width - edge, inner[2] + m), inner[3] + m];
+        const target = shown ? around(bar, scale) : null;
+        // the tendrils go on underneath, unseen, should Venom give the previews back
+        bar.wet.follow(shown);
         if (target && bar.anchor) {
             if (!bar.shown) {
                 const [ax1, ay1, ax2] = bar.anchor;
@@ -504,13 +537,13 @@ export default toned(class BlobBar extends Extension {
 
         // the window pictures fade in once the shape has nearly arrived
         const prevSize = bar.prev[2].value - bar.prev[0].value;
-        if (bar.shown && target) {
+        if (bar.shown && target && !bar.wet.on) {
             // how far the shape still is from where the pictures are, against the shape's own size
             const off = Math.max(...bar.prev.map((spring, i) => Math.abs(spring.value - target[i])));
             const reached = 1 - off / Math.max(1, (target[3] - target[1]) * 0.5);
             menu.menu.opacity = Math.round(255 * Math.max(0, Math.min(1, (reached - 0.8) / 0.2)));
         }
-        const closedAway = !bar.shown && (prevSize < 14 * scale || !bar.anchor);
+        const closedAway = bar.wet.on || !bar.shown && (prevSize < 14 * scale || !bar.anchor);
 
         const [ox, oy] = bar.origin;
         const local = r => [r[0] - ox, r[1] - oy, r[2] - ox, r[3] - oy];
@@ -535,6 +568,6 @@ export default toned(class BlobBar extends Extension {
         });
         bar.canvas.queue_redraw();
         // while previews are open the tendrils keep breathing
-        return moving || bar.shown;
+        return moving || bar.shown && !bar.wet.on;
     }
 });

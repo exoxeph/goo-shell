@@ -17,10 +17,11 @@ import {Github} from './venom/github.js';
 import {Grab} from './venom/grasp.js';
 import {Venom} from './venom/island.js';
 import {Bar} from './venom/panel.js';
+import {Stretch} from './venom/preview.js';
 
 // what a part follows besides its own switch; Venom's parts draw what they have an own way for, and Lite's the rest
 const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island'],
-    github: ['style', 'menus'], grab: ['style', 'switcher'], flood: ['style'], bar: ['style']};
+    github: ['style', 'menus'], grab: ['style', 'switcher'], flood: ['style'], bar: ['style'], stretch: ['style']};
 
 export default toned(class Parasite extends Extension {
     enable() {
@@ -35,7 +36,7 @@ export default toned(class Parasite extends Extension {
             read();
             this._signals.push(this._settings.connect(`changed::${key}`, read));
         }
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Flood, Bar, Venom, Barbs]) {
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Flood, Bar, Stretch, Venom, Barbs]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
             for (const name of FOLLOWS[key] ?? [key])
@@ -111,6 +112,11 @@ export default toned(class Parasite extends Extension {
     /** For the bar styles: Venom's goo for the top bar (venom/panel.js), or null. */
     bar(page) {
         return this._parts?.find(part => part.name === 'bar')?.pane(page) ?? null;
+    }
+
+    /** For the taskbar's look: Venom's goo for previews that open (venom/preview.js), or null. */
+    stretch(page) {
+        return this._parts?.find(part => part.name === 'stretch')?.pane(page) ?? null;
     }
 
     // tests only
