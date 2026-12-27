@@ -44,19 +44,22 @@ function setUniforms(effect, values) {
         if (old && old.length === list.length && old.every((each, i) => each === list[i]))
             continue;
         effect._values[name] = [...list];
-        effect.set_uniform_float(effect._locations?.[name] ?? name, list.length, list);
+        effect.set_uniform_float(effect._locations?.[name] ?? name, effect._sizes[name]?.[0] ?? list.length, list);
         changed = true;
     }
     if (changed)
         effect.queue_repaint();
 }
 
-/** A class of effect named `name` running `code` per pixel, with `uniforms` ({name: 1 to 4 floats}) and `functions`
+/** A class of effect named `name` running `code` per pixel, with `uniforms` ({name: 1 to 4 floats, or [that, how many]}) and `functions`
  * declared before it. Its `setUniforms` takes the values that may have changed. `turn` says when its colours are turned over. */
 export function shaderEffect(name, uniforms, code, functions = '', turn = isLight) {
     uniforms = {...uniforms, turned: 1};
     code += TURN;
-    const types = Object.entries(uniforms).map(([uniform, size]) => `uniform ${size === 1 ? 'float' : `vec${size}`} ${uniform};`);
+    const types = Object.entries(uniforms).map(([uniform, type]) => {
+        const [size, count] = [type].flat();
+        return `uniform ${size === 1 ? 'float' : `vec${size}`} ${uniform}${count ? `[${count}]` : ''};`;
+    });
     const declarations = `${types.join('\n')}\n${functions}`;
     // GNOME knows classes by name, and each add-on brings its own
     const GTypeName = `Goo${import.meta.url.match(/([\w-]+)@local\//)[1].replace(/\W/g, '')}Shader${name}`;
@@ -65,6 +68,7 @@ export function shaderEffect(name, uniforms, code, functions = '', turn = isLigh
             _init() {
                 super._init();
                 this._values = {};
+                this._sizes = uniforms;
                 this._locations = Object.fromEntries(Object.keys(uniforms).map(uniform => [uniform, this.get_uniform_location(uniform)]));
                 this.setUniforms({turned: turn() ? 1 : 0});      // always: the card keeps what the last effect of the kind set
             }
@@ -82,6 +86,7 @@ export function shaderEffect(name, uniforms, code, functions = '', turn = isLigh
         _init() {
             super._init();
             this._values = {};
+            this._sizes = uniforms;
             this.setUniforms({turned: turn() ? 1 : 0});      // always: the card keeps what the last effect of the kind set
         }
 

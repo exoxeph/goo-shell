@@ -4,7 +4,6 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
-import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -13,6 +12,7 @@ import {geometry} from './island.js';
 import {Limbs, hangingIsland} from './limb.js';
 import {mood, setTired} from './mood.js';
 import {Part} from './part.js';
+import {photo} from './photo.js';
 import {GENTLE, ISLAND, Spring} from './spring.js';
 
 const ISLE = 'isle@zickrian.github.io';
@@ -586,8 +586,7 @@ export class Reactions extends Part {
         // its picture as it is now, still; Isle's own is already changing shape in the next frame
         const [x, y] = [Math.floor(at[0]), Math.floor(at[1])];
         const face = [x, y, Math.ceil(at[2]), Math.ceil(at[3])];
-        const picture = global.stage.paint_to_content(new Mtk.Rectangle({x, y, width: face[2] - x, height: face[3] - y}), 1,
-            Clutter.PaintFlag.NO_CURSORS);
+        const picture = photo(x, y, face[2] - x, face[3] - y);
         return {island, box, picture, at: face, icon: icon?.mapped ? {gicon: icon.gicon, size: icon.icon_size, at: rectOf(icon)} : null};
     }
 
