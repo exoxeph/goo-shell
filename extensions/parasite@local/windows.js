@@ -4,6 +4,7 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import {rectOf} from './growth.js';
+import {mood} from './mood.js';
 import {Part} from './part.js';
 import {effectPoint, shaderEffect} from './shader.js';
 import {ISLAND, Spring} from './spring.js';
@@ -105,6 +106,10 @@ function frameOf(actor) {
     return [x, y, x + f.width * sx, y + f.height * sy];
 }
 
+/** An app's window or dialog. Desktop icons, Zorin's and ours, are ordinary windows for a moment before they are put on the desktop. */
+export const isApp = win => [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG].includes(win.get_window_type()) &&
+    !win.is_override_redirect() && !win.is_fullscreen() && !/^Desk Pod|@!-?\d+,-?\d+;BDHF/.test(win.get_title() ?? '');
+
 export class Windows extends Part {
     enable() {
         super.enable();
@@ -145,10 +150,7 @@ export class Windows extends Part {
             return;
         if (!win.get_frame_rect || !win.get_buffer_rect || !win.get_window_type)
             throw new Error('cannot measure a window frame');
-        // desktop icons, Zorin's and ours, are ordinary windows for a moment before they are put on the desktop
-        if (![Meta.WindowType.NORMAL, Meta.WindowType.DIALOG].includes(win.get_window_type()) ||
-            win.is_override_redirect() || win.is_fullscreen() ||
-            /^Desk Pods$|@!-?\d+,-?\d+;BDHF/.test(win.get_title() ?? ''))
+        if (!isApp(win) || mood.apps?.(actor, closing))
             return;
 
         const effect = new Rim();

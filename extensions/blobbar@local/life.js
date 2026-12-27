@@ -606,7 +606,8 @@ export class Drains {
         const power = this.strength.power;
         const win = actor.meta_window;
         if (!(power > 0) || !moves() || !win || Main.overview.visible || this.list.size >= 4 ||
-            actor.get_parent() !== global.window_group || win.is_fullscreen())
+            actor.get_parent() !== global.window_group || win.is_fullscreen() ||
+            Main.extensionManager.lookup('parasite@local')?.stateObj?.sinks?.(actor))
             return;
         const [ok, geom] = win.get_icon_geometry();
         const f = win.get_frame_rect();

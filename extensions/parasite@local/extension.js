@@ -11,6 +11,7 @@ import {Island} from './island.js';
 import {Reactions} from './reactions.js';
 import {setSpeed, setStrength} from './mood.js';
 import {toned} from './tone.js';
+import {Apps} from './venom/windows.js';
 import {Barbs} from './venom/barbs.js';
 import {Flood} from './venom/flood.js';
 import {Github} from './venom/github.js';
@@ -22,8 +23,8 @@ import {Stretch} from './venom/preview.js';
 
 // what a part follows besides its own switch; Venom's parts draw what they have an own way for, and Lite's the rest
 const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island'],
-    github: ['style', 'menus'], grab: ['style', 'switcher'], flood: ['style'], bar: ['style'], stretch: ['style'],
-    pods: ['style']};
+    github: ['style', 'menus'], grab: ['style', 'switcher'], flood: ['style'], bar: ['style'], stretch: ['style'], pods: ['style'],
+    apps: ['style', 'windows']};
 
 export default toned(class Parasite extends Extension {
     enable() {
@@ -38,7 +39,7 @@ export default toned(class Parasite extends Extension {
             read();
             this._signals.push(this._settings.connect(`changed::${key}`, read));
         }
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Flood, Bar, Stretch, Pods, Venom, Barbs]) {
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Flood, Bar, Stretch, Pods, Apps, Venom, Barbs]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
             for (const name of FOLLOWS[key] ?? [key])
@@ -124,6 +125,11 @@ export default toned(class Parasite extends Extension {
     /** For the desktop pods: Venom's goo for those that open (venom/desk.js), or null. */
     pods(page) {
         return this._parts?.find(part => part.name === 'pods')?.pane(page) ?? null;
+    }
+
+    /** For the taskbar's own drops: whether Venom takes this window down (venom/windows.js). */
+    sinks(actor) {
+        return this._parts?.find(part => part.name === 'apps')?.takes(actor) ?? false;
     }
 
     // tests only
