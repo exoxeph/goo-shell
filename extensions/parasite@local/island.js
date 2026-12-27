@@ -2,7 +2,6 @@
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {mood} from './mood.js';
 import {Part} from './part.js';
@@ -98,20 +97,11 @@ export class Island extends Part {
         this._settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._changed = this._settings.connect('changed::enable-animations', () =>
             this._guard(() => this._reset()));
-        const group = this._group = Main.layoutManager.uiGroup;
-        const added = ['child-added', 'actor-added'].find(name =>
-            GObject.signal_lookup(name, group.constructor.$gtype));
-        if (!added || !group.insert_child_below || !group.set_child_below_sibling)
-            throw new Error('Cannot watch the island layer');
-        this._added = group.connect(added, (_, actor) => this._guard(() => this._watch(actor)));
-        for (const actor of group.get_children())
-            this._watch(actor);
+        this._watchTop();
     }
 
     disable() {
         super.disable();
-        if (this._added)
-            this._group.disconnect(this._added);
         if (this._changed)
             this._settings.disconnect(this._changed);
         for (const state of this._items())
@@ -149,7 +139,7 @@ export class Island extends Part {
         }
         state.box = box;
         if (!actor.mapped || actor.opacity !== 255 || !this._settings.get_boolean('enable-animations') ||
-            box.width <= 1 || box.height <= 1 || mood.swallowing) {
+            box.width <= 1 || box.height <= 1 || mood.swallowing || mood.webbed) {
             this._hide(state);
             return;
         }

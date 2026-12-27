@@ -1,5 +1,13 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.parasite" path="/org/gnome/shell/extensions/parasite/">
+    <key name="style" type="s">
+      <choices>
+        <choice value="lite"/>
+        <choice value="venom"/>
+      </choices>
+      <default>'lite'</default>
+      <summary>Which animations: lite is every one from before; venom has its own for the island and the GitHub panel</summary>
+    </key>
     <key name="menus" type="b">
       <default>true</default>
       <summary>Menus</summary>

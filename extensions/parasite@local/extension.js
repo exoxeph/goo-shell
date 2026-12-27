@@ -11,6 +11,11 @@ import {Island} from './island.js';
 import {Reactions} from './reactions.js';
 import {setSpeed, setStrength} from './mood.js';
 import {toned} from './tone.js';
+import {Barbs} from './venom/barbs.js';
+import {Venom} from './venom/island.js';
+
+// what a part follows besides its own switch; Venom's parts draw what they have an own way for, and Lite's the rest
+const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island']};
 
 export default toned(class Parasite extends Extension {
     enable() {
@@ -25,12 +30,11 @@ export default toned(class Parasite extends Extension {
             read();
             this._signals.push(this._settings.connect(`changed::${key}`, read));
         }
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions]) {
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Venom, Barbs]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
-            this._signals.push(this._settings.connect('changed::' + key, sync));
-            if (Part === Reactions)
-                this._signals.push(this._settings.connect('changed::strength', sync));
+            for (const name of FOLLOWS[key] ?? [key])
+                this._signals.push(this._settings.connect(`changed::${name}`, sync));
             sync();
         }
         // the headless test driver (it sets SHOT_OUT) steers the animation frame by frame
@@ -52,9 +56,15 @@ export default toned(class Parasite extends Extension {
         delete globalThis.__parasiteTest;
     }
 
+    _wanted(key) {
+        if (FOLLOWS[key]?.[0] === 'style')
+            return this._settings.get_string('style') === 'venom' && FOLLOWS[key].slice(1).every(name => this._settings.get_boolean(name));
+        return this._settings.get_boolean(key) && !(key === 'reactions' && this._settings.get_string('strength') === 'off');
+    }
+
     _sync(Part, key) {
         const active = this._parts.find(part => part.name === key);
-        if (!this._settings.get_boolean(key) || (Part === Reactions && this._settings.get_string('strength') === 'off')) {
+        if (!this._wanted(key)) {
             if (active)
                 this._drop(active);
             return;

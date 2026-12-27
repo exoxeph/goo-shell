@@ -25,6 +25,7 @@ export default class Preferences extends ExtensionPreferences {
         }
         const changed = [];
         for (const [key, title, subtitle, values] of [
+            ['style', 'Animations', 'Lite: all of them as they were. Venom: wet goo, for now on the island’s panels, the GitHub panel, the dashboard, Alt+Tab, app windows, taskbar previews, the desktop pods and the top bar', ['lite', 'venom']],
             ['strength', 'Strength', 'For Reactions and Living taskbar', ['off', 'subtle', 'full']],
             ['speed', 'Speed', 'Everywhere. Light is fast, without strands, for slower computers', ['calm', 'normal', 'fast', 'light']],
         ]) {

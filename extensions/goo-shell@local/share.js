@@ -26,7 +26,7 @@ export const SETTINGS = {
     'deskwidgets': {'wifi-enabled': bool, 'updates-enabled': bool, 'notify': bool, 'widgets-place': word,
         'dashboard-toggle': keys, 'capture': keys, 'capture-clipboard': keys, 'looks-toggle': keys},
     'parasite': {menus: bool, switcher: bool, dialogs: bool, windows: bool, island: bool, reactions: bool, taskbar: bool,
-        strength: v => ['off', 'subtle', 'full'].includes(v), speed: v => ['calm', 'normal', 'fast', 'light'].includes(v)},
+        style: v => ['lite', 'venom'].includes(v), strength: v => ['off', 'subtle', 'full'].includes(v), speed: v => ['calm', 'normal', 'fast', 'light'].includes(v)},
     'goocat': {desktop: bool, laptop: bool, reminders: bool, you: bool, yarn: bool, coat: v => ['auto', 'ink', 'snow'].includes(v), 'wallpaper-eyes': bool, 'in-pictures': bool},
     'islehome': {'layout': word, 'controls': bool, 'weather': bool, 'actions': bool, 'pill-click': word},
     'codepulse': {'notify': bool, 'badge-local': bool, 'quiet-hours-start': clock, 'quiet-hours-end': clock},

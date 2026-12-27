@@ -7,6 +7,10 @@ export const mood = {
     hurry: 1.4,         // the speed setting: how much quicker than Isle's own springs
     light: false,       // no strands and no ripple, for slower computers
     swallowing: false,  // the island's own drips sit this out
+    webbed: false,      // and this: Venom has the island
+    seize: null,        // Venom's own way for Alt+Tab: (its popup, about to show) => whether it took that
+    own: null,          // Venom's own way for some menus: (menu, whether it opened) => whether it took that
+    apps: null,         // Venom's own way for app windows: (window actor, whether it closes) => whether it took that
 };
 
 export function setStrength(name) {
