@@ -17,6 +17,7 @@ import {PACE, Wet} from './sheet.js';
 import {FULL} from './web.js';
 
 const MOST = 4;             // windows at once
+const SLOWER = 1.18;        // than its sample: that was a little too quick to watch, day in day out
 const AROUND = 40;          // logical pixels around the window, for its shadow
 
 const boxOf = ({x, y, width, height}) => ({x, y, width, height});
@@ -231,7 +232,7 @@ export class Apps extends Wet {
     }
 
     _step(state, dt) {
-        const moving = state.web.step(dt / PACE);
+        const moving = state.web.step(dt / PACE / SLOWER);
         if (!moving && this._frozen === null) {
             this._forget(state.actor, state);
             return false;
