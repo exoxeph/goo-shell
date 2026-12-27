@@ -18,40 +18,13 @@ export function line(label, style = 'sub') {
         ellipsize: Pango.EllipsizeMode.END, max_width_chars: 1, single_line_mode: true});
 }
 
-export function grid(edge, source) {
-    const {pod, items, count, error} = source;
-    const folder = pod.kind === 'folder';
-    const collection = pod.kind === 'collection';
-    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 4});
-    const header = new Gtk.Box({spacing: 8});
-    const title = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, hexpand: true});
-    const order = pod.sort === 'name' ? 'Name' : 'Newest first';
-    const subtitle = folder ? order + (pod.filter === 'All' ? '' : ' · ' + pod.filter) :
-        collection ? 'Collection · Drop files to add references' : 'Recent · Read only';
-    const summary = count > items.length ? 'First 500 of ' + count : String(count ?? '…');
-    const status = line(error || summary + ' · ' + subtitle);
-    title.append(pod.name ? line(pod.name, 'title') :
-        button('Name this pod', () => edge.rename(pod)));
-    title.append(status);
-    header.append(title);
-    box.append(header);
-    const launch = uri => edge.launch(uri);
+/** The icons of what is in a pod: open, drag out, rename, trash. */
+export function tiles(edge, {pod, items}, columns) {
     const model = Gtk.StringList.new(items.map(item => item.uri));
     const selection = new Gtk.SingleSelection({model, autoselect: false, can_unselect: true});
     // nothing until you pick something: the Delete key acts on the selection
     selection.set_selected(Gtk.INVALID_LIST_POSITION);
     const selected = () => items[selection.get_selected()];
-    if (folder) header.append(button('Open folder', () => launch(pod.uri)));
-    if (collection) {
-        const del = button('Remove from pod', () => {
-            if (selected()) edge.replace(remove(pod, selected().uri));
-        });
-        del.set_visible(false);
-        selection.connect('selection-changed', () => del.set_visible(!!selected()));
-        header.append(del);
-    }
-    header.append(button('×', () => edge.dismiss()));
-
     const factory = new Gtk.SignalListItemFactory();
     factory.connect('setup', (_, cell) => {
         const tile = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 2,
@@ -73,10 +46,13 @@ export function grid(edge, source) {
         });
         drag.connect('drag-begin', () => {
             edge.exporting = pod.id;
-            drag.set_icon(new Gtk.WidgetPaintable({widget: tile}), 25, 25);
+            const looks = new Gtk.WidgetPaintable({widget: tile});
+            drag.set_icon(edge.lift ? looks.get_current_image() : looks, 25, 25);      // as it was, not faded like the one that stays
+            edge.lift?.(tile, true);
         });
         drag.connect('drag-end', () => {
             edge.exporting = false;
+            edge.lift?.(tile, false);
             edge.settle();
         });
         tile.add_controller(drag);
@@ -98,10 +74,10 @@ export function grid(edge, source) {
         }
     });
     factory.connect('unbind', (_, cell) => cell.get_child().cancel?.cancel());
-    const view = new Gtk.GridView({model: selection, factory, max_columns: 4, min_columns: 4,
+    const view = new Gtk.GridView({model: selection, factory, max_columns: columns, min_columns: columns,
         single_click_activate: false, vexpand: true});
     view.connect('activate', (_, i) => {
-        if (items[i] && !items[i].missing) launch(items[i].uri);
+        if (items[i] && !items[i].missing) edge.launch(items[i].uri);
     });
     const keys = new Gtk.EventControllerKey();
     keys.connect('key-pressed', (_, key, code, state) => {
@@ -115,6 +91,59 @@ export function grid(edge, source) {
         return true;
     });
     view.add_controller(keys);
+    return {view, selection, selected};
+}
+
+/** What happened to a file, and Undo; null when there is nothing to tell. */
+export function noticeBar(edge, pod) {
+    const {notice} = edge;
+    if (notice?.id !== pod.id || Date.now() >= notice.until) return null;
+    const bar = new Gtk.Box({spacing: 8});
+    const text = line(notice.text);
+    text.set_tooltip_text(notice.text);
+    if (!notice.undo || edge.lift) {
+        // an error is read whole, and so is anything in Venom's narrow pods
+        text.set_single_line_mode(false);
+        text.set_wrap(true);
+        text.set_lines(notice.undo ? 2 : 3);
+    }
+    bar.append(text);
+    if (notice.undo) bar.append(button('Undo', () => {
+        edge.notice = null;
+        notice.undo();
+    }));
+    return bar;
+}
+
+export function grid(edge, source) {
+    const {pod, items, count, error} = source;
+    const folder = pod.kind === 'folder';
+    const collection = pod.kind === 'collection';
+    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 4});
+    const header = new Gtk.Box({spacing: 8});
+    const title = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, hexpand: true});
+    const order = pod.sort === 'name' ? 'Name' : 'Newest first';
+    const subtitle = folder ? order + (pod.filter === 'All' ? '' : ' · ' + pod.filter) :
+        collection ? 'Collection · Drop files to add references' : 'Recent · Read only';
+    const summary = count > items.length ? 'First 500 of ' + count : String(count ?? '…');
+    const status = line(error || summary + ' · ' + subtitle);
+    title.append(pod.name ? line(pod.name, 'title') :
+        button('Name this pod', () => edge.rename(pod)));
+    title.append(status);
+    header.append(title);
+    box.append(header);
+    const {view, selection, selected} = tiles(edge, source, 4);
+    if (folder) header.append(button('Open folder', () => edge.launch(pod.uri)));
+    if (collection) {
+        const del = button('Remove from pod', () => {
+            if (selected()) edge.replace(remove(pod, selected().uri));
+        });
+        del.set_visible(false);
+        selection.connect('selection-changed', () => del.set_visible(!!selected()));
+        header.append(del);
+    }
+    header.append(button('×', () => edge.dismiss()));
+
     if (items.length) {
         box.append(new Gtk.ScrolledWindow({child: view, vexpand: true,
             hscrollbar_policy: Gtk.PolicyType.NEVER}));
@@ -125,24 +154,9 @@ export function grid(edge, source) {
         empty.set_vexpand(true);
         box.append(empty);
     }
-    const notice = edge.notice;
-    if (notice?.id === pod.id && Date.now() < notice.until) {
-        const bar = new Gtk.Box({spacing: 8});
-        const text = line(notice.text);
-        text.set_tooltip_text(notice.text);
-        if (!notice.undo) {
-            // an error is read whole
-            text.set_single_line_mode(false);
-            text.set_wrap(true);
-            text.set_lines(3);
-        }
-        bar.append(text);
-        if (notice.undo) bar.append(button('Undo', () => {
-            edge.notice = null;
-            notice.undo();
-        }));
-        box.append(bar);
-    } else if (folder) box.append(line('Folder drops are off. Use a collection to keep references.'));
+    const notice = noticeBar(edge, pod);
+    if (notice) box.append(notice);
+    else if (folder) box.append(line('Folder drops are off. Use a collection to keep references.'));
     return box;
 }
 

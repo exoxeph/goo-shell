@@ -1,6 +1,7 @@
 import Gtk from 'gi://Gtk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import {isFree} from './free.js';
 import {button, line} from './grid.js';
 import {connect, switchTo} from './icons.js';
 import {add, filters, isApp, isFile, pod} from './store.js';
@@ -140,9 +141,11 @@ export function editor(edge, current, page = 'actions') {
 // The first run: the desktop has just been sorted. Keep it, or change it.
 export function welcome(edge, answered) {
     const sorted = edge.pods.filter(p => p.takes);
-    if (!sorted.length) return answered();
+    // in Venom they may all have been pulled off the edge by now: then they were seen
+    const first = edge.fences ? sorted.find(p => !isFree(p)) : sorted[0];
+    if (!first) return answered();
     const count = sorted.reduce((n, p) => n + p.items.length, 0);
-    edge.expand(sorted[0].id, true);
+    edge.expand(first.id, true);
     const content = box();
     content.append(line(`Sorted ${count} desktop item${count === 1 ? '' : 's'}`, 'title'));
     content.append(line(`Into ${sorted.length} unnamed pod${sorted.length === 1 ? '' : 's'}. No file was moved.`));
@@ -150,7 +153,7 @@ export function welcome(edge, answered) {
     content.append(line('Drag entries from one pod to another.'));
     content.append(row(button('Customise', () => {
         answered();
-        editor(edge, edge.pods.find(p => p.id === sorted[0].id), 'name');
+        editor(edge, edge.pods.find(p => p.id === first.id), 'name');
     }), button('Keep as it is', () => {
         answered();
         edge.dismiss();

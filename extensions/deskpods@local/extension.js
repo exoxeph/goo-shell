@@ -6,6 +6,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {connect, look, switchTo} from './icons.js';
+import {Rooms, toDesktop} from './rooms.js';
 import {isLight, toned} from './tone.js';
 
 const leaving = new Set();      // helpers GNOME has yet to see go
@@ -21,15 +22,19 @@ export default toned(class DeskPods extends Extension {
             obj === global.window_manager ? obj.connect_after(name, fn) : obj.connect(name, fn)]);
         on(global.window_manager, 'map', (_, actor) => {
             const w = actor.meta_window;
-            if (this.actor || !this.client?.owns_window(w) || w.get_title() !== 'Desk Pods') return;
-            this.actor = actor;
-            if (Meta.WaylandClient.new_subprocess) {
-                w.set_type(Meta.WindowType.DESKTOP);
-                w.hide_from_window_list();
-            } else {
-                this.client.make_desktop(w);
-                this.client.hide_from_window_list(w);
+            if (!this.client?.owns_window(w) || !w.get_title()?.startsWith('Desk Pod')) return;
+            const strip = w.get_title() === 'Desk Pods';
+            if (strip && this.actor) return;
+            toDesktop(this.client, w);
+            if (!strip) {
+                this.rooms?.mapped(actor);
+                return;
             }
+            this.actor = actor;
+            actor.connect('destroy', () => {        // before GNOME says that the program is gone
+                if (this.actor === actor)
+                    this.actor = null;
+            });
             this.place();
         });
         on(Main.layoutManager, 'monitors-changed', () => this.place());
@@ -45,9 +50,11 @@ export default toned(class DeskPods extends Extension {
                 this.send('close');
             if (this.actor && event.type() === Clutter.EventType.BUTTON_PRESS) {
                 const target = stage.get_event_actor(event);
-                if (target && (target === this.actor || this.actor.contains(target)))
-                    this.actor.meta_window.focus(event.get_time());
-                else if (!target?.meta_window || !this.client.owns_window(target.meta_window))
+                const own = target?.meta_window && this.client.owns_window(target.meta_window) ? target.meta_window :
+                    target && this.actor.contains(target) ? this.actor.meta_window : null;
+                if (own)
+                    own.focus(event.get_time());
+                else
                     this.send('close');
             }
             return Clutter.EVENT_PROPAGATE;
@@ -61,15 +68,17 @@ export default toned(class DeskPods extends Extension {
     }
 
     // The helper sizes itself in its own pixels; at scale 2 the Shell may count twice as many.
-    height(area) {
-        return Math.floor(area.height / St.ThemeContext.get_for_stage(global.stage).scale_factor);
+    size(area) {
+        const s = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        return `${Math.floor(area.width / s)}x${Math.floor(area.height / s)}`;
     }
 
     place() {
         const a = this.area();
         if (!a || !this.actor) return;
         this.actor.meta_window.move_frame(true, a.x, a.y);
-        this.send(String(this.height(a)));
+        this.send(this.size(a));
+        this.rooms?.again();
     }
 
     send(line) {
@@ -88,11 +97,17 @@ export default toned(class DeskPods extends Extension {
 
     start() {
         const started = GLib.get_monotonic_time();
-        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDIN_PIPE});
+        // parasite's goo for pods that open, in Venom; without it they open in the strip
+        const pane = Main.extensionManager.lookup('parasite@local')?.stateObj?.pods?.({
+            area: () => this.area(),
+            strip: () => this.actor,
+            lost: () => this.again(),
+        }) ?? null;
+        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDIN_PIPE | (pane ? Gio.SubprocessFlags.STDOUT_PIPE : 0)});
         launcher.setenv('GDK_BACKEND', 'wayland', true);
         const area = this.area();
-        const args = ['gjs', '-m', this.path + '/helper.js', String(area ? this.height(area) : 720),
-            isLight() ? 'light' : 'dark'];
+        const args = ['gjs', '-m', this.path + '/helper.js', area ? this.size(area) : '1280x720',
+            isLight() ? 'light' : 'dark', pane ? 'venom' : 'lite'];
         this.pending = Promise.resolve();
         try {
             if (Meta.WaylandClient.new_subprocess) {
@@ -105,6 +120,8 @@ export default toned(class DeskPods extends Extension {
             // Our copy of the helper's connection. Left open, the window outlives the helper until the garbage
             // collector closes it, where GNOME cannot clean up: a dead picture of the pods stays on the desktop.
             launcher.close();
+            if (pane)
+                this.rooms = new Rooms({output: this.proc.get_stdout_pipe(), area: () => this.area(), send: what => this.send(JSON.stringify(what))}, pane);
             // Held until GNOME has seen the helper go. Let go sooner, as when every add-on starts again at once, the
             // garbage collector would close its window, with the same dead picture.
             const {client} = this;
@@ -119,12 +136,13 @@ export default toned(class DeskPods extends Extension {
             });
         } catch (e) {
             console.error(e);
+            pane?.stop();
             this.retry(started);
         }
     }
 
     retry(started) {
-        this.actor = this.client = this.proc = null;
+        this.leave();
         if (GLib.get_monotonic_time() - started >= 10e6) this.failures = 0;
         else this.failures++;
         if (this.failures >= 3) {
@@ -133,6 +151,25 @@ export default toned(class DeskPods extends Extension {
             return;
         }
         this.timer = GLib.timeout_add(0, 500 * 2 ** Math.max(0, this.failures - 1), () => {
+            this.timer = 0;
+            this.start();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // the program is gone, or about to be
+    leave() {
+        this.rooms?.stop();
+        this.rooms = this.actor = this.client = this.proc = null;
+    }
+
+    /** For parasite: Venom's goo for the pods is there now, or no longer. They start afresh in the other style. */
+    again() {
+        if (!this._on || !this.proc || this.timer) return;
+        const {proc} = this;
+        this.leave();
+        proc.force_exit();
+        this.timer = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this.timer = 0;
             this.start();
             return GLib.SOURCE_REMOVE;
@@ -157,7 +194,8 @@ export default toned(class DeskPods extends Extension {
         this.signals = [];
         if (this.timer) GLib.Source.remove(this.timer);
         this.timer = 0;
-        this.proc?.force_exit();
-        this.actor = this.client = this.proc = null;
+        const {proc} = this;
+        this.leave();
+        proc?.force_exit();
     }
 });

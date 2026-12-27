@@ -40,6 +40,11 @@ export function style(win, accent, light) {
             box-shadow: none; padding: 5px 10px; border-radius: 14px; min-height: 22px; }
         .pods button:hover { background: #37373e; }
         .pods button:disabled { color: #777; }
+        /* both tones */
+        .pods .loose .filename { color: white; text-shadow: 0 1px 2px black, 0 0 6px black; }
+        .pods .loose gridview child, .pods .loose gridview child:hover { background: transparent; }
+        .pods button.quiet { background: transparent; padding: 0; min-height: 24px; min-width: 24px; opacity: 0.6; }
+        .pods button.quiet:hover { opacity: 1; }
         .pods entry:focus { box-shadow: inset 0 0 0 1px ${accent}; }
     `;
     css.load_from_data(light ? flippedSheet(sheet) : sheet, -1);

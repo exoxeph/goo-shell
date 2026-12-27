@@ -1,28 +1,33 @@
 import Gtk from 'gi://Gtk?version=4.0';
-import Gdk from 'gi://Gdk?version=4.0';
 import GLib from 'gi://GLib';
 import {Motion, advance} from './motion.js';
 import {LIFE, Spring} from './spring.js';
-import {capacity, reveal, clamp, pitch, layout} from './folds.js';
+import {capacity, reveal, clamp, layout} from './folds.js';
 import {Skin, Panel, style} from './skin.js';
 import {Source, open} from './sources.js';
+import {isFree, tidy} from './free.js';
+import {Fences} from './fences.js';
 import {move} from './store.js';
-import {grid, line, fileTarget} from './grid.js';
+import {controls} from './controls.js';
+import {grid, line} from './grid.js';
 import {editor} from './menu.js';
-import {entryMenu} from './entries.js';
 
-const later = (ms, fn) => GLib.timeout_add(0, ms, () => {
+export const later = (ms, fn) => GLib.timeout_add(0, ms, () => {
     fn();
     return GLib.SOURCE_REMOVE;
 });
-const stop = timer => { if (timer) GLib.Source.remove(timer); return 0; };
+// what is in a pod; not its name or its place
+const shows = ({kind, uri, items, sort, filter}) => JSON.stringify([kind, uri, items, sort, filter]);
+export const stop = timer => { if (timer) GLib.Source.remove(timer); return 0; };
 
 export class Edge {
-    constructor(app, height, pods, save, accent, light) {
+    /** `tell`: Venom, where every open pod is a window of its own that the desktop is told about; none in Lite. */
+    constructor(app, [width, height], pods, save, accent, light, tell) {
         this.height = height;
         this.pods = pods;
         this.save = save;
         this.debug = !!GLib.getenv('GOO_PODS_DEBUG');
+        this.fences = tell ? new Fences(this, app, [width, height], tell) : null;
         this.sources = new Map();
         this.states = new Map();
         this.alpha = new Spring(1, LIFE);
@@ -38,11 +43,12 @@ export class Edge {
         this.win.set_child(overlay);
         this.settings = Gtk.Settings.get_default();
         this.settings.connect('notify::gtk-enable-animations', () => this.draw());
-        this.controls(overlay);
+        controls(this, overlay);
         // A click elsewhere never reaches this window (its empty parts let clicks through): losing focus says so.
         // A list opened inside the pod takes focus too, so look again a moment later.
         this.focusChanged = () => later(80, () => {
             const inList = this.menu || this.win.get_focus()?.get_ancestor(Gtk.Popover.$gtype);
+            if (this.fences) return;        // they mind their own
             if (this.debug && !this.win.is_active) printerr('PODS focus lost, in list ' + !!inList);
             if (!inList && !this.win.is_active && !this.drag && !this.press && !this.exporting) this.dismiss();
         });
@@ -64,13 +70,17 @@ export class Edge {
             }
         });
         this.win.present();
+        this.fences?.sync();
     }
 
+    /** The pods at the edge: in Venom others stand on the desktop. */
+    get strip() { return this.fences ? this.pods.filter(p => !isFree(p) && p.id !== this.carried) : this.pods; }
     get animate() { return this.settings.gtk_enable_animations; }
-    get index() { return this.active === '+' ? this.pods.length : this.pods.findIndex(p => p.id === this.active); }
-    get total() { return this.pods.length + Number(this.active === '+'); }
+    get index() { return this.active === '+' ? this.strip.length : this.strip.findIndex(p => p.id === this.active); }
+    get total() { return this.strip.length + Number(this.active === '+'); }
 
-    resize(height) {
+    resize(width, height) {
+        this.fences?.resize([width, height]);
         if (height === this.height) return;
         this.height = height;
         this.skin.set_size_request(460, height);
@@ -101,7 +111,11 @@ export class Edge {
 
     sync() {
         for (const [id, src] of this.sources) {
-            if (this.pods.includes(src.pod)) continue;
+            const now = this.pods.find(p => p.id === id);
+            if (now && shows(now) === shows(src.pod)) {
+                src.pod = now;
+                continue;
+            }
             src.dispose();
             this.sources.delete(id);
         }
@@ -112,6 +126,7 @@ export class Edge {
                 if (this.menu) this.stale = true;
                 else if (this.active === p.id && !this.editing)
                     this.content(grid(this, src));
+                this.fences?.refresh(p.id);
                 this.draw();
             });
             this.sources.set(p.id, src);
@@ -119,15 +134,19 @@ export class Edge {
     }
 
     commit(pods) {
+        pods = tidy(pods);
         try {
             this.save(pods);
         } catch (e) {
             console.error(e);
-            if (this.active) this.content(line('Could not save pods. ' + e.message));
+            const text = 'Could not save pods. ' + e.message;
+            this.fences?.failed(text);
+            if (this.active) this.content(line(text));
             return false;
         }
         this.pods = pods;
         this.sync();
+        this.fences?.sync();
         return true;
     }
 
@@ -148,7 +167,7 @@ export class Edge {
         const origin = this.rows.find(r => r.id === '+')?.y ?? this.height / 2;
         if (!this.commit([...this.pods, p])) return false;
         this.dismiss();
-        this.showIndex(this.pods.length - 1);
+        this.showIndex(this.strip.length - 1);
         const state = this.state(p.id, {y: origin, w: 12, h: 12});
         state.sprout(origin);
         this.draw();
@@ -162,12 +181,11 @@ export class Edge {
     reorder(from, to) {
         if (!this.commit(move(this.pods, from, to))) return;
         this.dismiss();
-        this.showIndex(to);
+        this.showIndex(this.strip.findIndex(p => p.id === this.pods[to]?.id));
         this.draw();
     }
 
-    launch(uri) {
-        const id = this.active;
+    launch(uri, id = this.active) {
         open(uri).catch(e => this.say(id, e.message));
     }
 
@@ -217,6 +235,7 @@ export class Edge {
     }
 
     content(widget) {
+        if (this.fences) return this.fences.peeked?.content(widget);
         this.focus = this.back = null;
         if (this.debug) {
             stop(this.asked);
@@ -235,6 +254,7 @@ export class Edge {
 
     expand(id, edit = false) {
         this.activity();
+        if (this.fences) return this.fences.peek(id, edit);
         this.snap = stop(this.snap);
         this.flinch = stop(this.flinch);
         this.active = id;
@@ -255,6 +275,7 @@ export class Edge {
     }
 
     dismiss() {
+        if (this.fences) return this.fences.unpeek();
         if (this.dialog || !this.active) return;
         this.activity();
         const i = this.index;
@@ -264,7 +285,7 @@ export class Edge {
         this.menu?.popdown();
         this.editing = false;
         this.flinch = stop(this.flinch);
-        this.showIndex(Math.min(i, this.pods.length - 1));
+        this.showIndex(Math.min(i, this.strip.length - 1));
         this.draw();
     }
 
@@ -295,14 +316,16 @@ export class Edge {
 
     paint(dt) {
         const open = this.index;
+        const {strip} = this;
         const rows = layout(this.height, this.total, this.offset, open)
-            .filter(r => r.i <= this.pods.length);
+            .filter(r => r.i <= strip.length);
         const live = new Set();
-        const hover = this.pods.findIndex(p => p.id === this.hot);
+        const hot = this.fences?.peeked?.id ?? this.hot;
+        const hover = strip.findIndex(p => p.id === hot);
         this.alpha.target = this.idle ? .7 : 1;
         let moving = advance([this.alpha], dt, this.animate);
         for (const r of rows) {
-            const p = this.pods[r.i];
+            const p = strip[r.i];
             r.id = p?.id ?? '+';
             live.add(r.id);
             r.name = p?.name;
@@ -311,7 +334,7 @@ export class Edge {
             if (p?.kind === 'collection') r.count = p.items.length;
             const s = this.state(r.id, r);
             const active = r.id === this.active;
-            r.hot = r.id === this.hot;
+            r.hot = r.id === hot;
             const dragging = r.id === this.drag?.id;
             if (dragging && !r.ridge) r.mouth = this.drag.y;
             const neighbor = hover >= 0 && Math.abs(hover - r.i) === 1;
@@ -354,7 +377,7 @@ export class Edge {
 
     scroll(delta, smooth = false) {
         if (this.active) this.dismiss();
-        const n = this.pods.length;
+        const n = this.strip.length;
         this.activity();
         this.snap = stop(this.snap);
         this.offset = clamp(this.offset + delta, 0, n - capacity(this.height, n));
@@ -367,113 +390,6 @@ export class Edge {
             });
         }
         this.draw();
-    }
-
-    controls(widget) {
-        const capture = controller => {
-            controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-            widget.add_controller(controller);
-        };
-        const motion = new Gtk.EventControllerMotion();
-        const hover = row => {
-            this.activity();
-            const id = row?.id;
-            if (id !== this.hot) {
-                this.hot = id;
-                widget.set_tooltip_text(row?.ridge ? row.name : null);
-                this.draw();
-            }
-        };
-        for (const signal of ['enter', 'motion'])
-            motion.connect(signal, (_, x, y) => hover(this.hit(x, y)));
-        motion.connect('leave', () => hover(null));
-        capture(motion);
-
-        const keys = new Gtk.EventControllerKey();
-        keys.connect('key-pressed', (_, key) => {
-            if (key !== Gdk.KEY_Escape) return false;
-            // one step back: the menu, then a rename, then the pod
-            if (this.menu || this.back) {
-                this.menu ? this.menu.popdown() : this.back();
-                return true;
-            }
-            this.press = null;
-            this.endDrop();
-            this.dismiss();
-            return true;
-        });
-        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE);
-        this.win.add_controller(keys);
-        const wheel = new Gtk.EventControllerScroll({flags: Gtk.EventControllerScrollFlags.VERTICAL});
-        wheel.connect('scroll', (_, dx, dy) => {
-            if (this.active && this.hot === this.active) return false;
-            const smooth = wheel.get_unit() === Gdk.ScrollUnit.SURFACE;
-            this.scroll(smooth ? dy / pitch : Math.sign(dy), smooth);
-            return true;
-        });
-        capture(wheel);
-
-        const menu = new Gtk.GestureClick({button: Gdk.BUTTON_SECONDARY});
-        menu.connect('pressed', (_, n, x, y) => {
-            const r = this.hit(x, y);
-            if (r && r.id === this.active) {
-                if (this.back) return; // the name field has its own menu
-                let w = this.editing ? null : widget.pick(x, y, Gtk.PickFlags.DEFAULT);
-                while (w && !w.entry) w = w.get_parent();
-                if (w) {
-                    w.entry.choose();
-                    entryMenu(this, this.pods[this.index], w.entry.item, x, y);
-                    return;
-                }
-            }
-            if (r && !r.ridge && r.id !== '+') this.expand(r.id, true);
-        });
-        capture(menu);
-        const gesture = new Gtk.GestureDrag({button: Gdk.BUTTON_PRIMARY});
-        // Newer GTK never tells it that a file dragged out was let go, and the next click would be lost.
-        this.settle = () => gesture.reset();
-        gesture.connect('drag-begin', (_, x, y) => {
-            const r = this.hit(x, y);
-            if (r && r.id === this.active) {
-                gesture.set_state(Gtk.EventSequenceState.DENIED);
-                return;
-            }
-            this.press = {r, x, y};
-        });
-        gesture.connect('drag-update', (_, dx, dy) => {
-            const press = this.press;
-            if (!press?.r || press.r.ridge || press.r.id === '+' || Math.abs(dy) < 8) return;
-            press.moved = true;
-            const target = this.hit(2, press.y + dy);
-            if (target?.ridge) this.roll(target.ridge);
-            else this.rolling = stop(this.rolling);
-            hover(target);
-        });
-        gesture.connect('drag-end', (_, dx, dy) => {
-            const press = this.press;
-            this.press = null;
-            this.rolling = stop(this.rolling);
-            if (!press) return;
-            const r = press.r;
-            if (!r) return this.dismiss();
-            if (press.moved) {
-                const to = this.hit(2, press.y + dy);
-                if (to) this.reorder(r.i, Math.min(to.i, this.pods.length - 1));
-            } else if (r.ridge) {
-                this.dismiss();
-                this.showIndex(r.i);
-                this.draw();
-            } else {
-                this.expand(r.id);
-            }
-        });
-        gesture.connect('cancel', () => {
-            this.press = null;
-            this.rolling = stop(this.rolling);
-        });
-        capture(gesture);
-
-        capture(fileTarget(this, later, stop));
     }
 
     roll(direction) {

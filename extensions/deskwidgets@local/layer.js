@@ -12,6 +12,9 @@ function desktop(win) {
         /^(Desktop Icons [0-9]+|@!-?\d+,-?\d+;BDHF)$/.test(win.get_title() ?? '');
 }
 
+// Pods that stand about the desktop (deskpods, fence.js) go over the widgets: one let go there could not be reached again.
+const isPod = win => /^Desk Pod /.test(win.get_title() ?? '');
+
 export class Layer {
     _signals = new Signals();
     _windows = new Signals();
@@ -63,6 +66,10 @@ export class Layer {
             for (const signal of ['notify::title', 'notify::minimized',
                 'notify::maximized-horizontally', 'notify::maximized-vertically'])
                 this._windows.on(win, signal, () => this.queue());
+            if (isPod(win)) {
+                ceiling = Math.min(ceiling, i);
+                return;
+            }
             if (desktop(win)) {
                 index = i + 1;
                 return;

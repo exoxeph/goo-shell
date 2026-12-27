@@ -67,7 +67,9 @@ try {
 const pods = load();
 const app = new Gtk.Application({flags: Gio.ApplicationFlags.NON_UNIQUE});
 app.connect('activate', () => {
-    const edge = new Edge(app, Number(ARGV[0]), pods, save, accent, ARGV[1] === 'light');
+    // what the desktop has to know, a line each
+    const tell = ARGV[2] === 'venom' ? what => print(JSON.stringify(what)) : null;
+    const edge = new Edge(app, ARGV[0].split('x').map(Number), pods, save, accent, ARGV[1] === 'light', tell);
     // A renamed, trashed or restored file: the pods and the sorted list change together,
     // or the next look at the desktop would sort it as something new.
     edge.follow = change => {
@@ -84,7 +86,8 @@ app.connect('activate', () => {
             const [line] = stream.read_line_finish_utf8(res);
             if (line === null) return app.quit();
             if (line === 'close') edge.dismiss();
-            else if (Number(line) > 0) edge.resize(Number(line));
+            else if (line.startsWith('{')) edge.fences?.hear(JSON.parse(line));
+            else if (/^\d+x\d+$/.test(line)) edge.resize(...line.split('x').map(Number));
             listen();
         });
     }
@@ -108,11 +111,16 @@ app.connect('activate', () => {
             }
             return GLib.SOURCE_REMOVE;
         };
-        edge.watch = desktop.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
-        edge.watch.connect('changed', () => {
-            if (timer) GLib.Source.remove(timer);
-            timer = GLib.timeout_add(0, 300, resort);
-        });
+        try {
+            edge.watch = desktop.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            edge.watch.connect('changed', () => {
+                if (timer) GLib.Source.remove(timer);
+                timer = GLib.timeout_add(0, 300, resort);
+            });
+        } catch (e) {
+            // the system has no more watchers to give: sorted now, and again at the next start
+            console.warn('Desk Pods cannot follow the desktop. ' + e.message);
+        }
         resort();
     }
     if (extra.review) {
