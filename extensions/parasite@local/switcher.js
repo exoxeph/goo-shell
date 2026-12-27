@@ -4,6 +4,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
 import {Hang} from './hang.js';
+import {mood} from './mood.js';
 
 export class Switcher extends Hang {
     enable() {
@@ -34,9 +35,10 @@ export class Switcher extends Hang {
             changed: state => {
                 const rising = popup.opacity > last;
                 last = popup.opacity;
-                if (rising && !state.growth?.open)
-                    this._open(state);
-                else if (!rising && state.growth?.open)
+                if (rising && !state.growth?.open) {
+                    if (!mood.seize?.(popup))
+                        this._open(state);
+                } else if (!rising && state.growth?.open)
                     this._close(state);
             },
         });
