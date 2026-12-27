@@ -25,7 +25,7 @@ const names = path => {
 // nanoseconds on a processor, by every thread of the shell
 const cpu = () => names('/proc/self/task').reduce((sum, t) => sum + Number(read(`/proc/self/task/${t}/schedstat`).split(' ')[0]), 0);
 // nanoseconds on the graphics chip (Intel and AMD say so); the same client can be behind several files
-const gpu = () => {
+export const gpuTime = () => {
     const clients = new Map();
     for (const f of names('/proc/self/fdinfo')) {
         const text = read(`/proc/self/fdinfo/${f}`);
@@ -36,10 +36,29 @@ const gpu = () => {
     return [...clients.values()].reduce((a, b) => a + b, 0);
 };
 
+/** Megabytes. */
+export const memory = () => Math.round(Number(read('/proc/self/smaps_rollup').match(/^Pss:\s+(\d+)/m)[1]) / 1024);
+
+/** Megabytes the graphics chip holds for the shell, by what the driver calls them (total, resident, purgeable…). */
+export const gpuMemory = () => {
+    const clients = new Map();
+    for (const f of names('/proc/self/fdinfo')) {
+        const text = read(`/proc/self/fdinfo/${f}`), id = text.match(/drm-client-id:\s*(\d+)/)?.[1];
+        if (id)
+            clients.set(id, text);
+    }
+    const sum = {};
+    for (const text of clients.values()) {
+        for (const [, kind, n, unit] of text.matchAll(/drm-(\w+)-(?:system|local|stolen|vram|gtt)[\w-]*:\s*(\d+)\s*(\w*)/g))
+            sum[kind] = (sum[kind] ?? 0) + n / ({KiB: 1024, MiB: 1}[unit] ?? 1048576);
+    }
+    return Object.fromEntries(Object.entries(sum).map(([kind, mb]) => [kind, Math.round(mb)]));
+};
+
 // A hidden desktop has no screen to wait for, and draws hundreds of frames a second whenever anything moves. This makes it
 // wait as a 60 Hz screen would (sleeping, which costs no processor time), so that what is measured is what a laptop does.
 const FRAME = 1e6 / 60;
-function pace() {
+export function pace() {
     let painted = 0, updates = 0, last = 0;
     const rest = since => {
         const left = since + FRAME - GLib.get_monotonic_time();
@@ -62,10 +81,10 @@ export async function cost({wait, note}) {
     let paints = 0;
     global.stage.connect('after-paint', () => paints++);
     const sample = async (name, during) => {
-        const [c, g, p, t] = [cpu(), gpu(), paints, GLib.get_monotonic_time()];
+        const [c, g, p, t] = [cpu(), gpuTime(), paints, GLib.get_monotonic_time()];
         await during();
         const ns = (GLib.get_monotonic_time() - t) * 1000;
-        note(`COST ${name} cpu ${((cpu() - c) / ns * 100).toFixed(2)} gpu ${((gpu() - g) / ns * 100).toFixed(2)} frames ${((paints - p) / ns * 1e9).toFixed(1)}`);
+        note(`COST ${name} cpu ${((cpu() - c) / ns * 100).toFixed(2)} gpu ${((gpuTime() - g) / ns * 100).toFixed(2)} frames ${((paints - p) / ns * 1e9).toFixed(1)}`);
     };
     await wait(11000);
     Main.overview.hide();
@@ -74,7 +93,7 @@ export async function cost({wait, note}) {
     System.gc();
     await wait(300);
     note(`info the cat is on the ${globalThis.__goocatTest?.cat.on ?? '-'}`);
-    note(`COST memory ${(Number(read('/proc/self/smaps_rollup').match(/^Pss:\s+(\d+)/m)[1]) / 1024).toFixed(0)}`);
+    note(`COST memory ${memory()}`);
     const {menu} = Main.panel.statusArea.quickSettings;
     await sample('menus', async () => {
         for (let i = 0; i < 5; i++) {
@@ -279,4 +298,188 @@ export async function unlockbar({wait, note}) {
         note(`UNLOCK ${round}: at rest after ${last} ms, icons under the island until ${under} ms`);
     }
     note('COST done');
+}
+
+// What the mode costs beyond its animations: at rest, while a small thing elsewhere goes on redrawing (an app with a spinner), while
+// the pointer crosses the bars, and what memory is left with after everything was opened a few times.
+// usage: KEYFILE_SET="org/gnome/shell/extensions/parasite:style='venom'" bash tests/cats.sh <results> toll
+export async function toll({wait, note}) {
+    pace();
+    let paints = 0;
+    global.stage.connect('after-paint', () => paints++);
+    const sample = async (name, during) => {
+        const [c, g, p, t] = [cpu(), gpuTime(), paints, GLib.get_monotonic_time()];
+        await during();
+        const ns = (GLib.get_monotonic_time() - t) * 1000, n = Math.max(1, paints - p);
+        note(`TOLL ${name}: processor ${((cpu() - c) / ns * 100).toFixed(1)}%, graphics ${((gpuTime() - g) / ns * 100).toFixed(1)}%, ${(n / ns * 1e9).toFixed(1)} frames/s, a frame ${((cpu() - c) / 1e6 / n).toFixed(2)} + ${((gpuTime() - g) / 1e6 / n).toFixed(2)} ms`);
+    };
+    const hold = name => {
+        System.gc();
+        note(`TOLL memory ${name}: ${memory()} MB, graphics ${JSON.stringify(gpuMemory())}`);
+    };
+    await wait(11000);
+    Main.overview.hide();
+    await wait(4000);
+    note(`TOLL style ${globalThis.__parasiteTest?._settings.get_string('style')}`);
+    hold('at first');
+    await sample('rest', () => wait(8000));
+    const box = new St.Widget({style: 'background-color: red;', width: 60, height: 60, x: 900, y: 700}), clock = new Clutter.Timeline({actor: box, duration: 1000, repeat_count: -1});
+    Main.layoutManager.uiGroup.add_child(box);
+    let i = 0;
+    clock.connect('new-frame', () => (box.opacity = 100 + i++ % 100));
+    const spin = async (name, during) => {
+        clock.start();
+        await wait(300);
+        await sample(name, during);
+        clock.stop();
+    };
+    await spin('something redraws', () => wait(5000));
+    const pointer = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const {width, height} = Main.layoutManager.primaryMonitor;
+    for (const [name, y] of [['the top bar', 16], ['the taskbar', height - 30], ['the desktop', height / 2]]) {
+        await sample(`pointer over ${name}`, async () => {
+            for (let k = 0; k < 150; k++) {
+                pointer.notify_absolute_motion(GLib.get_monotonic_time(), width * (0.05 + 0.9 * k / 150), y);
+                await wait(16);
+            }
+        });
+        await wait(1500);
+    }
+    hold('before use');
+    const {menu} = Main.panel.statusArea.quickSettings, dash = Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.dashboard;
+    for (let round = 1; round <= 4; round++) {
+        for (let k = 0; k < 3; k++) {
+            for (const thing of [menu, ...dash ? [dash] : []]) {
+                thing.open();
+                await wait(1000);
+                thing.close();
+                await wait(700);
+            }
+        }
+        await wait(600);
+        hold(`after round ${round}`);
+    }
+    await wait(2000);
+    await sample('rest after use', () => wait(6000));
+    await spin('something redraws after use', () => wait(4000));
+    note('done');
+}
+
+// What memory does over ordinary use, as it is and without tidying it up first, and whether a clock goes on when nothing moves.
+export async function hoard({wait, note}) {
+    pace();
+    let paints = 0;
+    global.stage.connect('after-paint', () => paints++);
+    await wait(11000);
+    Main.overview.hide();
+    await wait(3000);
+    const parasite = globalThis.__parasiteTest, seat = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat();
+    const keys = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE), pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const key = (k, down) => keys.notify_keyval(GLib.get_monotonic_time(), k, down ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
+    const windows = () => global.get_window_actors().map(a => a.meta_window).filter(w => w.get_window_type() === 0 && !w.skip_taskbar);
+    const say = name => note(`HOARD ${name}: ${memory()} MB, graphics ${gpuMemory().total}, of it purgeable ${gpuMemory().purgeable}`);
+    note(`HOARD style ${parasite._settings.get_string('style')}`);
+    for (const app of ['org.gnome.Nautilus', 'org.gnome.Calculator', 'org.gnome.TextEditor'])
+        Gio.DesktopAppInfo.new(`${app}.desktop`).launch([], null);
+    await wait(5000);
+    say(`${windows().length} windows open`);
+    const {menu} = Main.panel.statusArea.quickSettings, dash = Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.dashboard;
+    let from = null;
+    const begin = () => (from = [cpu(), gpuTime(), paints, GLib.get_monotonic_time()]);
+    // where our own time goes: every method of a part and what it draws with
+    const spent = new Map(), stack = [];
+    const time = (object, name, tag) => {
+        const real = object?.[name];
+        if (typeof real !== 'function' || Object.hasOwn(object, `timed ${name}`))
+            return;
+        object[`timed ${name}`] = true;
+        object[name] = function (...args) {
+            const t = GLib.get_monotonic_time();
+            stack.push(0);
+            try {
+                return real.apply(this, args);
+            } finally {
+                const all = GLib.get_monotonic_time() - t, inner = stack.pop(), sum = spent.get(tag) ?? [0, 0];
+                spent.set(tag, [sum[0] + all - inner, sum[1] + 1]);
+                if (stack.length)
+                    stack[stack.length - 1] += all;
+            }
+        };
+    };
+    if (GLib.getenv('GOO_PODS_DEBUG')) {
+        for (const each of parasite._parts) {
+            for (const name of ['_frame', '_place', '_step', '_lay', '_wide', '_sharp', '_light', '_state', '_stack', '_fill', '_start', '_choices', '_clear', '_forget', 'step'])
+                time(each, name, `${each.name}.${name}`);
+            for (const Kind of each._kinds ?? [])
+                time(Object.getPrototypeOf(Kind.prototype).setUniforms ? Object.getPrototypeOf(Kind.prototype) : Kind.prototype, 'setUniforms', 'setUniforms');
+        }
+    }
+    const still = async name => {
+        if (spent.size)
+            note(`HOARD own ${name}: ${[...spent].sort((a, b) => b[1][0] - a[1][0]).slice(0, 12).map(([tag, [us, n]]) => `${tag} ${(us / 1000).toFixed(0)} ms/${n}`).join(', ')}`);
+        spent.clear();
+        const [c, g, p0] = from;
+        note(`HOARD during ${name}: ${((cpu() - c) / 1e6).toFixed(0)} ms of processor, ${((gpuTime() - g) / 1e6).toFixed(0)} of graphics, ${paints - p0} frames in ${((GLib.get_monotonic_time() - from[3]) / 1e6).toFixed(1)} s`);
+        await wait(1500);
+        const p = paints;
+        await wait(1000);
+        const busy = parasite._parts.filter(each => each._clock?.is_playing()).map(each => each.name);
+        note(`HOARD ${busy.length || paints - p > 8 ? 'BUSY' : 'still'} after ${name}: ${paints - p} frames in a second, clocks ${busy.join() || 'none'}`);
+        say(name);
+        begin();
+    };
+    const {width, height} = Main.layoutManager.primaryMonitor;
+    begin();
+    for (let round = 1; round <= (Number(GLib.getenv('CARD_BOARD')) || 2); round++) {
+        for (let k = 0; k < 4; k++) {
+            for (const w of windows()) {
+                w.minimize();
+                await wait(500);
+                w.unminimize();
+                await wait(600);
+            }
+        }
+        await still(`windows ${round}`);
+        for (let k = 0; k < 5; k++) {
+            key(Clutter.KEY_Alt_L, true);
+            for (let i = 0; i < 2; i++) {
+                key(Clutter.KEY_Tab, true);
+                key(Clutter.KEY_Tab, false);
+                await wait(300);
+            }
+            key(Clutter.KEY_Alt_L, false);
+            await wait(700);
+        }
+        await still(`alt tab ${round}`);
+        for (let k = 0; k < 40; k++) {
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), width * (0.01 + 0.12 * (k % 20) / 20), height - 40);
+            await wait(150);
+        }
+        pointer.notify_absolute_motion(GLib.get_monotonic_time(), width / 2, height / 2);
+        await still(`taskbar ${round}`);
+        for (let k = 0; k < 5; k++) {
+            dash.open();
+            await wait(1000);
+            dash.close();
+            await wait(600);
+        }
+        await still(`dashboard ${round}`);
+        for (let k = 0; k < 5; k++) {
+            menu.open();
+            await wait(600);
+            menu.close();
+            await wait(500);
+        }
+        await still(`menus ${round}`);
+        for (let k = 0; k < 60; k++) {
+            pointer.notify_absolute_motion(GLib.get_monotonic_time(), width * (0.05 + 0.9 * (k % 30) / 30), 16);
+            await wait(50);
+        }
+        pointer.notify_absolute_motion(GLib.get_monotonic_time(), width / 2, height / 2);
+        await still(`top bar ${round}`);
+    }
+    System.gc();
+    await wait(1500);
+    say('tidied');
+    note('done');
 }

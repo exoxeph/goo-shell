@@ -2,9 +2,11 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+import {pace} from './cost.js';
 
 export async function editor({note, wait, shot, OUT}) {
     const d = globalThis.__deskwidgetsTest.dashboard;
+    pace();         // unpaced, Venom's goo is drawn so often that the keys wait for it
     const root = OUT + '/synthetic';
     const path = 'notes/test.md';
     GLib.mkdir_with_parents(root + '/notes', 0o700);
@@ -43,7 +45,10 @@ export async function editor({note, wait, shot, OUT}) {
             await wait(150);
         }
     }
-    function nearLine(sheet, name) {
+    async function nearLine(sheet, name) {
+        // it comes when nothing else is to be done, and Venom's goo still moves
+        for (let i = 0; i < 60 && !sheet.bar?.mapped; i++)
+            await wait(50);
         const {bar, field, layer} = sheet;
         if (!bar?.mapped) return check(false, name + ' mapped');
         const [x, y] = bar.get_transformed_position();
@@ -109,7 +114,7 @@ export async function editor({note, wait, shot, OUT}) {
         n.entry.clutter_text.set_selection(2, 7);
         await wait(350);
         check(!!find(n.actor, 'Highlight'), 'selection tools');
-        nearLine(n.sheet, 'toolbar');
+        await nearLine(n.sheet, 'toolbar');
         await shot('editor-toolbar');
         await click('B');
         check(n.doc.text.includes('**Trial**'), 'toolbar wraps selection');
@@ -121,7 +126,7 @@ export async function editor({note, wait, shot, OUT}) {
         await click('Edit blank');
         await keys(53, -53);
         check(!!find(n.actor, 'Heading'), 'slash menu');
-        nearLine(n.sheet, 'slash menu');
+        await nearLine(n.sheet, 'slash menu');
         await shot('editor-slash');
         await keys(1, -1);
         check(d.isOpen() && n.entry?.get_text() === '/' && !n.sheet.bar && !find(n.actor, 'Heading'), 'Escape dismisses only menu');

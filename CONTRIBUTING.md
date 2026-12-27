@@ -31,6 +31,7 @@ Some have checks, some only leave pictures in the results folder: compare those 
 | Settings, tour, shortcuts | `tools clicks guidenew guidenews guidelock` |
 | Desk pods | `tests/pods.sh` |
 | Anything that draws or runs on a timer | `tests/cost.sh <results> none <add-on>`, before and after |
+| The goo in `parasite@local/venom/` | `thrift venomaside`; `hoard`, with and without `KEYFILE_SET="org/gnome/shell/extensions/parasite:style='venom'"`, prints what each animation costs |
 | Shell API that differs per GNOME version | `tools/package.sh`, then `tests/stranger/checks.sh <results> gnome50 <scenario>` |
 | Install, update, first start | `tools/package.sh`, then `tests/install-test.sh` and `tests/stranger/update.sh` |
 
@@ -58,6 +59,11 @@ Some have checks, some only leave pictures in the results folder: compare those 
 - `disable()` undoes everything `enable()` did: signals, timers, actors, files being watched. GNOME calls it at every lock. It can
   also call either one twice in a row.
 - Idle costs nothing. Listen for a change instead of asking on a timer; stop the clock when nothing moves.
+- Draw only what can be seen. What is covered, empty or see-through is hidden, a sheet is no larger or finer than what is on it, and an
+  effect goes when the movement ends. Mind what brings it back: a lock or an error may come at any moment.
+- A frame has 16.7 ms, on a laptop's own graphics chip, at 200% and in both themes. A hidden desktop does not wait for the chip, so its frames look
+  smooth when a real screen would drop them: read the graphics time.
+- Measure the layout when it was laid out anew, not at every frame. Load once what several parts need.
 - Goo **is** the movement: it stretches, carries, lets go. Goo drawn beside a normal animation looks stuck on.
 - "Reduce animation" is honoured, and a feature has a switch in Goo Shell settings.
 - Files of GNOME or Zorin packages are never edited, and Zorin's own session mode never overridden.
@@ -67,5 +73,7 @@ Some have checks, some only leave pictures in the results folder: compare those 
 ## Tests
 
 - Fix a bug by first writing the check that fails because of it.
+- Compare speed in turns (A, B, B, A) and one at a time: `tests/turns.sh`. Side by side, or as the chip gets warm, the same code differs by half.
+- A check counts (clocks, sheets, sizes, what is left). Milliseconds are for people to read.
 - Wait for the event, not for a number of seconds.
 - A check that fails is a finding until you know why. Measure what moved before changing the check.

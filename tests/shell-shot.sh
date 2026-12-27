@@ -1,5 +1,7 @@
 #!/bin/bash
 # Runs a throwaway headless GNOME Shell with this user's add-ons, skins and settings plus the test driver.
+# SHADERS=<folder> keeps what the graphics driver prepared for the next run, as a real desktop does.
+# SECOND=<width>x<height> puts a second screen to the right of the first.
 # usage: shell-shot.sh <output folder>      (needs: gnome-shell, dbus-run-session)
 set -euo pipefail
 OUT=$(realpath -m "$1"); mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/log.txt "$OUT"/shell.log
@@ -31,16 +33,20 @@ fi
 cp -a ~/Pictures/lockscreen-cat.png "$H/Pictures/" 2>/dev/null || true
 cp -a ~/.config/background "$H/.config/" 2>/dev/null || true
 cp -a ~/.config/barstyle "$H/.config/" 2>/dev/null || true
+[ -z "${BARSTYLE:-}" ] || echo "$BARSTYLE" > "$H/.config/barstyle"      # spread, grouped, capsule or bezel
 fi
 # the laptop runs at 200%: the same for the virtual monitor (its id comes from Mutter's GetCurrentState)
 width=3840 height=2400
 case "${SHOT_SCENARIO:-}" in
     widget-views|widget-film) width=2400 height=1500 ;;
 esac
+second=
+[ -z "${SECOND:-}" ] || second="<logicalmonitor><x>$width</x><y>0</y><scale>2</scale><monitor><monitorspec><connector>Meta-1</connector><vendor>MetaVendor</vendor>
+<product>MetaVirtualMonitor</product><serial>0x01</serial></monitorspec><mode><width>${SECOND%x*}</width><height>${SECOND#*x}</height><rate>60.000</rate></mode></monitor></logicalmonitor>"
 cat > "$H/.config/monitors.xml" <<XML
 <monitors version="2"><configuration><logicalmonitor><x>0</x><y>0</y><scale>2</scale><primary>yes</primary>
 <monitor><monitorspec><connector>Meta-0</connector><vendor>MetaVendor</vendor><product>MetaVirtualMonitor</product><serial>0x00</serial></monitorspec>
-<mode><width>$width</width><height>$height</height><rate>60.000</rate></mode></monitor></logicalmonitor></configuration></monitors>
+<mode><width>$width</width><height>$height</height><rate>60.000</rate></mode></monitor></logicalmonitor>$second</configuration></monitors>
 XML
 # the real settings, as a keyfile, plus the driver switched on
 if [ "${SHOT_SCENARIO:-}" = github ]; then
@@ -55,6 +61,8 @@ goo=org/gnome/shell/extensions/goo-shell
 case "${SHOT_SCENARIO:-}" in
   guidenew) KEYFILE_SET="$goo:first-run=true;$goo:cheatsheet-seen=false;$goo:seen-version='';${KEYFILE_SET:-}" ;;
   guidenews) KEYFILE_SET="$goo:seen-version='0.0.2';${KEYFILE_SET:-}"; EXTRA_UUIDS= DISABLE_UUIDS=goocat@local ;;     # as after an update: never had the cat
+  sacs-edit|sacs-loose|sacs-other|sacs-first) GOO_PODS_DEBUG=1 EXTRA_UUIDS="${EXTRA_UUIDS:-} deskpods@local" ;;     # it says where its buttons are
+  sacs-*) EXTRA_UUIDS="${EXTRA_UUIDS:-} deskpods@local" ;;
 esac
 EXTRA_UUIDS="${EXTRA_UUIDS:-}" DISABLE_UUIDS="${DISABLE_UUIDS:-}" KEYFILE_SET="${KEYFILE_SET:-}" python3 -I - "$H/.config/glib-2.0/settings/keyfile" <<'PY'
 import configparser, sys, ast
@@ -100,9 +108,9 @@ REAL_HOME="$HOME"
 if [[ "${SHOT_SCENARIO:-}" =~ ^(github|tools|clicks)$ ]]; then REAL_HOME="$H"; fi
 env -i HOME="$H" USER="$USER" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$T/run" \
     XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_DATA_DIRS=/usr/local/share:/usr/share \
-    GSETTINGS_BACKEND=keyfile REAL_HOME="$REAL_HOME" SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" CARD_BOARD="${CARD_BOARD:-}" \
+    GSETTINGS_BACKEND=keyfile REAL_HOME="$REAL_HOME" SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" GOO_PODS_DEBUG="${GOO_PODS_DEBUG:-}" CARD_BOARD="${CARD_BOARD:-}" MESA_SHADER_CACHE_DIR="${SHADERS:-$H/.cache}" \
     dbus-run-session -- timeout -k 5 ${SHOT_TIMEOUT:-180} gnome-shell --headless --wayland --no-x11 --mode=${SHOT_MODE:-zorin} \
-    --virtual-monitor "${width}x${height}" > "$OUT/shell.log" 2>&1 || true
+    --virtual-monitor "${width}x${height}" ${SECOND:+--virtual-monitor "$SECOND"} > "$OUT/shell.log" 2>&1 || true
 # timeout can kill dbus-run-session and leave the shell running on the iGPU: make sure it is gone
 sleep 1; ! pgrep -af "gnome-shell --headless" || echo "WARNING: a headless shell is still running"
 ls "$OUT"/*.png >/dev/null 2>&1 || { echo "no screenshots; see $OUT/shell.log"; exit 1; }

@@ -524,7 +524,10 @@ async function cardclick() {
         pointer.notify_absolute_motion(at(), bx + 40, 100 * s);
         await wait(150);
         d.close();
-        await wait(1500);
+        // Venom's takes longer here than on a screen, which paces it
+        for (let i = 0; i < 100 && Main.uiGroup.get_children().find(a => a.name === 'dashboard-space')?.get_children().some(a => a.visible); i++)
+            await wait(50);
+        await wait(300);
         const [px, py] = global.get_pointer();
         const under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
         const space = Main.uiGroup.get_children().find(a => a.name === 'dashboard-space');
@@ -972,6 +975,9 @@ async function run() {
     const seat = (Clutter.get_default_backend?.() ?? global.stage.get_context().get_backend()).get_default_seat();
     globalThis._shotTestDevices = [Clutter.InputDeviceType.KEYBOARD_DEVICE, Clutter.InputDeviceType.POINTER_DEVICE]
         .map(type => seat.create_virtual_device(type));
+    // an icon that has no place yet is at NaN: GNOME's own code crashes when a window opens while the mouse is there
+    const [, mouse] = globalThis._shotTestDevices, move = mouse.notify_absolute_motion.bind(mouse);
+    mouse.notify_absolute_motion = (time, x, y) => (Number.isFinite(x + y) ? move(time, x, y) : note(`FAIL the mouse was sent to ${x}, ${y}`));
     // headless timings are unreliable: be generous
     await wait(12000);
     if (Main.overview.visible) { // plain GNOME logs in to it, and nothing on the desktop is mapped behind it
@@ -1001,9 +1007,14 @@ async function run() {
         const {desktop} = await import('./desktop.js');
         return desktop({wait, note, shot});
     }
-    if (['cost', 'speeds', 'frames', 'timers', 'unlockbar'].includes(GLib.getenv('SHOT_SCENARIO'))) {
+    if (['cost', 'speeds', 'frames', 'timers', 'unlockbar', 'toll', 'hoard'].includes(GLib.getenv('SHOT_SCENARIO'))) {
         const module = await import('./cost.js');
         await module[GLib.getenv('SHOT_SCENARIO')]({wait, note, shot});
+        return shot('end');
+    }
+    if (['thrift', 'venomaside'].includes(GLib.getenv('SHOT_SCENARIO'))) {
+        const module = await import('./thrift.js');
+        await module[GLib.getenv('SHOT_SCENARIO')]({wait, note});
         return shot('end');
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'clicks') {
@@ -1188,6 +1199,51 @@ async function run() {
     }
     if (GLib.getenv('SHOT_SCENARIO') === 'bezel') {
         await bezel();
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('flood-')) {
+        await (await import('./flood.js')).default[GLib.getenv('SHOT_SCENARIO').slice(6)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('grab-')) {
+        await (await import('./grab.js')).default[GLib.getenv('SHOT_SCENARIO').slice(5)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('web-')) {
+        await (await import('./web.js')).default[GLib.getenv('SHOT_SCENARIO').slice(4)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('pull-')) {
+        await (await import('./pull.js')).default[GLib.getenv('SHOT_SCENARIO').slice(5)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('sacs-')) {
+        const {sacs} = await import('./sacs.js');
+        return sacs(GLib.getenv('SHOT_SCENARIO').slice(5), {note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('two-')) {
+        await (await import('./two.js')).default[GLib.getenv('SHOT_SCENARIO').slice(4)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('strip-')) {
+        await (await import('./strip.js')).default[GLib.getenv('SHOT_SCENARIO').slice(6)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('graft-')) {
+        await (await import('./graft.js')).default[GLib.getenv('SHOT_SCENARIO').slice(6)]({wait, note, shot});
+        states('end');
+        return;
+    }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('venom')) {
+        const venom = await import('./venom.js');
+        await {'venom-look': venom.venomLook, 'venom-cost': venom.venomCost, 'venom-check': venom.venomCheck, 'venom-memory': venom.venomMemory, 'venom-peak': venom.venomPeak, 'venom-small': venom.venomSmall, 'venom-light': venom.venomLight}[GLib.getenv('SHOT_SCENARIO')]({wait, note, shot});
         states('end');
         return;
     }

@@ -31,7 +31,7 @@ export async function cardSheet({d, root, wait, shot, click, keys, check, layout
     await press('Edit quote');
     sheet.field.set_selection(2, 8);
     await wait(300);
-    nearLine(sheet, 'card tools');
+    await nearLine(sheet, 'card tools');
     await shot('card-editing');
     await press('B');
     await keys(29, 44, -44, -29);
@@ -42,7 +42,7 @@ export async function cardSheet({d, root, wait, shot, click, keys, check, layout
     check(b.editing && !sheet.field, 'Escape closes card block first');
     await press('Edit blank');
     await keys(53, -53);
-    nearLine(sheet, 'card slash');
+    await nearLine(sheet, 'card slash');
     await keys(1, -1);
     check(!sheet.bar && !!sheet.field, 'Escape closes card menu first');
     await keys(14, -14);

@@ -1,5 +1,6 @@
 #!/bin/bash
 # The add-ons' own checks (tests/shell-shot.sh, tests/pods.sh) on a clean Fedora with GNOME 51, or another image.
+# STAGE=1 tests the add-ons of this working copy instead of the ones in dist/.
 # usage: tests/stranger/checks.sh <new results folder> fedora scenario...    ("pods" runs tests/pods.sh)
 set -eu
 if [ "$1" = inside ]; then
@@ -27,7 +28,7 @@ repo=$(realpath "$(dirname "$(realpath "$0")")/../.."); out=$(realpath -m "$1");
 mkdir -p "$out"; chmod 777 "$out"; copy=$(mktemp -d); cp -a "$repo/." "$copy/"; chmod 755 "$copy"
 # widget-sets switches between pictures in this folder; Fedora has none directly in it
 mkdir "$copy/.walls"; find /usr/share/backgrounds -maxdepth 1 -name "*.jpg" -size -6M | sort | head -5 | xargs -r cp -t "$copy/.walls"
-timeout 580 docker run --rm -v "$copy:/repo:ro" -v "$out:/out" --device /dev/dri/renderD128 --shm-size 512m --security-opt seccomp=unconfined \
+timeout 580 docker run --rm ${STAGE:+-e STAGE=/repo/extensions} -v "$copy:/repo:ro" -v "$out:/out" --device /dev/dri/renderD128 --shm-size 512m --security-opt seccomp=unconfined \
     --security-opt apparmor=unconfined --security-opt systempaths=unconfined "$image" bash /repo/tests/stranger/checks.sh inside "$@" > "$out/run.log" 2>&1 || true
 bad=0
 for s in "$@"; do
