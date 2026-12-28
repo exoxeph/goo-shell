@@ -31,7 +31,7 @@ if [ "$1" = inside ]; then
     exit
 fi
 here=$(dirname "$(realpath "$0")"); repo=$(realpath "$here/../.."); out=$(realpath -m "$1")
-mkdir -p "$out"; dist=$(mktemp -d); cp -a "$repo/dist/." "$dist/"; chmod 755 "$dist"; chmod 777 "$out"
+mkdir -p "$out"; dist=$(mktemp -d); trap 'rm -rf -- "${dist:?}"' EXIT; cp -a "$repo/dist/." "$dist/"; chmod 755 "$dist"; chmod 777 "$out"
 timeout 800 docker run --rm -v "$dist:/dist:ro" -v "$here:/stranger:ro" -v "$out:/out" --device /dev/dri/renderD128 --shm-size 512m \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "goo-stranger-$2" bash /stranger/update.sh inside "${3:-0.0.2}" > "$out/install.log" 2>&1 || true
