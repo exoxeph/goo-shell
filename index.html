@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#0d3a63">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/dela-gothic-one.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="media/hero/01.webp" as="image">
+<link rel="preload" href="media/wall.webp" as="image">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,7 +23,10 @@
 <main>
   <section id="top" class="hero" data-stop="top" aria-labelledby="title">
     <div class="hero-pin">
-      <canvas class="hero-goo" width="1650" height="1110" role="img" aria-label="A recording of the desktop at sunset. As you scroll, the island at the top shoots out five lines, black goo runs down them, and it dries into the control panel."></canvas>
+      <img class="hero-wall" src="media/wall.webp" width="2560" height="1600" alt="">
+      <div class="hero-shade"></div>
+      <img class="hero-bar" src="media/bar.webp" width="2200" height="84" alt="Goo Shell’s top bar, with the island in the middle">
+      <canvas class="hero-goo" role="img" aria-label="As you scroll, the island at the top shoots out five lines, black goo runs down them, and it dries into the control panel."></canvas>
       <div class="hero-text">
         <h1 id="title">Your desktop, poured.</h1>
         <p>Goo Shell turns the panels, windows and menus of Zorin OS 18 into living goo, and gives you a cat. Free, for GNOME 46 to 51.</p>
@@ -34,7 +37,7 @@
         </div>
         <p class="hero-hint">or scroll, and open the island yourself</p>
       </div>
-      <p class="hero-end">This is a real recording, slowed down so you can see it. On your screen it takes just over half a second.</p>
+      <p class="hero-end">That was the desktop’s own goo, drawn live in your browser. On the desktop it takes just over half a second.</p>
     </div>
   </section>
 
@@ -65,14 +68,14 @@
       </fieldset>
     </div>
     <div class="motion-stage">
+      <img class="motion-desk" src="media/goo/dark-closed.webp" width="1650" height="1110" loading="lazy" alt="The desktop, where goo pours out of the island at the top and dries into the control panel">
+      <canvas class="motion-goo" aria-hidden="true"></canvas>
       <video data-motion="lite" muted loop playsinline preload="none" poster="media/lite.jpg" data-src="media/lite.mp4" width="1650" height="1110" aria-label="Lite: the island drops a black panel with three drips hanging from its edge" hidden></video>
-      <video data-motion="venom" muted loop playsinline preload="none" poster="media/venom.jpg" data-src="media/venom.mp4" width="1650" height="1110" aria-label="Venom: lines shoot out of the island and wet black goo runs down them into a panel"></video>
-      <video data-motion="venom-light" muted loop playsinline preload="none" poster="media/venom-light.jpg" data-src="media/venom-light.mp4" width="1650" height="1110" aria-label="Venom in the light theme: the goo is white and folds like silk" hidden></video>
     </div>
   </section>
 
   <section class="act act-windows" data-stop="motion" aria-labelledby="windows-title">
-    <figure><video class="loop" muted loop playsinline preload="none" poster="media/windows.jpg" data-src="media/windows.mp4" width="1104" height="690" aria-label="A file window is pulled up from the taskbar on a line and unrolls out of black goo"></video></figure>
+    <figure><video class="loop" muted loop playsinline preload="none" poster="media/windows.jpg" data-src="media/windows.mp4" width="1600" height="1000" aria-label="A file window is pulled up from the taskbar on a line and unrolls out of black goo"></video></figure>
     <div class="act-words">
       <h2 id="windows-title">Apps get reeled in</h2>
       <p>A line leaves the taskbar, catches the spot where the window belongs, and pulls it up. Close the window and the goo takes it back.</p>
@@ -80,7 +83,7 @@
   </section>
 
   <section class="act act-pods" data-stop="motion" aria-labelledby="pods-title">
-    <figure><video class="loop" muted loop playsinline preload="none" poster="media/pods.jpg" data-src="media/pods.mp4" width="1120" height="700" aria-label="A pod on the left edge of the screen pours open and shows the documents inside"></video></figure>
+    <figure><video class="loop" muted loop playsinline preload="none" poster="media/pods.jpg" data-src="media/pods.mp4" width="1600" height="1000" aria-label="A pod on the left edge of the screen pours open and shows the documents inside"></video></figure>
     <div class="act-words">
       <h2 id="pods-title">Loose files fold into pods</h2>
       <p>Your desktop files wait on the edge of the screen, sorted by kind. Click a pod and it pours open. Sorting never moves the files themselves, and pods stay off until you switch them on.</p>
@@ -88,7 +91,7 @@
   </section>
 
   <section class="board" data-stop="motion" aria-labelledby="board-title">
-    <video class="loop" muted loop playsinline preload="none" poster="media/board.jpg" data-src="media/board.mp4" width="1596" height="936" aria-label="Goo covers the whole desktop and clears to show a task board and notes, then runs back up"></video>
+    <video class="loop" muted loop playsinline preload="none" poster="media/board.jpg" data-src="media/board.mp4" width="1920" height="1126" aria-label="Goo covers the whole desktop and clears to show a task board and notes, then runs back up"></video>
     <div class="board-words">
       <h2 id="board-title">A whole board, behind one button</h2>
       <p>Tasks and notes come down over everything and leave just as fast. They are plain Markdown files in a folder you choose, and Claude Code or Codex can take a card, work on it and answer in its comments.</p>
@@ -119,7 +122,7 @@
         <button type="button" data-do="look"><b>Swap for <i>Snow</i></b></button>
       </div>
     </div>
-    <canvas class="cat-big" role="img" aria-label="Ink, a black cat, sitting and watching your pointer"></canvas>
+    <div class="cat-window"><canvas class="cat-big" role="img" aria-label="Ink, a black cat, sitting and watching your pointer"></canvas></div>
   </section>
 
   <section id="desktop" class="desktop" data-stop="desktop" aria-labelledby="desktop-title">
@@ -184,6 +187,8 @@
   <a href="#install" data-to="install">Install</a>
 </nav>
 
+<script type="module" src="live.js"></script>
+<script type="module" src="glide.js"></script>
 <script type="module" src="main.js"></script>
 </body>
 </html>

@@ -1,73 +1,9 @@
-// Goo Shell's page: the scroll that opens the island, the recordings, the film, the cat and the copy button.
+// Goo Shell's page: the recordings, the film, the cat and the copy button. The goo itself is in live.js.
 import {Tom} from './cat.js';
 
 const $ = (selector, root = document) => root.querySelector(selector), $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// ── the hero: a recording as pictures, turned by the scroll
-const hero = $('.hero'), sheet = $('.hero-goo'), pen = sheet.getContext('2d');
-const COUNT = 78, FIRST = 0.04, LAST = 0.86;          // the part of the scroll that turns them
-const pictures = [];
-let shown = -1, at = 0, turning = 0;
-
-const load = n => new Promise(done => {
-    const picture = new Image();
-    picture.onload = () => {
-        pictures[n] = picture;
-        done();
-    };
-    picture.onerror = done;
-    picture.src = `media/hero/${String(n + 1).padStart(2, '0')}.webp`;
-});
-/** The nearest picture that has arrived. */
-const nearest = n => {
-    for (let far = 0; far < COUNT; far++) {
-        if (pictures[n - far]) return n - far;
-        if (pictures[n + far]) return n + far;
-    }
-    return -1;
-};
-const draw = () => {
-    const n = nearest(Math.round(at * (COUNT - 1)));
-    if (n < 0 || n === shown) return;
-    shown = n;
-    pen.drawImage(pictures[n], 0, 0, sheet.width, sheet.height);
-};
-const through = () => clamp(-hero.getBoundingClientRect().top / (hero.offsetHeight - innerHeight));
-const turn = () => {
-    const far = through(), goal = clamp((far - FIRST) / (LAST - FIRST));
-    at += (goal - at) * 0.16;
-    if (Math.abs(goal - at) < 0.002) at = goal;
-    draw();
-    const text = $('.hero-text'), gone = clamp((far - 0.02) / 0.12);
-    text.style.opacity = 1 - gone;
-    text.style.visibility = gone === 1 ? 'hidden' : '';
-    $('.hero-end').style.opacity = clamp((at - 0.9) / 0.08);
-    turning = at === goal ? 0 : requestAnimationFrame(turn);
-};
-load(0).then(async () => {
-    draw();
-    if (still) return;
-    const go = () => {
-        if (!turning) turning = requestAnimationFrame(turn);
-    };
-    addEventListener('scroll', go, {passive: true});
-    addEventListener('resize', go);
-    go();
-    // first a few from all over, then the ones between; half of them on a small screen
-    const fine = innerWidth < 720 || navigator.connection?.saveData ? 2 : 1;
-    const order = [];
-    for (let step = 16; step >= fine; step /= 2)
-        for (let n = 0; n < COUNT; n += step)
-            if (!order.includes(n)) order.push(n);
-    order.push(COUNT - 1);
-    for (let i = 0; i < order.length; i += 6) {
-        await Promise.all(order.slice(i, i + 6).map(load));
-        shown = -1;
-        go();
-    }
-});
 
 // ── the recordings: loaded when they come near, playing only while they are looked at
 const start = video => {
@@ -97,33 +33,6 @@ const rowSeen = new IntersectionObserver(entries => {
 }, {threshold: [0, 0.3, 0.6, 0.9]});
 rows.forEach(row => rowSeen.observe(row));
 
-// ── Lite or Venom
-const LINES = {
-    lite: 'Lite is the default: soft black shapes that drip, stretch and snap back.',
-    venom: 'Venom shoots a web, and the goo runs down it until the holes close.',
-    'venom-light': 'In the light theme the goo turns white and folds like silk.',
-};
-const stage = $('.motion-stage'), ways = $$('video', stage);
-let stageSeen = false;
-const show = name => ways.forEach(video => {
-    const on = video.dataset.motion === name;
-    video.hidden = !on;
-    if (!on) return video.pause();
-    video.currentTime = 0;
-    if (stageSeen) start(video);
-});
-$$('[name="motion"]').forEach(input => input.addEventListener('change', () => {
-    $('.motion-line').textContent = LINES[input.value];
-    show(input.value);
-}));
-new IntersectionObserver(([{isIntersecting}]) => {
-    stageSeen = isIntersecting;
-    const video = ways.find(each => !each.hidden);
-    isIntersecting ? start(video) : video.pause();
-}, {threshold: 0.25}).observe(stage);
-// a browser that comes back to the page keeps the choice it had
-const chosen = $('[name="motion"]:checked');
-if (chosen.value !== 'venom') chosen.dispatchEvent(new Event('change'));
 
 // ── the film
 const film = $('#film-video'), play = $('.film-play');
@@ -191,6 +100,7 @@ $$('.cat-moves button').forEach(button => button.addEventListener('click', () =>
     big.wear(snow ? 'snow' : 'ink');
     small.wear(snow ? 'snow' : 'ink');
     $('i', button).textContent = snow ? 'Ink' : 'Snow';
+    $('.cat-window').classList.toggle('snowy', snow);
     cat.setAttribute('aria-label', `${snow ? 'Snow, a white cat' : 'Ink, a black cat'}, sitting and watching your pointer`);
 }));
 

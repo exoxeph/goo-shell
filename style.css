@@ -1,16 +1,16 @@
-/* Goo Shell's page. The colours are the sunset in its own recordings, from the top of the sky down to the sea. */
+/* Goo Shell's page. The colours are the wallpaper's: its trees for the ground, its mist for what lies on it, and white for what you can use. */
 @font-face { font-family: "Dela Gothic One"; src: url(fonts/dela-gothic-one.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Hanken Grotesk"; src: url(fonts/hanken-grotesk.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 
 :root {
-  --goo: #000; --web: #f1f4fb; --sky: #0d3a63; --dusk: #353a68; --plum: #55426c; --coral: #e0745a; --amber: #f7a64a; --sea: #2b2542; --clock: #c6d6ff;
+  --goo: #000; --white: #fff; --night: #0d0e16; --tree: #171824; --trunk: #212330; --mist: #3a3d4e; --haze: #b9bccb; --blush: #f3a3ab;
   --side: clamp(20px, 5vw, 88px); --gap: clamp(88px, 12vw, 176px); --bar: 56px;
   --head: "Dela Gothic One", ui-rounded, sans-serif; --text: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
   --out: cubic-bezier(.16, 1, .3, 1);
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--sea); -webkit-text-size-adjust: 100%; }
-body { margin: 0; color: var(--web); font: 400 clamp(1.0625rem, .35vw + .95rem, 1.25rem)/1.55 var(--text); }
+html { background: var(--night); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--white); font: 400 clamp(1.0625rem, .35vw + .95rem, 1.25rem)/1.55 var(--text); }
 h1, h2, p, figure, pre, fieldset { margin: 0; padding: 0; border: 0; }
 h1, h2 { font: 400 clamp(2rem, 4.3vw, 4.25rem)/1.08 var(--head); letter-spacing: -.015em; text-wrap: balance; }
 p { text-wrap: pretty; }
@@ -18,32 +18,36 @@ video, canvas, svg { display: block; }
 video { width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid var(--clock); outline-offset: 4px; border-radius: 6px; }
+:focus-visible { outline: 3px solid var(--white); outline-offset: 4px; border-radius: 6px; }
 [hidden] { display: none !important; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .skip { position: fixed; z-index: 20; top: 12px; left: 12px; padding: 10px 18px; background: var(--goo); border-radius: 99px; transform: translateY(-80px); }
 .skip:focus { transform: none; }
 
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border: 0; border-radius: 99px; background: var(--goo); color: var(--web); font: 600 1.0625rem/1 var(--text); text-decoration: none; cursor: pointer; transition: border-radius .5s var(--out), background-color .2s; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border: 0; border-radius: 99px; background: var(--white); color: var(--goo); font: 600 1.0625rem/1 var(--text); text-decoration: none; cursor: pointer; transition: border-radius .5s var(--out), background-color .2s; }
 .button:hover { border-radius: 14px 14px 26px 26px; }
-.button-clear { background: rgb(0 0 0 / .32); }
-.button-clear:hover { background: rgb(0 0 0 / .55); }
+.button-clear { background: rgb(0 0 0 / .62); color: var(--white); }
+.button-clear:hover { background: var(--goo); }
 
-/* the hero: a recording that the scroll plays */
-.hero { height: 360svh; }
-.hero-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; background: var(--sky) url(media/hero-sides.jpg) center top / 112% 104% no-repeat; }
-.hero-goo { position: absolute; top: 0; left: 50%; height: 100%; width: auto; aspect-ratio: 1650 / 1110; transform: translateX(-50%); mask-image: linear-gradient(90deg, transparent, #000 11%, #000 89%, transparent); }
-@media (max-aspect-ratio: 1650/1110) { .hero-goo { mask-image: none; } }
-.hero-text { position: absolute; inset: 11svh var(--side) auto; text-align: center; }
+/* the hero: the wallpaper, the bar on it, and the goo that the scroll pours. --dot is one pixel of the desktop. */
+.hero { height: 300svh; --dot: max(100vw / 1920, min(100vw / 960, .74px)); }
+.hero-flat { height: 100svh; }
+.hero-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; background: var(--tree); }
+.hero-wall { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.hero-shade { position: absolute; inset: 0; background: linear-gradient(rgb(18 19 30 / 0) 5%, rgb(18 19 30 / .6) 22%, rgb(18 19 30 / .55) 48%, rgb(18 19 30 / 0) 72%); }
+.hero-pin::after { content: ""; position: absolute; inset: 70% 0 0; background: linear-gradient(rgb(13 14 22 / 0), var(--night)); }
+.hero-bar, .hero-goo { position: absolute; z-index: 1; top: 0; left: 50%; width: calc(1100 * var(--dot)); height: auto; transform: translateX(-50%); }
+.hero-goo { height: calc(740 * var(--dot)); }
+.hero-text { position: absolute; z-index: 2; inset: 15svh var(--side) auto; text-align: center; }
 .hero-text h1 { font-size: clamp(2.5rem, min(6.1vw, 11svh), 6.5rem); line-height: 1; }
 .hero-text p { max-width: 36em; margin: clamp(14px, 2.6svh, 28px) auto clamp(18px, 3svh, 32px); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .hero-text .hero-hint { margin-top: 18px; font-weight: 600; }
-.hero-end { position: absolute; left: var(--side); right: var(--side); bottom: calc(var(--bar) + 44px); text-align: center; font-weight: 600; }
+.hero-end { position: absolute; z-index: 2; left: var(--side); right: var(--side); bottom: calc(var(--bar) + 66px); text-align: center; font-weight: 600; }
 .hero-end { width: fit-content; max-width: 34em; margin-inline: auto; padding: 12px 24px; border-radius: 26px; background: var(--goo); font-weight: 400; font-size: 1.0625rem; line-height: 1.4; opacity: 0; }
 
 /* the film */
-.film { padding: var(--gap) var(--side); background: linear-gradient(var(--sea), #141a36 55%, var(--sky)); }
+.film { padding: var(--gap) var(--side); background: var(--night); }
 .film-screen { position: relative; max-width: 1600px; margin: 0 auto; border-radius: clamp(14px, 2.2vw, 34px); overflow: hidden; background: var(--goo); box-shadow: 0 40px 120px rgb(0 0 0 / .5); }
 .film-screen video { aspect-ratio: 16 / 9; }
 .film-play { position: absolute; inset: 0; width: 100%; border: 0; background: none; color: var(--goo); cursor: pointer; display: grid; place-items: end center; padding-bottom: 5%; }
@@ -53,7 +57,7 @@ a:hover { text-decoration-thickness: 2px; }
 .film-words { max-width: 1600px; margin: clamp(28px, 3.4vw, 52px) auto 0; display: grid; grid-template-columns: auto minmax(0, 34em); justify-content: space-between; align-items: start; gap: 20px 64px; }
 
 /* two ways to move */
-.motion { --wide: min(1240px, 100%, (100svh - 300px) * 1.486); padding: clamp(56px, 6vw, 88px) var(--side) clamp(48px, 6vw, 96px); background: linear-gradient(var(--sky), #1f3a66); }
+.motion { --wide: min(1240px, 100%, (100svh - 300px) * 1.486); padding: clamp(56px, 6vw, 88px) var(--side) clamp(48px, 6vw, 96px); background: var(--tree); }
 .motion-words { width: max(var(--wide), min(100%, 860px)); margin: 0 auto 28px; display: grid; grid-template-columns: 1fr auto; gap: 16px 48px; align-items: end; }
 .motion-words h2 { grid-column: 1 / -1; }
 .motion-line { max-width: 34em; }
@@ -61,20 +65,21 @@ a:hover { text-decoration-thickness: 2px; }
 .switch label { cursor: pointer; }
 .switch input { position: absolute; opacity: 0; }
 .switch span { display: block; padding: 13px 24px; border-radius: 99px; font-weight: 600; line-height: 1.2; white-space: nowrap; transition: background-color .25s, color .25s; }
-.switch label:hover span { background: #26262c; }
-.switch input:checked + span { background: var(--web); color: #000; }
-.switch input:focus-visible + span { outline: 3px solid var(--clock); outline-offset: 3px; }
-.motion-stage { width: max(var(--wide), min(100%, 860px)); margin: 0 auto; border-radius: clamp(14px, 2vw, 30px); overflow: hidden; background: var(--goo); aspect-ratio: 1650 / 1110; }
+.switch label:hover span { background: var(--trunk); }
+.switch input:checked + span { background: var(--white); color: #000; }
+.switch input:focus-visible + span { outline: 3px solid var(--white); outline-offset: 3px; }
+.motion-stage { position: relative; width: max(var(--wide), min(100%, 860px)); margin: 0 auto; border-radius: clamp(14px, 2vw, 30px); overflow: hidden; background: var(--goo); aspect-ratio: 1650 / 1110; }
+.motion-desk, .motion-goo, .motion-stage video { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* one thing at a time, running off the side of the page it belongs to */
 .act { display: grid; align-items: center; gap: clamp(28px, 5vw, 88px); padding-block: clamp(48px, 6vw, 96px); }
 .act video { border-radius: clamp(14px, 2vw, 30px); }
 .act-words { max-width: 27em; }
 .act-words h2 { font-size: clamp(1.875rem, 3.3vw, 3.25rem); margin-bottom: .45em; }
-.act-windows { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); padding-left: var(--side); background: linear-gradient(#1f3a66, var(--dusk)); }
+.act-windows { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); padding-left: var(--side); background: var(--tree); }
 .act-windows figure { order: 2; }
 .act-windows video { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.act-pods { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); padding-right: var(--side); padding-bottom: var(--gap); background: linear-gradient(var(--dusk), var(--plum)); }
+.act-pods { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); padding-right: var(--side); padding-bottom: var(--gap); background: var(--tree); }
 .act-pods video { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 
 /* the board takes the whole width, as it does on the desktop */
@@ -83,26 +88,28 @@ a:hover { text-decoration-thickness: 2px; }
 .board-words { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32em); gap: 20px 64px; padding: clamp(36px, 4.5vw, 72px) var(--side) clamp(64px, 8vw, 120px); }
 
 /* the widgets, by name */
-.widgets { padding: var(--gap) var(--side); background: linear-gradient(var(--goo), var(--plum) 45%, #8f5468); }
+.widgets { padding: var(--gap) var(--side); background: var(--trunk); }
 .widgets h2 { font-size: clamp(1.875rem, 3.3vw, 3.25rem); }
 .widgets ul { display: flex; flex-wrap: wrap; gap: clamp(8px, .9vw, 16px); margin: clamp(28px, 3.4vw, 52px) 0; padding: 0; list-style: none; }
 .widgets li { padding: .3em .62em .36em; border-radius: .62em; background: var(--goo); font: 400 clamp(1.5rem, 4.6vw, 4.75rem)/1.15 var(--head); letter-spacing: -.015em; }
 .widgets-words { display: grid; grid-template-columns: repeat(2, minmax(0, 28em)); gap: 16px 64px; }
 
-/* the cat, on the sunset */
-.cat { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px 5vw; align-items: end; min-height: 100svh; padding: clamp(56px, 6vw, 88px) var(--side) 0; overflow: hidden; color: #1a0d10; background: linear-gradient(var(--coral), var(--amber) 82%, #ffc46b 82%); }
-.cat-words { position: relative; z-index: 1; align-self: center; padding-bottom: calc(var(--bar) + 72px); }
+/* the cat, before the clearing in the wallpaper: it is black, and needs the light behind it */
+.cat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px 5vw; align-items: center; min-height: 100svh; padding: clamp(56px, 6vw, 88px) var(--side) calc(var(--bar) + 60px); background: var(--night); }
+.cat-words { max-width: 40em; }
 .cat-words h2 { font-size: clamp(2.5rem, 5.6vw, 5.5rem); }
 .cat-words p { max-width: 34em; margin-top: 1.1em; }
 .cat-moves { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.cat-moves button { min-height: 48px; padding: 8px 20px; border: 0; border-radius: 99px; background: #1a0d10; color: #fff; font: 400 1rem/1.2 var(--text); cursor: pointer; transition: border-radius .5s var(--out); }
+.cat-moves button { min-height: 48px; padding: 8px 20px; border: 0; border-radius: 99px; background: var(--white); color: var(--goo); font: 400 1rem/1.2 var(--text); cursor: pointer; transition: border-radius .5s var(--out); }
 .cat-moves button:hover { border-radius: 14px 14px 24px 24px; }
 .cat-moves b { font-weight: 700; } .cat-moves i { font-style: normal; } .cat-moves span { opacity: .8; }
-.cat :focus-visible { outline-color: #1a0d10; }
-.cat-big { width: 138%; margin-left: -30%; aspect-ratio: 100 / 88; max-height: calc(100svh - clamp(56px, 6vw, 88px) - var(--bar) - 26px); object-fit: contain; align-self: end; margin-bottom: calc(var(--bar) + 26px); cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+
+.cat-window { align-self: stretch; display: grid; align-items: end; min-height: min(70svh, 760px); border-radius: clamp(14px, 2.2vw, 34px); overflow: hidden; background: var(--blush) url(media/clearing.webp) center / cover; }
+.cat-big { width: 100%; aspect-ratio: 100 / 88; max-height: 66svh; margin-bottom: 3%; cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.cat-window.snowy { background-blend-mode: multiply; background-color: #55586e; }
 
 /* the rest */
-.desktop { padding: var(--gap) var(--side); background: linear-gradient(var(--sea), #1c1d3a); }
+.desktop { padding: var(--gap) var(--side); background: var(--tree); }
 .wall { margin-top: clamp(32px, 4.5vw, 72px); display: grid; gap: clamp(28px, 3vw, 48px); }
 .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 1.6vw, 28px); }
 .row-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -110,33 +117,32 @@ a:hover { text-decoration-thickness: 2px; }
 figcaption { margin-top: 14px; max-width: 32em; line-height: 1.45; }
 figcaption b { display: block; font-size: 1.2em; }
 .more { max-width: 44em; margin-top: clamp(48px, 5vw, 80px); }
-kbd { font: 600 .9em var(--text); padding: .12em .5em; border-radius: 7px; background: var(--goo); }
+kbd { font: 600 .9em var(--text); padding: .12em .5em; border-radius: 7px; background: var(--white); color: var(--goo); }
 
 /* install */
-.install { padding: var(--gap) var(--side) clamp(64px, 7vw, 120px); color: #0b1020; background: var(--clock); }
+.install { padding: var(--gap) var(--side) clamp(64px, 7vw, 120px); background: var(--trunk); }
 .install h2 { font-size: clamp(2.25rem, 5.6vw, 5.5rem); }
-.install :focus-visible { outline-color: #0b1020; }
-.command { display: flex; align-items: center; gap: 16px; margin: clamp(28px, 3.4vw, 52px) 0; padding: 14px 14px 14px clamp(20px, 2.4vw, 36px); border-radius: 34px; background: var(--goo); color: var(--web); }
+.command { display: flex; align-items: center; gap: 16px; margin: clamp(28px, 3.4vw, 52px) 0; padding: 14px 14px 14px clamp(20px, 2.4vw, 36px); border-radius: 34px; background: var(--white); color: var(--goo); }
 .command pre { flex: 1; min-width: 0; overflow-x: auto; padding: 14px 0; }
 code { font: 500 clamp(.9375rem, 1.25vw, 1.1875rem)/1.4 ui-monospace, "SF Mono", "Cascadia Code", "Ubuntu Mono", Menlo, Consolas, monospace; }
 p code { font-size: .92em; font-weight: 600; }
-.copy { flex: none; min-width: 108px; background: var(--web); color: #000; }
-.command :focus-visible { outline-color: var(--clock); }
+.copy { flex: none; min-width: 108px; background: var(--goo); color: var(--white); }
+.command :focus-visible { outline-color: var(--mist); }
 .install-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(28px, 4vw, 72px); }
 .install-facts b { display: block; font-size: 1.15em; }
 .star { max-width: 36em; margin-top: clamp(36px, 4vw, 64px); font-weight: 600; font-size: 1.15em; }
 
 footer { position: relative; background: var(--goo); padding: clamp(160px, 16vw, 300px) var(--side) calc(var(--bar) + 88px); }
-.drips { position: absolute; left: 0; top: -1px; width: 100%; height: clamp(120px, 12vw, 230px); fill: var(--clock); }
+.drips { position: absolute; left: 0; top: -1px; width: 100%; height: clamp(120px, 12vw, 230px); fill: var(--trunk); }
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px 36px; font-weight: 600; font-size: 1.15em; }
-.credits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(28px, 4vw, 72px); margin-top: 44px; font-size: 1rem; color: #c9ccd8; }
-.credits b { display: block; color: var(--web); }
+.credits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(28px, 4vw, 72px); margin-top: 44px; font-size: 1rem; color: var(--haze); }
+.credits b { display: block; color: var(--white); }
 
 /* the taskbar, with the cat on it */
-.bar { position: fixed; z-index: 10; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; height: var(--bar); padding: 6px; border-radius: 99px; background: var(--goo); box-shadow: 0 0 0 1px rgb(198 214 255 / .22), 0 12px 40px rgb(0 0 0 / .4); }
+.bar { position: fixed; z-index: 10; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; height: var(--bar); padding: 6px; border-radius: 99px; background: var(--goo); box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 12px 40px rgb(0 0 0 / .4); }
 .bar a { display: flex; align-items: center; padding: 0 20px; border-radius: 99px; font-size: 1rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color .25s; }
-.bar a:hover { background: #26262c; }
-.bar a[aria-current] { background: #33343d; }
+.bar a:hover { background: var(--trunk); }
+.bar a[aria-current] { background: var(--white); color: var(--goo); }
 .bar :focus-visible { outline-offset: -2px; border-radius: 99px; }
 .bar-cat { position: absolute; left: 0; bottom: calc(100% - 7px); pointer-events: none; }
 
@@ -148,9 +154,10 @@ footer { position: relative; background: var(--goo); padding: clamp(160px, 16vw,
   .act-pods .act-words { padding-left: var(--side); } .act-windows .act-words { padding-right: var(--side); }
   .install-facts, .credits { grid-template-columns: minmax(0, 1fr); max-width: 36em; }
   .cat { grid-template-columns: minmax(0, 1fr); padding-top: clamp(72px, 12vw, 120px); }
-  .cat-words { padding-bottom: 0; } .cat-big { width: 100%; margin-left: 0; max-height: 56svh; }
+  .cat-window { min-height: 0; } .cat-big { max-height: 56svh; }
 }
 @media (max-width: 720px) {
+  .hero-wall { object-position: 21% top; }
   .row, .row-wide { grid-template-columns: minmax(0, 1fr); }
   .bar { left: 10px; right: 10px; transform: none; justify-content: space-between; }
   .bar a { padding: 0 clamp(7px, 2.4vw, 14px); font-size: .9375rem; }
