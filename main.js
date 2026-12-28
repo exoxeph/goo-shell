@@ -1,218 +1,216 @@
-// Goo Shell site: the loops, the living headline, the parts switcher, the accent swatches, the copy button.
-const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Goo Shell's page: the scroll that opens the island, the recordings, the film, the cat and the copy button.
+import {Tom} from './cat.js';
 
-// the loops: a video loads and plays only while it is on screen, and pauses when it leaves
-const loops = [...document.querySelectorAll('video.loop')];
-const watch = new IntersectionObserver(entries => {
-  for (const e of entries) {
-    const v = e.target;
-    if (e.isIntersecting) {
-      if (!v.getAttribute('src')) v.src = v.dataset.src;
-      if (!still) v.play().catch(() => {});
-    } else {
-      v.pause();
+const $ = (selector, root = document) => root.querySelector(selector), $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── the hero: a recording as pictures, turned by the scroll
+const hero = $('.hero'), sheet = $('.hero-goo'), pen = sheet.getContext('2d');
+const COUNT = 78, FIRST = 0.04, LAST = 0.86;          // the part of the scroll that turns them
+const pictures = [];
+let shown = -1, at = 0, turning = 0;
+
+const load = n => new Promise(done => {
+    const picture = new Image();
+    picture.onload = () => {
+        pictures[n] = picture;
+        done();
+    };
+    picture.onerror = done;
+    picture.src = `media/hero/${String(n + 1).padStart(2, '0')}.webp`;
+});
+/** The nearest picture that has arrived. */
+const nearest = n => {
+    for (let far = 0; far < COUNT; far++) {
+        if (pictures[n - far]) return n - far;
+        if (pictures[n + far]) return n + far;
     }
-  }
-}, {rootMargin: '200px 0px'});
-loops.forEach(v => watch.observe(v));
-
-// the living headline: each letter breathes on its own beat and swells under the pointer
-// (screen readers keep reading the plain heading through aria-label)
-const h1 = document.querySelector('h1');
-if (h1 && !still) {
-  const text = h1.textContent;
-  h1.setAttribute('aria-label', text.replace(/\u00a0/g, ' '));
-  let i = 0;
-  h1.innerHTML = text.split(/(\s+)/).map(word => /^\s+$/.test(word) ? word
-    : `<span class="word" aria-hidden="true" style="white-space: nowrap">${[...word].map(ch => `<span class="letter" style="--i: ${i++}">${ch}</span>`).join('')}</span>`).join('');
-  const letters = [...h1.querySelectorAll('.letter')];
-  h1.addEventListener('pointermove', e => {
-    for (const l of letters) {
-      const r = l.getBoundingClientRect();
-      const near = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.height * 0.6;
-      l.classList.toggle('swell', near);
+    return -1;
+};
+const draw = () => {
+    const n = nearest(Math.round(at * (COUNT - 1)));
+    if (n < 0 || n === shown) return;
+    shown = n;
+    pen.drawImage(pictures[n], 0, 0, sheet.width, sheet.height);
+};
+const through = () => clamp(-hero.getBoundingClientRect().top / (hero.offsetHeight - innerHeight));
+const turn = () => {
+    const far = through(), goal = clamp((far - FIRST) / (LAST - FIRST));
+    at += (goal - at) * 0.16;
+    if (Math.abs(goal - at) < 0.002) at = goal;
+    draw();
+    const text = $('.hero-text'), gone = clamp((far - 0.02) / 0.12);
+    text.style.opacity = 1 - gone;
+    text.style.visibility = gone === 1 ? 'hidden' : '';
+    $('.hero-end').style.opacity = clamp((at - 0.9) / 0.08);
+    turning = at === goal ? 0 : requestAnimationFrame(turn);
+};
+load(0).then(async () => {
+    draw();
+    if (still) return;
+    const go = () => {
+        if (!turning) turning = requestAnimationFrame(turn);
+    };
+    addEventListener('scroll', go, {passive: true});
+    addEventListener('resize', go);
+    go();
+    // first a few from all over, then the ones between; half of them on a small screen
+    const fine = innerWidth < 720 || navigator.connection?.saveData ? 2 : 1;
+    const order = [];
+    for (let step = 16; step >= fine; step /= 2)
+        for (let n = 0; n < COUNT; n += step)
+            if (!order.includes(n)) order.push(n);
+    order.push(COUNT - 1);
+    for (let i = 0; i < order.length; i += 6) {
+        await Promise.all(order.slice(i, i + 6).map(load));
+        shown = -1;
+        go();
     }
-  });
-  h1.addEventListener('pointerleave', () => letters.forEach(l => l.classList.remove('swell')));
-}
-
-// the hero's strand drops straight out of the nav island
-const hang = document.querySelector('.hero-hang');
-const island = document.querySelector('.island');
-const placeStrand = () => {
-  if (!hang || !island) return;
-  const a = island.getBoundingClientRect(), h = hang.getBoundingClientRect();
-  const x = a.left + a.width / 2 - h.left;
-  hang.style.setProperty('--strand-x', `${Math.max(64, Math.min(h.width - 64, x))}px`);
-};
-placeStrand();
-window.addEventListener('resize', placeStrand);
-
-// six parts: a vertical tab list that swaps the one playing recording
-const list = document.querySelector('.parts-list');
-if (list) {
-  const tabs = [...list.querySelectorAll('[role="tab"]')];
-  const panel = document.querySelector('[data-shot="part"] video');
-  const select = (tab, focus) => {
-    tabs.forEach(t => {
-      const on = t === tab;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-    });
-    panel.poster = tab.dataset.loop + '.jpg';
-    panel.dataset.src = tab.dataset.loop + '.mp4';
-    panel.src = panel.dataset.src;
-    panel.setAttribute('aria-label', tab.dataset.alt);
-    panel.play().catch(() => {});
-    if (focus) tab.focus({preventScroll: true});
-  };
-  tabs.forEach(t => t.addEventListener('click', () => select(t)));
-  list.addEventListener('keydown', e => {
-    const i = tabs.indexOf(document.activeElement);
-    if (i < 0) return;
-    const next = {ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1}[e.key];
-    if (next === undefined) return;
-    e.preventDefault();
-    select(tabs[(next + tabs.length) % tabs.length], true);
-  });
-}
-
-// the swatches: the page takes the wallpaper picker's colours, remembered for the next visit
-const swatches = [...document.querySelectorAll('.swatch')];
-const pick = s => {
-  swatches.forEach(b => b.setAttribute('aria-pressed', String(b === s)));
-  document.documentElement.style.setProperty('--color-accent', s.style.getPropertyValue('--c'));
-  try { localStorage.setItem('goo-accent', s.getAttribute('aria-label')); } catch {}
-};
-swatches.forEach(s => s.addEventListener('click', () => pick(s)));
-try {
-  const saved = swatches.find(s => s.getAttribute('aria-label') === localStorage.getItem('goo-accent'));
-  if (saved) pick(saved);
-} catch {}
-
-// copy the install commands
-document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(b.parentElement.querySelector('code').innerText);
-    b.textContent = 'Copied';
-  } catch {
-    b.textContent = 'Select and copy';
-  }
-  setTimeout(() => (b.textContent = 'Copy'), 1600);
-}));
-
-// every move down the page is one slow glide to a place that is re-aimed each frame (sections further down are drawn only
-// as they come near, so their place can shift while we travel)
-const islandEnd = () => document.querySelector('.island')?.getBoundingClientRect().bottom ?? 0;
-const clampY = y => Math.max(0, Math.min(y, document.documentElement.scrollHeight - window.innerHeight));
-const slowly = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-let travel = null;   // the glide under way
-const glideTo = (goal, time, done) => {
-  if (still) {
-    window.scrollTo(0, clampY(goal()));
-    done?.();
-    return;
-  }
-  const mine = travel = {};
-  const from = window.scrollY;
-  const start = performance.now();
-  const step = now => {
-    if (travel !== mine) return;
-    const t = Math.min(1, Math.max(0, (now - start) / time));
-    window.scrollTo(0, from + (clampY(goal()) - from) * slowly(t));
-    if (t < 1) return requestAnimationFrame(step);
-    travel = null;
-    done?.();
-  };
-  requestAnimationFrame(step);
-};
-// a finger on the screen takes over at once
-window.addEventListener('touchstart', () => { travel = null; }, {passive: true});
-
-// in-page links: the section's top just below the island
-const glide = target => {
-  const goal = () => target === document.body ? 0 : target.getBoundingClientRect().top + window.scrollY - islandEnd() - 24;
-  const time = Math.min(1600, 900 + Math.abs(clampY(goal()) - window.scrollY) * 0.2);
-  glideTo(goal, time, () => target.focus({preventScroll: true}));
-};
-
-// sectional scrolling: one turn of the wheel, one swipe or one Page Down glides to the next section. A section that fits
-// is centred below the island; a taller one gets several stops, so nothing in it is skipped
-const SECTION_TIME = 1200;
-const places = [...document.querySelectorAll('main > section, body > footer')];
-const stops = () => {
-  const top = islandEnd(), room = window.innerHeight - top, y = window.scrollY, out = [];
-  places.forEach((el, n) => {
-    const height = el.getBoundingClientRect().height;
-    const at = () => el.getBoundingClientRect().top + window.scrollY - top;
-    const over = height + 32 - room;
-    if (n === 0) out.push(() => 0);
-    if (over <= 60) {
-      if (n) out.push(() => at() - (room - el.getBoundingClientRect().height) / 2);
-      return;
-    }
-    const more = Math.ceil(over / (room * 0.7));
-    for (let k = n ? 0 : 1; k <= more; k++)
-      out.push(() => at() - 16 + over * k / more);
-  });
-  // stops that land in the same place (the last ones, at the foot of the page) count once
-  return out.map(goal => ({goal, y: clampY(goal())})).filter((s, i, all) => !i || s.y - all[i - 1].y > 60);
-};
-const turnTo = direction => {
-  const y = window.scrollY, all = stops();
-  const next = direction > 0 ? all.find(s => s.y > y + 30) : all.reverse().find(s => s.y < y - 30);
-  if (next) glideTo(next.goal, SECTION_TIME);
-  return !!next;
-};
-const sectional = () => !still && window.innerHeight >= 560;
-let turned = 0, lastWheel = 0, lastSize = 0, waiting = false;
-window.addEventListener('wheel', e => {
-  if (!sectional() || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
-  e.preventDefault();
-  const size = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
-  const pause = e.timeStamp - lastWheel > 160;
-  // a trackpad keeps sending ever smaller steps after the fingers leave: wait for a pause or a fresh push. A mouse
-  // wheel's notches are all one size
-  const fresh = pause || size >= 100 || size > lastSize * 1.8 + 4;
-  lastWheel = e.timeStamp;
-  lastSize = size;
-  if (travel) {
-    waiting = true;
-    turned = 0;
-    return;
-  }
-  if (waiting && !fresh) return;
-  waiting = false;
-  if (pause) turned = 0;
-  turned += size * Math.sign(e.deltaY);
-  if (Math.abs(turned) < 24) return;
-  waiting = true;
-  turnTo(Math.sign(turned));
-  turned = 0;
-}, {passive: false});
-window.addEventListener('keydown', e => {
-  if (!sectional() || e.ctrlKey || e.altKey || e.metaKey) return;
-  const space = e.key === ' ' && !e.target.closest?.('button, a, video, input, textarea, select, [role="tab"]');
-  const direction = e.key === 'PageDown' || (space && !e.shiftKey) ? 1 : e.key === 'PageUp' || (space && e.shiftKey) ? -1 : 0;
-  if (!direction) return;
-  e.preventDefault();
-  if (!travel) turnTo(direction);
 });
 
-document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
-  const hash = a.getAttribute('href');
-  const target = hash === '#top' ? document.body : document.querySelector(hash);
-  if (!target) return;
-  e.preventDefault();
-  if (target !== document.body && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-  glide(target);
+// ── the recordings: loaded when they come near, playing only while they are looked at
+const start = video => {
+    if (!video.src) video.src = video.dataset.src;
+    if (!still) video.play().catch(() => {});
+};
+const seen = new IntersectionObserver(entries => entries.forEach(({target, isIntersecting}) => isIntersecting ? start(target) : target.pause()), {threshold: 0.25});
+$$('video.loop').forEach(video => seen.observe(video));
+
+// on the wall one row plays at a time, the one nearest the middle of the window
+const rows = $$('.row'), onScreen = new Set();
+let playing = null;
+const middle = row => {
+    const {top, height} = row.getBoundingClientRect();
+    return Math.abs(top + height / 2 - innerHeight / 2);
+};
+const pickRow = () => {
+    const row = [...onScreen].sort((a, b) => middle(a) - middle(b))[0] ?? null;
+    if (row === playing) return;
+    if (playing) $$('video', playing).forEach(video => video.pause());
+    playing = row;
+    if (row) $$('video', row).forEach(start);
+};
+const rowSeen = new IntersectionObserver(entries => {
+    entries.forEach(({target, isIntersecting}) => isIntersecting ? onScreen.add(target) : onScreen.delete(target));
+    pickRow();
+}, {threshold: [0, 0.3, 0.6, 0.9]});
+rows.forEach(row => rowSeen.observe(row));
+
+// ── Lite or Venom
+const LINES = {
+    lite: 'Lite is the default: soft black shapes that drip, stretch and snap back.',
+    venom: 'Venom shoots a web, and the goo runs down it until the holes close.',
+    'venom-light': 'In the light theme the goo turns white and folds like silk.',
+};
+const stage = $('.motion-stage'), ways = $$('video', stage);
+let stageSeen = false;
+const show = name => ways.forEach(video => {
+    const on = video.dataset.motion === name;
+    video.hidden = !on;
+    if (!on) return video.pause();
+    video.currentTime = 0;
+    if (stageSeen) start(video);
+});
+$$('[name="motion"]').forEach(input => input.addEventListener('change', () => {
+    $('.motion-line').textContent = LINES[input.value];
+    show(input.value);
+}));
+new IntersectionObserver(([{isIntersecting}]) => {
+    stageSeen = isIntersecting;
+    const video = ways.find(each => !each.hidden);
+    isIntersecting ? start(video) : video.pause();
+}, {threshold: 0.25}).observe(stage);
+// a browser that comes back to the page keeps the choice it had
+const chosen = $('[name="motion"]:checked');
+if (chosen.value !== 'venom') chosen.dispatchEvent(new Event('change'));
+
+// ── the film
+const film = $('#film-video'), play = $('.film-play');
+play.addEventListener('click', () => {
+    film.controls = true;
+    play.hidden = true;
+    film.play().catch(() => {});
+    film.focus();
+});
+film.addEventListener('ended', () => {
+    film.controls = false;
+    film.load();            // back to its cover
+    play.hidden = false;
+});
+
+// ── Ink: on the taskbar, at the part you are reading; at the cat's own part it moves up there
+const bar = $('.bar'), links = $$('.bar a'), small = new Tom($('.bar-cat'), {unit: 0.62, still, pace: 2.2}), big = new Tom($('.cat-big'), {still, held: 'gone'});
+let stop = 'top';
+const spot = () => {
+    const link = links.find(each => each.dataset.to === stop && each.offsetWidth) ?? links.find(each => each.offsetWidth);
+    return link.offsetLeft + link.offsetWidth / 2;
+};
+small.place(spot());
+const arrive = name => {
+    if (name === stop) return;
+    const was = stop;
+    stop = name;
+    links.forEach(link => link.dataset.to === name ? link.setAttribute('aria-current', 'true') : link.removeAttribute('aria-current'));
+    if (name === 'cat') {
+        small.hold('gone');
+        big.hold('sit');
+    } else {
+        if (was === 'cat') {
+            big.hold('gone');
+            small.place(spot());
+            small.hold('sit');
+        } else {
+            small.goTo(spot());
+        }
+    }
+};
+links[0].setAttribute('aria-current', 'true');
+const stops = $$('[data-stop]');
+const reading = () => {
+    const line = innerHeight * 0.55, now = stops.filter(each => each.getBoundingClientRect().top <= line).at(-1);
+    if (now) arrive(now.dataset.stop);
+};
+addEventListener('scroll', reading, {passive: true});
+addEventListener('resize', () => small.place(spot()));
+document.fonts.ready.then(() => small.place(spot()));
+reading();
+
+addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return;
+    small.face(event.clientX, event.clientY);
+    big.face(event.clientX, event.clientY);
+}, {passive: true});
+const cat = $('.cat-big');
+cat.addEventListener('pointerdown', event => event.button || big.press());
+addEventListener('pointerup', () => big.release());
+addEventListener('pointercancel', () => big.drop());
+$$('.cat-moves button').forEach(button => button.addEventListener('click', () => {
+    if (button.dataset.do !== 'look') return big.play(button.dataset.do);
+    const snow = big.look === 'ink';
+    big.wear(snow ? 'snow' : 'ink');
+    small.wear(snow ? 'snow' : 'ink');
+    $('i', button).textContent = snow ? 'Ink' : 'Snow';
+    cat.setAttribute('aria-label', `${snow ? 'Snow, a white cat' : 'Ink, a black cat'}, sitting and watching your pointer`);
 }));
 
-// a link that arrives with a #section still lands there, then the address bar is tidied back to the plain URL
-if (location.hash) {
-  window.addEventListener('load', () => {
-    const target = document.querySelector(location.hash);
-    if (target) glide(target);
-    history.replaceState(null, '', location.pathname + location.search);
-  });
-}
+// ── links inside the page glide, and land on the part itself for the keyboard
+$$('a[href^="#"]').forEach(link => link.addEventListener('click', event => {
+    const goal = $(link.getAttribute('href'));
+    event.preventDefault();
+    goal.scrollIntoView({behavior: still ? 'auto' : 'smooth'});
+    goal.tabIndex = -1;
+    goal.focus({preventScroll: true});
+    goal.style.outline = 'none';
+}));
+
+$('.copy').addEventListener('click', async ({currentTarget: button}) => {
+    try {
+        await navigator.clipboard.writeText($('.command code').textContent);
+        button.textContent = 'Copied';
+    } catch {
+        getSelection().selectAllChildren($('.command code'));
+        button.textContent = 'Press Ctrl C';
+    }
+    setTimeout(() => (button.textContent = 'Copy'), 2000);
+});

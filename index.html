@@ -3,176 +3,187 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Goo Shell for Zorin OS</title>
-<meta name="description" content="GNOME Shell extensions that make Zorin OS's menus, dialogs, Alt+Tab and lock screen pour out of the top-bar island as black goo.">
-<meta property="og:title" content="Goo Shell for Zorin OS">
-<meta property="og:description" content="Zorin's menus, dialogs, Alt+Tab and lock screen pour out of the top-bar island as black goo.">
-<meta property="og:image" content="https://exoxeph.github.io/goo-shell/assets/film-poster.jpg">
-<meta name="theme-color" content="#2b2838">
+<title>Goo Shell: your desktop, poured</title>
+<meta name="description" content="Free GNOME extensions for Zorin OS 18 and GNOME 46 to 51. Panels, windows and menus arrive as living goo, and a cat lives among your widgets.">
+<meta property="og:title" content="Goo Shell: your desktop, poured">
+<meta property="og:description" content="Free GNOME extensions. Panels, windows and menus arrive as living goo, and a cat lives among your widgets.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://exoxeph.github.io/goo-shell/">
+<meta property="og:image" content="https://exoxeph.github.io/goo-shell/media/venom.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d3a63">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://api.fontshare.com/v2/css?f[]=chubbo@400,700&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/dela-gothic-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="media/hero/01.webp" as="image">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#film">Skip to the film</a>
 
-
-<header class="island-bar">
-  <nav class="island" aria-label="Goo Shell">
-    <a class="wordmark" href="#top">Goo Shell</a>
-    <a href="#parts">Parts</a>
-    <a href="#desktop">Desktop</a>
-    <a href="#film">Film</a>
-    <a class="island-action" href="#install">Install</a>
-  </nav>
-</header>
-
-<main id="top">
-
-  <section class="hero container">
-    <div class="hero-text">
-      <h1>Zorin’s menus now drip from the&nbsp;island.</h1>
-      <p class="lede">GNOME Shell extensions that turn Zorin OS into black goo.</p>
-      <div class="actions">
-        <a class="btn" href="https://github.com/exoxeph/goo-shell"><span class="star" aria-hidden="true">★</span>Star it on GitHub</a>
-        <a class="btn btn--quiet" href="#install">Install</a>
+<main>
+  <section id="top" class="hero" data-stop="top" aria-labelledby="title">
+    <div class="hero-pin">
+      <canvas class="hero-goo" width="1650" height="1110" role="img" aria-label="A recording of the desktop at sunset. As you scroll, the island at the top shoots out five lines, black goo runs down them, and it dries into the control panel."></canvas>
+      <div class="hero-text">
+        <h1 id="title">Your desktop, poured.</h1>
+        <p>Goo Shell turns the panels, windows and menus of Zorin OS 18 into living goo, and gives you a cat. Free, for GNOME 46 to 51.</p>
+        <div class="actions">
+          <a class="button" href="#install">Install</a>
+          <a class="button button-clear" href="#film">Watch the film</a>
+          <a class="button button-clear" href="https://github.com/exoxeph/goo-shell"><span aria-hidden="true">★</span>&nbsp;Star on GitHub</a>
+        </div>
+        <p class="hero-hint">or scroll, and open the island yourself</p>
       </div>
-      <p class="star-ask">It’s free, and built by one person for the fun of it. If the goo made you smile, a star takes a few seconds and helps the next person find it.</p>
-    </div>
-    <div class="hanging hero-hang">
-      <div class="strand from-island" aria-hidden="true"></div>
-      <figure class="body" data-shot="hero" data-kind="product">
-        <video class="loop" muted loop playsinline autoplay preload="auto" poster="loops/hero.jpg" data-src="loops/hero.mp4" width="1280" height="800" aria-label="The lock screen drops out of the notch, the Zorin menu pours up, Alt+Tab hangs and a new wallpaper floods in"></video>
-      </figure>
+      <p class="hero-end">This is a real recording, slowed down so you can see it. On your screen it takes just over half a second.</p>
     </div>
   </section>
 
-  <section id="parts" class="parts container">
-    <div class="parts-head">
-      <h2>Six parts pour, hang and&nbsp;drain.</h2>
-      <p>Each one is still Zorin’s own, so keys, focus and accessibility behave as before.</p>
-    </div>
-    <div class="parts-grid" data-switch>
-      <div class="parts-pick">
-        <p class="parts-hint">Pick one to watch it.</p>
-      <div class="parts-list" role="tablist" aria-label="Goo parts" aria-orientation="vertical">
-        <button role="tab" aria-selected="true" data-loop="loops/01-lock" data-alt="The lock screen's goo body dropping out of the notch on strands">
-          <span class="part-name">Lock screen</span><span class="part-line">drops out of the notch on strands</span><span class="part-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></button>
-        <button role="tab" aria-selected="false" tabindex="-1" data-loop="loops/03-island-goo" data-alt="The island dripping as it opens and shrinks">
-          <span class="part-name">The island</span><span class="part-line">drips as it grows and shrinks</span><span class="part-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></button>
-        <button role="tab" aria-selected="false" tabindex="-1" data-loop="loops/04-menus" data-alt="The Zorin menu pouring up from its taskbar pill and swallowed back">
-          <span class="part-name">Menus</span><span class="part-line">pour from the button that opened them</span><span class="part-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></button>
-        <button role="tab" aria-selected="false" tabindex="-1" data-loop="loops/05-alt-tab" data-alt="The Alt+Tab switcher hanging from the island on a strand">
-          <span class="part-name">Alt+Tab</span><span class="part-line">hangs on a strand, then is pulled up</span><span class="part-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></button>
-        <button role="tab" aria-selected="false" tabindex="-1" data-loop="loops/06-dialogs" data-alt="The Power Off dialog dripping from the island">
-          <span class="part-name">Dialogs</span><span class="part-line">hang like a drop of ink</span><span class="part-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></button>
-        <button role="tab" aria-selected="false" tabindex="-1" data-loop="loops/07-windows" data-alt="A window seeping in as goo and swallowed when it closes">
-          <span class="part-name">Windows</span><span class="part-line">seep in, and are swallowed on close</span><span class="part-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></button>
-      </div>
-      </div>
-      <div class="hanging">
-        <figure class="body" role="tabpanel" data-shot="part" data-kind="product" aria-live="polite">
-          <video class="loop" muted loop playsinline preload="none" poster="loops/01-lock.jpg" data-src="loops/01-lock.mp4" width="1280" height="800" aria-label="The lock screen's goo body dropping out of the notch on strands"></video>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="feel">
-    <div class="container feel-inner">
-      <div class="feel-head">
-        <h2>Each wallpaper brings its own&nbsp;colour.</h2>
-        <p>The picker pours out of Isle. Pin a colour or a bar style to one wallpaper and it comes back with that wallpaper.</p>
-        <fieldset class="swatches">
-          <legend>Try one on this page</legend>
-          <button type="button" class="swatch" aria-pressed="true" style="--c: var(--swatch-ice)" aria-label="Ice blue"></button>
-          <button type="button" class="swatch" aria-pressed="false" style="--c: var(--swatch-lavender)" aria-label="Lavender"></button>
-          <button type="button" class="swatch" aria-pressed="false" style="--c: var(--swatch-amber)" aria-label="Amber"></button>
-          <button type="button" class="swatch" aria-pressed="false" style="--c: var(--swatch-mint)" aria-label="Mint"></button>
-          <button type="button" class="swatch" aria-pressed="false" style="--c: var(--swatch-coral)" aria-label="Coral"></button>
-          <button type="button" class="swatch" aria-pressed="false" style="--c: var(--swatch-lime)" aria-label="Lime"></button>
-          <button type="button" class="swatch" aria-pressed="false" style="--c: var(--swatch-pink)" aria-label="Pink"></button>
-        </fieldset>
-      </div>
-      <figure class="body feel-shot" data-shot="feel" data-kind="product">
-        <video class="loop" muted loop playsinline preload="none" poster="loops/16-wallpaper-feel.jpg" data-src="loops/16-wallpaper-feel.mp4" width="1280" height="800" aria-label="The wallpaper picker pouring out of the island and a new wallpaper flooding in as a goo wave"></video>
-      </figure>
-    </div>
-  </section>
-
-  <section id="desktop" class="desktop">
-    <div class="container desktop-head">
-      <h2>Around the island</h2>
-      <p>The rest of the desktop, drawn in the same black.</p>
-    </div>
-    <ul class="rail" tabindex="0" aria-label="Desktop pieces">
-      <li><figure class="body small" data-shot="bar" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/02-bar-styles.jpg" data-src="loops/02-bar-styles.mp4" width="1280" height="800" aria-label="The four top-bar styles"></video></figure>
-        <h3>Top bar</h3><p>Four ways round the island.</p></li>
-      <li><figure class="body small" data-shot="isle" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/09-isle-home.jpg" data-src="loops/09-isle-home.mp4" width="1280" height="800" aria-label="Isle Home open under the island"></video></figure>
-        <h3>Isle Home</h3><p>Toggles, weather and the calendar.</p></li>
-      <li><figure class="body small" data-shot="taskbar" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/10-taskbar.jpg" data-src="loops/10-taskbar.mp4" width="1280" height="800" aria-label="Taskbar goo pills with window previews and live stats"></video></figure>
-        <h3>Taskbar</h3><p>Pills that swell, with live stats.</p></li>
-      <li><figure class="body small" data-shot="wifi" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/11-wifi-doctor.jpg" data-src="loops/11-wifi-doctor.mp4" width="1280" height="800" aria-label="The Wi-Fi doctor card"></video></figure>
-        <h3>Wi-Fi doctor</h3><p>Your router, or your provider?</p></li>
-      <li><figure class="body small" data-shot="updates" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/12-updates.jpg" data-src="loops/12-updates.mp4" width="1280" height="800" aria-label="The Updates card"></video></figure>
-        <h3>Updates</h3><p>Counts them. Zorin installs them.</p></li>
-      <li><figure class="body small" data-shot="code" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/13-code.jpg" data-src="loops/13-code.mp4" width="1280" height="800" aria-label="The Code popup with a repo's branch tree"></video></figure>
-        <h3>Code</h3><p>GitHub and your branch trees.</p></li>
-      <li><figure class="body small" data-shot="dashboard" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/14-dashboard.jpg" data-src="loops/14-dashboard.mp4" width="1280" height="800" aria-label="The dashboard pouring down with a board and notes"></video></figure>
-        <h3>Dashboard</h3><p>A board Claude Code can work.</p></li>
-      <li><figure class="body small" data-shot="privacy" data-kind="product"><video class="loop" muted loop playsinline preload="none" poster="loops/15-privacy.jpg" data-src="loops/15-privacy.mp4" width="1280" height="800" aria-label="The dashboard hiding its cards while the screen is shared"></video></figure>
-        <h3>Privacy</h3><p>Hides itself while you share.</p></li>
-    </ul>
-  </section>
-
-  <section id="film" class="film container">
-    <h2>The whole thing, in one&nbsp;minute.</h2>
-    <figure class="body film-body">
-      <video controls preload="none" poster="assets/film-poster.jpg" playsinline width="1920" height="1080">
-        <source src="assets/goo-shell-film-60s.mp4" type="video/mp4">
+  <section id="film" class="film" data-stop="film" aria-labelledby="film-title">
+    <div class="film-screen">
+      <video id="film-video" preload="none" playsinline poster="media/film.jpg" width="1600" height="900">
+        <source src="media/cat-and-mouse.mp4" type="video/mp4">
       </video>
-    </figure>
-    <p class="film-note">With sound.</p>
+      <button class="film-play" type="button" aria-label="Play the film Cat and Mouse, with sound">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 11.5v25a1.6 1.6 0 0 0 2.4 1.4l21-12.5a1.6 1.6 0 0 0 0-2.8l-21-12.5a1.6 1.6 0 0 0-2.4 1.4z"/></svg>
+      </button>
+    </div>
+    <div class="film-words">
+      <h2 id="film-title">Cat &amp; Mouse</h2>
+      <p>A tidy mouse pointer, a black cat, and one desktop to share. It is a short animated film about Goo Shell, just under four minutes long. Turn the sound on.</p>
+    </div>
   </section>
 
-  <section id="install" class="install container">
-    <div class="install-head">
-      <h2>One command, then log&nbsp;out.</h2>
-      <p>For Zorin OS 18. It asks before each step, and the same command updates.</p>
-      <a class="btn" href="https://github.com/exoxeph/goo-shell">Install from GitHub</a>
+  <section id="motion" class="motion" data-stop="motion" aria-labelledby="motion-title">
+    <div class="motion-words">
+      <h2 id="motion-title">Playful or wet. You pick.</h2>
+      <p class="motion-line" aria-live="polite">Venom shoots a web, and the goo runs down it until the holes close.</p>
+      <fieldset class="switch">
+        <legend class="hidden">Animations</legend>
+        <label><input type="radio" name="motion" value="lite"><span>Lite</span></label>
+        <label><input type="radio" name="motion" value="venom" checked><span>Venom</span></label>
+        <label><input type="radio" name="motion" value="venom-light"><span>Venom in light</span></label>
+      </fieldset>
     </div>
-    <div class="install-body">
-      <div class="code">
-        <button type="button" class="copy">Copy</button>
-<pre><code>curl -fsSL https://github.com/exoxeph/goo-shell/releases/latest/download/get.sh | sh</code></pre>
-        <p class="code-note">To remove it and get your old settings back, add <code>-s -- uninstall</code> after <code>sh</code>.</p>
+    <div class="motion-stage">
+      <video data-motion="lite" muted loop playsinline preload="none" poster="media/lite.jpg" data-src="media/lite.mp4" width="1650" height="1110" aria-label="Lite: the island drops a black panel with three drips hanging from its edge" hidden></video>
+      <video data-motion="venom" muted loop playsinline preload="none" poster="media/venom.jpg" data-src="media/venom.mp4" width="1650" height="1110" aria-label="Venom: lines shoot out of the island and wet black goo runs down them into a panel"></video>
+      <video data-motion="venom-light" muted loop playsinline preload="none" poster="media/venom-light.jpg" data-src="media/venom-light.mp4" width="1650" height="1110" aria-label="Venom in the light theme: the goo is white and folds like silk" hidden></video>
+    </div>
+  </section>
+
+  <section class="act act-windows" data-stop="motion" aria-labelledby="windows-title">
+    <figure><video class="loop" muted loop playsinline preload="none" poster="media/windows.jpg" data-src="media/windows.mp4" width="1104" height="690" aria-label="A file window is pulled up from the taskbar on a line and unrolls out of black goo"></video></figure>
+    <div class="act-words">
+      <h2 id="windows-title">Apps get reeled in</h2>
+      <p>A line leaves the taskbar, catches the spot where the window belongs, and pulls it up. Close the window and the goo takes it back.</p>
+    </div>
+  </section>
+
+  <section class="act act-pods" data-stop="motion" aria-labelledby="pods-title">
+    <figure><video class="loop" muted loop playsinline preload="none" poster="media/pods.jpg" data-src="media/pods.mp4" width="1120" height="700" aria-label="A pod on the left edge of the screen pours open and shows the documents inside"></video></figure>
+    <div class="act-words">
+      <h2 id="pods-title">Loose files fold into pods</h2>
+      <p>Your desktop files wait on the edge of the screen, sorted by kind. Click a pod and it pours open. Sorting never moves the files themselves, and pods stay off until you switch them on.</p>
+    </div>
+  </section>
+
+  <section class="board" data-stop="motion" aria-labelledby="board-title">
+    <video class="loop" muted loop playsinline preload="none" poster="media/board.jpg" data-src="media/board.mp4" width="1596" height="936" aria-label="Goo covers the whole desktop and clears to show a task board and notes, then runs back up"></video>
+    <div class="board-words">
+      <h2 id="board-title">A whole board, behind one button</h2>
+      <p>Tasks and notes come down over everything and leave just as fast. They are plain Markdown files in a folder you choose, and Claude Code or Codex can take a card, work on it and answer in its comments.</p>
+    </div>
+  </section>
+
+  <section class="widgets" data-stop="motion" aria-labelledby="widgets-title">
+    <h2 id="widgets-title">Pick your own widgets</h2>
+    <ul>
+      <li>Clock</li><li>Calendar</li><li>Weather</li><li>Music</li><li>Today</li><li>Sticky note</li><li>GitHub</li><li>System</li><li>Wi-Fi doctor</li><li>Updates</li><li>Ball of yarn</li><li>Cat bed</li>
+    </ul>
+    <div class="widgets-words">
+      <p>They come from a gallery, in up to three sizes, and every wallpaper can keep a set of its own.</p>
+      <p>Missing one? Write it: two files, or a script that prints text. <a href="https://github.com/exoxeph/goo-shell/blob/main/examples/widgets.md">Here is how</a>.</p>
+    </div>
+  </section>
+
+  <section id="cat" class="cat" data-stop="cat" aria-labelledby="cat-title">
+    <div class="cat-words">
+      <h2 id="cat-title">Ink lives here now</h2>
+      <p>A black cat with a day of its own. It stretches in the morning, naps on your widgets, plays in the evening and is asleep before midnight. It keeps out of your way and asks for nothing. In the light theme you get Snow, a white one.</p>
+      <p>This is the same cat, drawn live. Try it:</p>
+      <div class="cat-moves" role="group" aria-label="Play with Ink">
+        <button type="button" data-do="rub"><b>Pet</b> <span>click</span></button>
+        <button type="button" data-do="dabRight"><b>Paw</b> <span>double click</span></button>
+        <button type="button" data-do="pounce"><b>Pounce</b> <span>hold</span></button>
+        <button type="button" data-do="tumble"><b>Roll</b> <span>scroll, on the desktop</span></button>
+        <button type="button" data-do="look"><b>Swap for <i>Snow</i></b></button>
       </div>
-      <table class="needs">
-        <caption>It sits on top of</caption>
-        <tbody>
-          <tr><th scope="row"><a href="https://github.com/zickrian/isle">Isle</a></th><td>draws the island itself</td></tr>
-          <tr><th scope="row"><a href="https://github.com/neuromorph/openbar">Open Bar</a></th><td>styles the top bar</td></tr>
-          <tr><th scope="row"><a href="https://github.com/Tony-Rain/modern-clock-gnome">Modern Clock</a></th><td>the clock on the desktop</td></tr>
-          <tr><th scope="row"><a href="https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground">Lock screen background</a></th><td>the picture on the lock screen</td></tr>
-        </tbody>
-      </table>
     </div>
+    <canvas class="cat-big" role="img" aria-label="Ink, a black cat, sitting and watching your pointer"></canvas>
   </section>
 
+  <section id="desktop" class="desktop" data-stop="desktop" aria-labelledby="desktop-title">
+    <h2 id="desktop-title">And the rest of the desktop</h2>
+    <div class="wall">
+      <div class="row row-wide">
+        <figure><video muted loop playsinline preload="none" poster="loops/01-lock.jpg" data-src="loops/01-lock.mp4" width="1280" height="800" aria-label="The lock screen dropping out of the notch"></video><figcaption><b>Lock screen</b> Drops out of the notch, and is swallowed when you unlock.</figcaption></figure>
+        <figure><video muted loop playsinline preload="none" poster="loops/16-wallpaper-feel.jpg" data-src="loops/16-wallpaper-feel.mp4" width="1280" height="800" aria-label="A new wallpaper flooding in as a wave"></video><figcaption><b>Wallpapers</b> Each brings its own colour, bar and widgets.</figcaption></figure>
+      </div>
+      <div class="row">
+        <figure><video muted loop playsinline preload="none" poster="loops/04-menus.jpg" data-src="loops/04-menus.mp4" width="1280" height="800" aria-label="The Zorin menu pouring out of its button"></video><figcaption><b>Menus</b> Pour from the button you pressed.</figcaption></figure>
+        <figure><video muted loop playsinline preload="none" poster="loops/05-alt-tab.jpg" data-src="loops/05-alt-tab.mp4" width="1280" height="800" aria-label="The Alt+Tab switcher hanging from the island"></video><figcaption><b>Alt+Tab</b> Hangs from the island on a strand.</figcaption></figure>
+        <figure><video muted loop playsinline preload="none" poster="loops/06-dialogs.jpg" data-src="loops/06-dialogs.mp4" width="1280" height="800" aria-label="The power-off dialog dripping from the island"></video><figcaption><b>Dialogs</b> Hang there like a drop of ink.</figcaption></figure>
+      </div>
+      <div class="row row-wide">
+        <figure><video muted loop playsinline preload="none" poster="loops/10-taskbar.jpg" data-src="loops/10-taskbar.mp4" width="1280" height="800" aria-label="Taskbar pills with window previews and live numbers"></video><figcaption><b>Taskbar</b> Pills that swell, with live numbers.</figcaption></figure>
+        <figure><video muted loop playsinline preload="none" poster="loops/13-code.jpg" data-src="loops/13-code.mp4" width="1280" height="800" aria-label="The GitHub panel with a branch tree"></video><figcaption><b>GitHub</b> Read a pull request, approve it and merge it from the top bar.</figcaption></figure>
+      </div>
+      <div class="row">
+        <figure><video muted loop playsinline preload="none" poster="loops/09-isle-home.jpg" data-src="loops/09-isle-home.mp4" width="1280" height="800" aria-label="The control centre open under the island"></video><figcaption><b>Control centre</b> Switches, weather, music and calendar.</figcaption></figure>
+        <figure><video muted loop playsinline preload="none" poster="loops/02-bar-styles.jpg" data-src="loops/02-bar-styles.mp4" width="1280" height="800" aria-label="The four top bar layouts"></video><figcaption><b>Top bar</b> Four layouts to choose from.</figcaption></figure>
+        <figure><video muted loop playsinline preload="none" poster="loops/11-wifi-doctor.jpg" data-src="loops/11-wifi-doctor.mp4" width="1280" height="800" aria-label="The Wi-Fi doctor card"></video><figcaption><b>Wi-Fi doctor</b> Tells you if it’s your router or your provider.</figcaption></figure>
+      </div>
+    </div>
+    <p class="more">There is also clipboard history on <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>V</kbd> and a shortcut sheet on <kbd>Super</kbd> <kbd>/</kbd>. While you share your screen, the board hides its cards and notes.</p>
+  </section>
+
+  <section id="install" class="install" data-stop="install" aria-labelledby="install-title">
+    <h2 id="install-title">One command, then log out</h2>
+    <div class="command">
+      <pre tabindex="0" aria-label="Install command"><code>curl -fsSL https://github.com/exoxeph/goo-shell/releases/latest/download/get.sh | sh</code></pre>
+      <button type="button" class="button copy">Copy</button>
+    </div>
+    <div class="install-facts">
+      <p><b>What you need.</b> Zorin OS 18, where it is used every day, or another desktop with GNOME 46 to 51. It is a 5 MB download, asks before each step, and runs without sudo.</p>
+      <p><b>What it costs.</b> At rest, about 1.5% of one processor core and 60 MB of memory. Desk pods can add up to 150 MB while they are on. Four goo speeds, down to a light one for older laptops.</p>
+      <p><b>Changed your mind?</b> Put <code>-s -- uninstall</code> after <code>sh</code>, and your old settings come back.</p>
+    </div>
+    <p class="star">It’s free, and made by one person for the fun of it. If the goo made you smile, <a href="https://github.com/exoxeph/goo-shell">a star on GitHub</a> helps the next person find it.</p>
+  </section>
 </main>
 
-<footer class="rise">
-  <div class="rise-body">
-    <p class="wordmark">Goo Shell</p>
-    <p>Built for fun, for one desktop, so it changes whenever I tinker. GPL-3.0.</p>
-    <p class="credits">The island and its goo shader come from <a href="https://github.com/zickrian/isle">Isle</a> by zickrian. Code’s GitHub engine is <a href="https://github.com/Muddyblack/kde-gitpulse">Gitpulse</a> by Muddyblack.</p>
-    <p><a href="https://github.com/exoxeph/goo-shell">github.com/exoxeph/goo-shell</a></p>
+<footer>
+  <svg class="drips" viewBox="0 0 1440 170" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M0 0V22H64q26 0 26 26V86a22 22 0 0 0 44 0V48q0-26 26-26H168q26 0 26 26V48a15 15 0 0 0 30 0V48q0-26 26-26H394q26 0 26 26V120a26 26 0 0 0 52 0V48q0-26 26-26H479q26 0 26 26V60a14 14 0 0 0 28 0V48q0-26 26-26H804q26 0 26 26V96a20 20 0 0 0 40 0V48q0-26 26-26H1064q26 0 26 26V132a28 28 0 0 0 56 0V48q0-26 26-26H1154q26 0 26 26V70a15 15 0 0 0 30 0V48q0-26 26-26H1304q26 0 26 26V54a20 20 0 0 0 40 0V48q0-26 26-26H1440V0z"/></svg>
+  <div class="footer-in">
+    <p class="footer-links"><a href="https://github.com/exoxeph/goo-shell">Source on GitHub</a> <a href="https://github.com/exoxeph/goo-shell/releases">Releases</a> <a href="https://github.com/exoxeph/goo-shell/issues">Report a problem</a></p>
+    <div class="credits">
+      <p><b>Built on.</b> <a href="https://github.com/zickrian/isle">Isle</a> by zickrian draws the island and its first goo. The GitHub panel started as <a href="https://github.com/Muddyblack/kde-gitpulse">Gitpulse</a> by Muddyblack. <a href="https://github.com/neuromorph/openbar">Open Bar</a>, <a href="https://github.com/Tony-Rain/modern-clock-gnome">Modern Clock</a> and <a href="https://github.com/sunwxg/gnome-shell-extension-unlockDialogBackground">Lock screen background</a> do their part too. Goo Shell is GPL-3.0.</p>
+      <p><b>Music in the film.</b> <a href="https://freemusicarchive.org/music/dr-gertman/single/whiskers/">Whiskers</a> and <a href="https://freemusicarchive.org/music/dr-gertman/single/mongoose-martyr/">Mongoose Martyr</a> by Dr_Gertman, <a href="https://freemusicarchive.org/music/purrple-cat/cat-nap/purr-box/">Purr Box</a> and <a href="https://freemusicarchive.org/music/purrple-cat/cat-nap/empty-food-bowl/">Empty Food Bowl</a> by Purrple Cat, and <a href="https://freemusicarchive.org/music/Soularflair/cc-by-free-to-use-for-anything-1/pulse-dance-dark-brooding/">Pulse</a> by Soularflair. All <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited and mixed for the film.</p>
+      <p><b>How it was made.</b> The film is an animation, drawn by code. The desktop clips are recordings with made-up data. Much of the code, here and in Goo Shell, was written with AI.</p>
+    </div>
   </div>
 </footer>
 
-<script src="main.js"></script>
+<nav class="bar" aria-label="Sections">
+  <canvas class="bar-cat" aria-hidden="true"></canvas>
+  <a href="#top" data-to="top">Goo Shell</a>
+  <a href="#film" data-to="film">Film</a>
+  <a href="#motion" data-to="motion">Goo</a>
+  <a href="#cat" data-to="cat">Cat</a>
+  <a href="#desktop" data-to="desktop">Desktop</a>
+  <a href="#install" data-to="install">Install</a>
+</nav>
+
+<script type="module" src="main.js"></script>
 </body>
 </html>
