@@ -25,7 +25,8 @@ if [ "$1" = inside ]; then
     exit
 fi
 repo=$(realpath "$(dirname "$(realpath "$0")")/../.."); out=$(realpath -m "$1"); image=goo-stranger-$2; shift 2
-mkdir -p "$out"; chmod 777 "$out"; copy=$(mktemp -d); cp -a "$repo/." "$copy/"; chmod 755 "$copy"
+mkdir -p "$out"; chmod 777 "$out"; copy=$(mktemp -d); trap 'rm -rf -- "${copy:?}"' EXIT
+tar -C "$repo" --exclude=./.git -c . | tar -C "$copy" -x; chmod 755 "$copy"
 # widget-sets switches between pictures in this folder; Fedora has none directly in it
 mkdir "$copy/.walls"; find /usr/share/backgrounds -maxdepth 1 -name "*.jpg" -size -6M | sort | head -5 | xargs -r cp -t "$copy/.walls"
 timeout 580 docker run --rm ${STAGE:+-e STAGE=/repo/extensions} -v "$copy:/repo:ro" -v "$out:/out" --device /dev/dri/renderD128 --shm-size 512m --security-opt seccomp=unconfined \
