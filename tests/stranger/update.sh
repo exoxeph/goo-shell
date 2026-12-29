@@ -27,6 +27,10 @@ if [ "$1" = inside ]; then
             case $list in *update@test*) ;; *) gsettings set org.gnome.shell enabled-extensions "${list%]}, '"'update@test'"']" ;; esac
             timeout -k 5 150 gnome-shell --headless --wayland --no-x11 --mode=$mode --virtual-monitor 1920x1080' \
             > /out/$ROUND.log 2>&1 || echo "FAIL $ROUND: the desktop ended with $?" >> /out/log.txt
+        # the number can be the same before and after, so look at the files themselves
+        mkdir -p ~/package && tar -xzf /dist/goo-shell.tar.gz -C ~/package
+        for d in ~/package/goo-shell/extensions/*/; do diff -rq -x tests -x gschemas.compiled "$d" ~/.local/share/gnome-shell/extensions/"$(basename "$d")"; done > /out/$ROUND-files.txt 2>&1 || true
+        if [ -s /out/$ROUND-files.txt ]; then echo "FAIL $ROUND: the add-ons are not the ones in the package"; else echo "PASS $ROUND: the add-ons are the ones in the package"; fi >> /out/log.txt
     done
     exit
 fi
