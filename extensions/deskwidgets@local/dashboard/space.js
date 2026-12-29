@@ -9,6 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Signals} from '../signals.js';
 import {Document, expand, timeout} from '../notes/store.js';
 import {refresh} from '../board/address.js';
+import {falls} from '../host/falls.js';
 import {Pill} from '../capture/pill.js';
 import {capture} from '../capture/save.js';
 import {Privacy} from './privacy.js';
@@ -372,6 +373,7 @@ export class Dashboard {
     dismiss() {
         if (!this.pill)
             return;
+        falls(this.pill.actor, false);       // it is a picture of it that goes back
         this.pill.actor.destroy();
         this.pill = null;
         if (this.opened)

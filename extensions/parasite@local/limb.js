@@ -5,12 +5,17 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {islandActor, rectOf} from './growth.js';
+import {mood} from './mood.js';
 import {effectPoint, shaderEffect, shapes} from './shader.js';
+import {isLight} from './tone.js';
+import {Look, SKIN, never} from './venom/look.js';
+import {sky} from './venom/sky.js';
 
 // root: the island's flat edge (x1, y, x2) and scale; swell: x, half width, depth, sharpness; body: a rounded box;
 // look: its corner, neck half width, melt, ripple; tip: where a strand ends, and how thick; tone: edge cut on (1/0),
 // time, strand life, opacity
-const Limb = shaderEffect('Limb', {frame: 2, root: 4, swell: 4, body: 4, look: 4, tip0: 3, tip1: 3, tip2: 3, tone: 4}, `
+const UNIFORMS = {frame: 2, root: 4, swell: 4, body: 4, look: 4, tip0: 3, tip1: 3, tip2: 3, tone: 4};
+const SHAPE = `
     vec2 p = ${effectPoint('frame')};
     float s = root.w;
     float edge = root.y;
@@ -48,14 +53,8 @@ const Limb = shaderEffect('Limb', {frame: 2, root: 4, swell: 4, body: 4, look: 4
         d = smin(d, reach(p, tip2, 2.0, cx, edge, s), 10.0 * s);
         seen = 1.0;
     }
-    float fill = clamp(0.5 - d, 0.0, 1.0) * seen;
-    float rim = fill - clamp(0.5 - (d + 1.2 * s), 0.0, 1.0) * seen;
-    float below = clamp(p.y - edge + 0.5, 0.0, 1.0);
-    fill *= mix(1.0, below, tone.x);
-    // no hairline where it joins the island
-    rim *= smoothstep(1.0 * s, 5.0 * s, p.y - edge);
-    cogl_color_out = vec4(vec3(0.08 * max(rim, 0.0)), fill) * tone.w;
-`, `
+`;
+const PARTS = `
     ${shapes}
     float reach(vec2 p, vec3 tip, float i, float cx, float edge, float s) {
         if (tip.z < 0.1) return 1e5;
@@ -70,7 +69,26 @@ const Limb = shaderEffect('Limb', {frame: 2, root: 4, swell: 4, body: 4, look: 4
         float c = max((abs(p.x - x) - w) / sqrt(1.0 + lean * lean), max(top - p.y, p.y - tip.y));
         return smin(c, length(p - tip.xy) - tip.z, 5.0 * s);
     }
-`);
+`;
+
+const Limb = shaderEffect('Limb', UNIFORMS, `${SHAPE}
+    float fill = clamp(0.5 - d, 0.0, 1.0) * seen;
+    float rim = fill - clamp(0.5 - (d + 1.2 * s), 0.0, 1.0) * seen;
+    float below = clamp(p.y - edge + 0.5, 0.0, 1.0);
+    fill *= mix(1.0, below, tone.x);
+    // no hairline where it joins the island
+    rim *= smoothstep(1.0 * s, 5.0 * s, p.y - edge);
+    cogl_color_out = vec4(vec3(0.08 * max(rim, 0.0)), fill) * tone.w;
+`, PARTS);
+
+// Venom's: the same shapes as a height picture that Look lights. Deep inside a large body it is dry, and plain black.
+const Limb2 = shaderEffect('VenomLimb', {...UNIFORMS, place: 4}, `${SHAPE}
+    float cover = clamp(0.5 - d, 0.0, 1.0) * seen * mix(1.0, clamp(p.y - edge + 0.5, 0.0, 1.0), tone.x), deep = max(-d, 0.0) / s;
+    cover *= max(smoothstep(0.0, 3.0 * s, p.y - edge), smoothstep(2.0, 6.0, deep));       // no line along the island
+    float cord = fbm(vec2(p.x / s * 0.045 + 1.1 * vn(p / s * 0.03), p.y / s * 0.016 - tone.y * 0.35));
+    float high = (1.0 - exp(-deep / 5.0)) * 11.0 + cord * 22.0 * smoothstep(0.0, 16.0, deep);
+    cogl_color_out = picture(high * cover, cover * tone.w, smoothstep(18.0, 46.0, deep), 0.0);
+`, `${SKIN}${PARTS}`, never);
 
 export const NOTHING = {swell: [0, 1, 0, 0], body: [0, 0, 0, 0], look: [0, 0, 1, 0], tip0: [0, 0, 0], tip1: [0, 0, 0],
     tip2: [0, 0, 0], tone: [1, 0, 0, 1]};
@@ -88,9 +106,16 @@ export class Limbs {
             style: 'background-color: black;'});
         this.island = island;
         this._over = null;
-        this.effect = new Limb();
+        if (mood.venom) {
+            this.sky = sky();
+            this.canvas.add_effect(this.light = new Look());
+        }
+        this.effect = this.sky ? new Limb2() : new Limb();
         this.canvas.add_effect(this.effect);
-        this.canvas.connect('destroy', () => (this.gone = true));
+        this.canvas.connect('destroy', () => {
+            this.gone = true;
+            this.sky?.release();
+        });
         const group = Main.layoutManager.uiGroup;
         if (over)
             group.insert_child_above(this.canvas, island);
@@ -108,8 +133,17 @@ export class Limbs {
         const box = r => r[2] > r[0] ? [r[0] - x1, r[1] - y1, r[2] - x1, r[3] - y1] : [0, 0, 0, 0];
         this.canvas.set_position(x1, y1);
         this.canvas.set_size(Math.max(1, x2 - x1), Math.max(1, y2 - y1));
+        const frame = [Math.max(1, x2 - x1), Math.max(1, y2 - y1)];
+        if (this.sky) {
+            const middle = (root[0] + root[2]) / 2, m = Main.layoutManager.primaryMonitor;
+            const place = [middle - x1, root[1] - y1, s, s * Math.ceil(this.canvas.get_resource_scale() || 1)];
+            this.effect.setUniforms({place});
+            this.light.setUniforms({frame, place, sky: this.sky.colours, light: isLight() ? 1 : 0, time: [1.2, 7, 0, 0], room: [0, 0, 0],
+                screen: [(middle - m.x) / s, (root[1] - m.y) / s, m.width / s, m.height / s]});
+            this.canvas.queue_redraw();
+        }
         this.effect.setUniforms({
-            frame: [Math.max(1, x2 - x1), Math.max(1, y2 - y1)],
+            frame,
             root: [root[0] - x1, root[1] - y1, root[2] - x1, s],
             swell: [v.swell[0] - x1, ...v.swell.slice(1)], body: box(v.body), look: v.look,
             tip0: move(v.tip0), tip1: move(v.tip1), tip2: move(v.tip2), tone: v.tone,

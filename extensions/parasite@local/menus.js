@@ -127,7 +127,7 @@ export class Menus extends Part {
     }
 
     _toggle(state, open) {
-        if (mood.own?.(state.menu, open)) {
+        if ([...mood.own].some(take => take(state.menu, open))) {
             // Lite's last goo of it may still be on its way back
             state.growth?.hide();
             this._done(state);

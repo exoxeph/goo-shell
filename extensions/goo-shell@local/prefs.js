@@ -31,7 +31,7 @@ const GROUPS = [
     ]],
     ['Goo motion', [
         ['parasite@local', 'Parasite', 'Add flowing motion to the desktop', 'preferences-desktop-effects', [
-            ['style', 'Animations', 'Lite: all of them as they were. Venom: wet goo, for now on the island’s panels, the GitHub panel, the dashboard, Alt+Tab, app windows, taskbar previews, the desktop pods and the top bar', 'preferences-desktop-effects', ['lite', 'venom']],
+            ['style', 'Animations', 'Lite: all of them as they were. Venom: everything as wet goo, the lock screen too. The login screen follows when its installer is run again', 'preferences-desktop-effects', ['lite', 'venom']],
             ['menus', 'Menus', 'Grow menus out of their buttons', 'open-menu'],
             ['switcher', 'Alt+Tab and pickers', 'Hang the app switcher from the island', 'view-dual'],
             ['dialogs', 'Dialogs', 'Hang prompts from the island', 'dialog-question'],

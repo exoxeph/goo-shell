@@ -19,7 +19,7 @@ export class Strength {
             // not installed: the default stands
         }
         if (this._settings && onChange) {
-            this._ids = ['strength', 'speed', gate].filter(key => key && this._schema.has_key(key))
+            this._ids = ['strength', 'speed', 'style', gate].filter(key => key && this._schema.has_key(key))
                 .map(key => this._settings.connect(`changed::${key}`, () => onChange()));
         }
     }
@@ -33,6 +33,11 @@ export class Strength {
     /** The speed setting: how much quicker than Isle's own springs. */
     get hurry() {
         return HURRY[this.speed];
+    }
+
+    /** Whether Venom draws it, not Lite. */
+    get venom() {
+        return !!this._settings && this._schema.has_key('style') && this._settings.get_string('style') === 'venom' && this.speed !== 'light';
     }
 
     get speed() {

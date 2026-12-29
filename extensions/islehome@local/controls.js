@@ -2,6 +2,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
+import {slosh} from './slosh.js';
 import {box, card, center, icon, label} from './widgets.js';
 import {models, sessionActions} from './models.js';
 import {Surface, place} from './panel.js';
@@ -167,6 +168,7 @@ function pill(parts, name, symbol, key) {
     slider.add_style_class_name('ih-pill');
     slider.y_expand = true;
     group.add_child(slider);
+    slosh(slider);
     const overlay = box('ih-pill-overlay');
     const percent = label('—', 'ih-percent');
     const image = icon(symbol + '-symbolic', 17);

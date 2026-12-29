@@ -32,10 +32,12 @@ Then log out and back in. It downloads about 5 MB, asks before each step and doe
 | <img src="assets/readme/windows.webp" alt="A window pulled up from the taskbar in black goo"><br>**Windows** get reeled in from the taskbar | <img src="assets/readme/board.webp" alt="A task board coming down over the desktop"><br>**Board and notes** come down over everything |
 | <img src="assets/readme/lock.webp" alt="The lock screen hanging from the top bar"><br>**The lock screen** drops out of the notch | <img src="assets/readme/menus.webp" alt="The Zorin menu pouring out of its button"><br>**Menus** pour from the button you pressed |
 | <img src="assets/readme/pods.webp" alt="A pod of files opening at the edge of the screen"><br>**Desk pods** hold your loose files, once you switch them on | <img src="assets/readme/wallpaper.webp" alt="Picking a wallpaper from the island"><br>**Wallpapers** bring their own colour and widgets |
+| <img src="assets/readme/drop.webp" alt="A drop of black goo falls from the top bar and spreads into the power-off box"><br>**Power off** falls as a heavy drop, in Venom | <img src="assets/readme/gallery.webp" alt="Goo runs down threads and dries into the widget gallery"><br>**The widget gallery** comes down on a web, in Venom |
 
 ## What you get
 
-- **Two moods.** Lite is playful and the default. Venom, in the picture at the top, is wet and shoots webs. Both come in dark and light.
+- **Two moods.** Lite is playful and the default. Venom, in the picture at the top, is wet and shoots webs, from the menus and
+  sliders to the lock and login screens. Both come in dark and light.
 - **A cat.** Ink naps on your widgets, plays in the evening and asks for nothing.
 - **Widgets.** Clock, weather, music, GitHub, a Wi-Fi doctor and more, or [write your own](examples/widgets.md).
 - **A board and notes** in plain Markdown files, which Claude Code and Codex can work on too.

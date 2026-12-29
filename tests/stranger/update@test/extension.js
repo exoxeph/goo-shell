@@ -52,7 +52,7 @@ async function news() {
 
 async function story() {
     await wait(14000);
-    if (GLib.getenv('FROM') !== 'here' && ROUND !== 'update')
+    if (GLib.getenv('FROM') === '0.0.2' && ROUND !== 'update')
         await news();
     errors('after logging in');
     await shot('1-desktop');
@@ -97,7 +97,7 @@ async function story() {
     check(!Main.screenShield.locked, 'it unlocks');
     await shot('4-unlocked');
     errors('after unlocking');
-    if (GLib.getenv('FROM') !== 'here' && ROUND !== 'update')
+    if (GLib.getenv('FROM') === '0.0.2' && ROUND !== 'update')
         check(!Main.extensionManager.lookup('goo-shell@local')?.stateObj?.tools?.news?._actor, 'no news after unlocking');
     note(`version ${Main.extensionManager.lookup('goo-shell@local')?.metadata['version-name']}`);
 }

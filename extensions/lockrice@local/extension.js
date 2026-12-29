@@ -6,11 +6,12 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {Scene, NOTCH} from './goo.js';
+import {NOTCH} from './goo.js';
 import {Strength} from './strength.js';
 import {ASKING, Column, NotchContent, Weather, greetingCard, grow, held, mourn, namePill, padlock, placePill, rain, rectOf,
     scaleFactor, smallLock, turn, watchTyping} from './dress.js';
 import {isLight, toned} from './tone.js';
+import {WALLPAPER, coolDown, sceneFor, warmUp} from './webbed.js';
 
 const GREETING = {width: 330, height: 206};
 
@@ -20,7 +21,8 @@ export default toned(class LockRice extends Extension {
             return;
         this._on = true;
         this._weather = new Weather(w => this._column?.weather(w), 'lockrice');
-        this._strength = new Strength(this.dir, 'reactions');
+        this._strength = new Strength(this.dir, 'reactions', () => this._warm());
+        this._warm();
         this._parts = [];
         this._greetId = 0;
         this._failed = false;
@@ -55,6 +57,12 @@ export default toned(class LockRice extends Extension {
         }
     }
 
+    // Venom's goo takes the graphics card a moment the first time: not while the screen locks
+    _warm() {
+        if (this._strength?.venom)
+            warmUp();
+    }
+
     // Stays on in the lock screen (see session-modes).
     disable() {
         if (!this._on)
@@ -62,6 +70,7 @@ export default toned(class LockRice extends Extension {
         this._on = false;
         GLib.source_remove(this._timer);
         this._endWelcome();
+        coolDown();
         Main.sessionMode.disconnect(this._modeId);
         this._weather.destroy();
         this._endGreeting();
@@ -173,7 +182,7 @@ export default toned(class LockRice extends Extension {
         dialog.insert_child_above(back, dialog._backgroundGroup);
         if (St.Settings.get().enable_animations)
             rain(monitor, actor => back.add_child(actor));
-        this._scene = new Scene(monitor, scaleFactor());
+        this._scene = sceneFor(this._strength.venom, monitor, scaleFactor());
         this._scene.hurry = this._strength.hurry;
         back.add_child(this._scene.canvas);
 
@@ -183,6 +192,7 @@ export default toned(class LockRice extends Extension {
         this._column = new Column(this.dir);
         this._column.weather(this._weather.current);
         layer.add_child(this._column.actor);
+        this._scene.carry?.(this._column.actor);
         this._notch = new NotchContent();
         layer.add_child(this._notch.actor);
         this._scene.onFrame(scene => this._notch.follow(scene.notchRect()));
@@ -228,7 +238,7 @@ export default toned(class LockRice extends Extension {
 
     // A shape and notch content of their own, over the desktop or a cover; gone with `end()`.
     _overlay(parent = Main.uiGroup) {
-        const scene = new Scene(Main.layoutManager.primaryMonitor, scaleFactor());
+        const scene = sceneFor(this._strength.venom, Main.layoutManager.primaryMonitor, scaleFactor(), {there: parent !== Main.uiGroup});
         scene.hurry = this._strength.hurry;
         const notch = new NotchContent();
         const layer = new St.Widget({reactive: false});
@@ -255,7 +265,7 @@ export default toned(class LockRice extends Extension {
     // greeting at the very moment the desktop comes forward. It takes no input, and is gone in 12 s whatever happens.
     _welcome() {
         console.log('lockrice: covering the desktop while it loads');
-        const picture = GLib.build_filenamev([GLib.get_home_dir(), 'Pictures', 'lockscreen-cat.png']);
+        const picture = WALLPAPER();
         const image = GLib.file_test(picture, GLib.FileTest.IS_REGULAR)
             ? `background-image: url("${GLib.filename_to_uri(picture, null)}"); background-size: cover;` : '';
         const monitor = Main.layoutManager.primaryMonitor;

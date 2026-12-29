@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The new wallpaper floods out of the island as a goo wave (a wobbling circle with a black rim), over the old one and
 // under every window. Once it covers the screen GNOME's own background is switched to it underneath, and the wave is
-// taken away when GNOME has finished its own fade, so nothing jumps.
+// taken away when GNOME has finished its own fade, so nothing jumps. In Venom it is parasite's goo that brings it.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -78,43 +78,54 @@ export class WaveTransition {
         const waves = monitors.map((m, i) => {
             const actor = new St.Widget({x: m.x, y: m.y, width: m.width, height: m.height,
                 style: `background-image: url("file://${files[i]}"); background-size: cover;`});
-            const effect = new Wave();
-            actor.add_effect(effect);
             group.add_child(actor);
             this._actors.push(actor);
             const primary = m.index === Main.layoutManager.primaryIndex;
             const origin = primary ? [(island[0] + island[2]) / 2 - m.x, island[3] - m.y] : [m.width / 2, 0];
             const far = Math.max(...[[0, 0], [m.width, 0], [0, m.height], [m.width, m.height]]
                 .map(([x, y]) => Math.hypot(x - origin[0], y - origin[1]))) + 60 * scale;
-            return {actor, effect, origin, far, frame: [m.width, m.height]};
+            return {actor, origin, far, frame: [m.width, m.height]};
         });
+        const covered = () => {
+            swap();
+            this._timers.push(GLib.timeout_add(GLib.PRIORITY_DEFAULT, SETTLE, () => {
+                this._timers = [];
+                for (const w of waves)
+                    w.actor.ease({opacity: 0, duration: 250, onComplete: () => w.actor.destroy()});
+                this._actors = [];
+                done?.();
+                return GLib.SOURCE_REMOVE;
+            }));
+        };
+        const parasite = Main.extensionManager.lookup('parasite@local');
+        let left = waves.length;
+        const lite = waves.filter(({actor, origin}) => parasite?.state !== 1 ||
+            !parasite.stateObj.tide?.(actor, {origin, done: () => --left || covered()}));
+        if (!lite.length)
+            return;
+        for (const w of lite)
+            w.actor.add_effect(w.effect = new Wave());
         const start = GLib.get_monotonic_time();
-        const clock = new Clutter.Timeline({actor: waves[0].actor, duration: 1000, repeat_count: -1});
+        const clock = new Clutter.Timeline({actor: lite[0].actor, duration: 1000, repeat_count: -1});
         this._clock = clock;
         clock.connect('new-frame', () => {
             const t = Math.min(1, (GLib.get_monotonic_time() - start) / 1000 / DURATION);
             // slow out of the island, fast across the screen, easing into the corners
             const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
             const time = (GLib.get_monotonic_time() - start) / 1e6;
-            for (const w of waves)
+            for (const w of lite)
                 w.effect.setUniforms({frame: w.frame, origin: w.origin, wave: [w.far * e, time, scale]});
             if (t >= 1) {
                 clock.stop();
                 this._clock = null;
-                for (const w of waves)
+                for (const w of lite)
                     w.actor.remove_effect(w.effect);
-                swap();
-                this._timers.push(GLib.timeout_add(GLib.PRIORITY_DEFAULT, SETTLE, () => {
-                    this._timers = [];
-                    for (const w of waves)
-                        w.actor.ease({opacity: 0, duration: 250, onComplete: () => w.actor.destroy()});
-                    this._actors = [];
-                    done?.();
-                    return GLib.SOURCE_REMOVE;
-                }));
+                left -= lite.length;
+                if (!left)
+                    covered();
             }
         });
-        for (const w of waves)
+        for (const w of lite)
             w.effect.setUniforms({frame: w.frame, origin: w.origin, wave: [0, 0, scale]});
         clock.start();
     }

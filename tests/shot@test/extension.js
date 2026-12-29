@@ -1236,6 +1236,11 @@ async function run() {
         states('end');
         return;
     }
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('rest-')) {
+        await (await import('./rest.js')).default[GLib.getenv('SHOT_SCENARIO').slice(5)]({wait, note, shot});
+        states('end');
+        return;
+    }
     if (GLib.getenv('SHOT_SCENARIO')?.startsWith('graft-')) {
         await (await import('./graft.js')).default[GLib.getenv('SHOT_SCENARIO').slice(6)]({wait, note, shot});
         states('end');
