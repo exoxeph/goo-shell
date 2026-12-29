@@ -198,7 +198,14 @@ export default toned(class NotchLaunch extends Extension {
 
         this._actor = actor;
         this._monitor = monitor;
+        // Venom's goo brings it, and takes it back (parasite's venom/falls.js)
+        this._falls = this._venom(actor, true, {corner: RADIUS});
         this._target = [x, y, x + frame.width, y + frame.height];
+        if (this._falls) {
+            this._canvas?.hide();
+            this._clock.stop();
+            return;
+        }
         // the body starts as the island's own bottom and pours down from there
         const mid = (island[0] + island[2]) / 2, width = (island[2] - island[0]) * 0.6;
         [mid - width / 2, island[3] - 10 * scale, mid + width / 2, island[3]].forEach((v, i) => this._body[i].reset(v));
@@ -223,6 +230,11 @@ export default toned(class NotchLaunch extends Extension {
         this._clock.start();
     }
 
+    _venom(actor, opening, options) {
+        const parasite = Main.extensionManager.lookup('parasite@local');
+        return parasite?.state === 1 && !!parasite.stateObj.falls?.(actor, opening, options);
+    }
+
     // keeps the body just under the launcher, never over it
     _under() {
         const canvas = this._canvas, actor = this._actor;
@@ -234,8 +246,13 @@ export default toned(class NotchLaunch extends Extension {
     }
 
     _closed() {
+        const actor = this._actor;
         this._actor = null;
         this._open = false;
+        if (this._falls) {
+            this._venom(actor, false);
+            return;
+        }
         const island = this._island(this._monitor);
         const mid = (island[0] + island[2]) / 2, width = (island[2] - island[0]) * 0.5;
         [mid - width / 2, island[3] - 12 * this._scale, mid + width / 2, island[3] - 2 * this._scale]

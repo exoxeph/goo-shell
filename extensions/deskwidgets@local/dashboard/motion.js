@@ -1,12 +1,18 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import {Signals} from '../signals.js';
+import {falls} from '../host/falls.js';
 import {Growth, islandRect, validRect} from './growth.js';
 import {Spring} from './spring.js';
 import {tempo} from '../tempo.js';
 
 export function pour(host, page, opening, done) {
     page.stop?.();
+    if (page.box && falls(page.box, opening, {corner: page.radius / host.scale, black: true, done})) {
+        page.progress = Number(opening);
+        page.fade(255);
+        return undefined;
+    }
     const {monitor: m, actor} = page;
     const scale = host.scale;
     const mid = m.x + m.width / 2;

@@ -7,9 +7,9 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {Scene} from './goo.js';
 import {Column, NotchContent, Weather, held, mourn, namePill, padlock, placePill, rain, rectOf, scaleFactor, smallLock,
     turn, watchTyping} from './dress.js';
+import {sceneFor} from './webbed.js';
 
 export default class LockRiceGreeter extends Extension {
     enable() {
@@ -197,7 +197,8 @@ export default class LockRiceGreeter extends Extension {
                 group.insert_child_below(actor, dialog);
             });
         }
-        this._scene = new Scene(monitor, scaleFactor());
+        // the file is there where whoever installed this had Venom on (install.sh)
+        this._scene = sceneFor(this.dir.get_child('venom-on').query_exists(null), monitor, scaleFactor());
         group.insert_child_below(this._scene.canvas, dialog);
 
         // over it, taking no clicks
@@ -206,6 +207,7 @@ export default class LockRiceGreeter extends Extension {
         this._column = new Column(this.dir);
         this._column.weather(this._weather.current);
         layer.add_child(this._column.actor);
+        this._scene.carry?.(this._column.actor);
         this._notch = new NotchContent();
         layer.add_child(this._notch.actor);
         this._notch.show(smallLock());

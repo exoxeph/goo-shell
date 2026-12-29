@@ -125,7 +125,7 @@ export class Picker {
             x: rect[0] - monitor.x, y: rect[1] - monitor.y, width, height: PANEL.height * s, opacity: 0});
         actor.add_child(content);
         this.page = {
-            monitor, actor, wall,
+            monitor, actor, wall, box: content,
             radius: 30 * s,
             targetRect: () => rect,
             fade: opacity => (content.opacity = opacity),

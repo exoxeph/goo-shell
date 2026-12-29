@@ -8,13 +8,19 @@ export const mood = {
     light: false,       // no strands and no ripple, for slower computers
     swallowing: false,  // the island's own drips sit this out
     webbed: false,      // and this: Venom has the island
+    venom: false,       // Venom, not Lite
     seize: null,        // Venom's own way for Alt+Tab: (its popup, about to show) => whether it took that
-    own: null,          // Venom's own way for some menus: (menu, whether it opened) => whether it took that
+    own: new Set(),     // Venom's own ways for some menus: (menu, whether it opened) => whether it took that
+    hung: null,         // Venom's own way for dialogs: (dialog, its box, whether it opens) => whether it took that
     apps: null,         // Venom's own way for app windows: (window actor, whether it closes) => whether it took that
 };
 
 export function setStrength(name) {
     mood.power = {off: 0, subtle: 0.6, full: 1}[name] ?? 0.6;
+}
+
+export function setStyle(name) {
+    mood.venom = name === 'venom';
 }
 
 export function setTired(tired) {

@@ -39,7 +39,8 @@ export class Apps extends Wet {
         on(global.display, 'restacked', () => this._states.forEach(state => state.layer.get_parent() && this._stack(state)));
         on(Main.overview, 'showing', () => this._clear());
         this._changed = this._interface.connect('changed::enable-animations', () => this._guard(() => this._clear()));
-        mood.apps = (actor, closing) => this._guard(() => (closing ? this._close(actor) : this._open(actor))) ?? false;
+        mood.apps = (actor, closing) => isLauncher(actor.meta_window) ||
+            (this._guard(() => (closing ? this._close(actor) : this._open(actor))) ?? false);
     }
 
     disable() {
@@ -250,13 +251,13 @@ export class Apps extends Wet {
         }
         this._stack(state);
         const {pane: size, run, ends, ways} = web.uniforms(), {seed, calm} = web, whole = win.get_maximized?.() || win.is_maximized?.();
-        const shape = [whole ? 0 : ROUND, seed, web.band], middle = frame.x + frame.width / 2, [look, goo] = sheet.effects, z = sheet.size.place[2];
+        const shape = [whole ? 0 : ROUND, seed, web.band, size[1]], middle = frame.x + frame.width / 2, [look, goo] = sheet.effects, z = sheet.size.place[2];
         pane.visible = web.front > 0;           // a picture as large as the window need not be drawn while there is nothing on it
         dry.setUniforms({frame: pane.get_size(), place: [middle - buffer.x + AROUND * s, frame.y - buffer.y + AROUND * s, s, s * dots],
             pane: size, run, shape, calm});
         pane.queue_redraw();
         const place = [at[0] * z, at[1] * z, z, sheet.size.place[3]];
-        goo.setUniforms({frame: sheet.size.frame, place, pane: size, run, shape, ends, ways});
+        goo.setUniforms({frame: sheet.size.frame, place, pane: size, run, shape, stir: 0, ends, ways});
         look.setUniforms({frame: sheet.size.frame, place, ...this._light(), time: [1.2 + (FULL - 1.2) * calm, seed, 0, 0],
             room: [size[0] / 2, size[1], shape[0]], screen: [(middle - monitor.x) / s, (frame.y - monitor.y) / s, monitor.width / s, monitor.height / s]});
         sheet.canvas.queue_redraw();

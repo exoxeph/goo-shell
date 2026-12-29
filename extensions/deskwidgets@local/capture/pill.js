@@ -4,6 +4,7 @@ import {autocomplete} from '../board/address.js';
 import St from 'gi://St';
 import {add, box, button, label} from '../dashboard/ui.js';
 import {islandRect} from '../dashboard/growth.js';
+import {falls} from '../host/falls.js';
 import {capture} from './save.js';
 
 export class Pill {
@@ -45,9 +46,11 @@ export class Pill {
         });
         host.overlay.add_child(actor);
         this.mask(host.hidden);
-        actor.set_pivot_point(0.5, 0);
-        actor.set_scale(0.35, 0.05);
-        actor.ease({scale_x: 1, scale_y: 1, duration: 270, mode: Clutter.AnimationMode.EASE_OUT_BACK});
+        if (!falls(actor, true)) {
+            actor.set_pivot_point(0.5, 0);
+            actor.set_scale(0.35, 0.05);
+            actor.ease({scale_x: 1, scale_y: 1, duration: 270, mode: Clutter.AnimationMode.EASE_OUT_BACK});
+        }
         input.grab_key_focus();
         if (clipboard) {
             St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, (_, value) => {

@@ -57,9 +57,7 @@ export class Scene {
     constructor(monitor, scale) {
         this.monitor = monitor;
         this.scale = scale;
-        this.canvas = new St.Widget({reactive: false, style: 'background-color: black;'});
-        this._effect = new Goo();
-        this.canvas.add_effect(this._effect);
+        this.canvas = this._build();
         this._notch = [new Spring(NOTCH.width * scale), new Spring(NOTCH.height * scale)];
         this._radius = new Spring(14 * scale);
         this._body = [0, 1, 2, 3].map(() => new Spring());
@@ -91,6 +89,14 @@ export class Scene {
                 start();
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    // what `canvas` is; _paint draws on it
+    _build() {
+        const shape = this._shape = new St.Widget({reactive: false, style: 'background-color: black;'});
+        this._effect = new Goo();
+        shape.add_effect(this._effect);
+        return shape;
     }
 
     onFrame(callback) {
@@ -164,6 +170,7 @@ export class Scene {
         let moving = false;
         for (const spring of [...this._notch, this._radius, ...this._body, this._life])
             moving = !spring.step(dt * (this.hurry ?? 1)) || moving;
+        moving = this._more(dt * (this.hurry ?? 1)) || moving;
         // at rest it only breathes: fewer frames, slower still after a while
         this._calmFor = moving ? 0 : this._calmFor + dt;
         this._time += dt;
@@ -172,8 +179,7 @@ export class Scene {
             return;
         this._drawn = now;
         if (this._closing) {
-            const [x1, y1, x2, y2] = this._body.map(spring => spring.value);
-            if (y2 - y1 < 16 * this.scale || x2 - x1 < 16 * this.scale) {
+            if (this._swallowed()) {
                 this._hasBody = false;
                 this._closing = false;
             }
@@ -183,19 +189,31 @@ export class Scene {
             callback(this);
     }
 
+    // another way of drawing it may have more that moves; whether it does
+    _more() {
+        return false;
+    }
+
+    _swallowed() {
+        const [x1, y1, x2, y2] = this._body.map(spring => spring.value);
+        return y2 - y1 < 16 * this.scale || x2 - x1 < 16 * this.scale;
+    }
+
     _draw() {
+        this._paint(this.notchRect(), this._hasBody ? this._body.map(spring => spring.value) : null);
+    }
+
+    _paint(notch, body) {
         const s = this.scale, m = this.monitor;
-        const notch = this.notchRect();
-        const body = this._hasBody ? this._body.map(spring => spring.value) : null;
         const pad = 60 * s;
         const x1 = Math.max(m.x, Math.floor(Math.min(notch[0], body?.[0] ?? Infinity) - pad));
         const x2 = Math.min(m.x + m.width, Math.ceil(Math.max(notch[2], body?.[2] ?? -Infinity) + pad));
         const y2 = Math.min(m.y + m.height, Math.ceil(Math.max(notch[3], body?.[3] ?? -Infinity) + pad));
         // the canvas sits in whatever parent it was given: place it there in stage terms
-        const parent = this.canvas.get_parent();
+        const parent = this._shape.get_parent();
         const [px, py] = parent ? parent.get_transformed_position() : [0, 0];
-        this.canvas.set_position(x1 - (px || 0), m.y - (py || 0));
-        this.canvas.set_size(Math.max(1, x2 - x1), Math.max(1, y2 - m.y));
+        this._shape.set_position(x1 - (px || 0), m.y - (py || 0));
+        this._shape.set_size(Math.max(1, x2 - x1), Math.max(1, y2 - m.y));
         const speed = this._body.reduce((sum, spring) => sum + Math.abs(spring.speed), 0);
         this._effect.setUniforms({
             frame: [Math.max(1, x2 - x1), Math.max(1, y2 - m.y)],
@@ -205,7 +223,7 @@ export class Scene {
             goo: [Math.min(60, 22 + speed * 0.012) * s, this._life.value, this._time, s],
             look: [3.2, this._radius.value, 40 * s, 0.07],
         });
-        this.canvas.queue_redraw();
+        this._shape.queue_redraw();
     }
 
     destroy() {

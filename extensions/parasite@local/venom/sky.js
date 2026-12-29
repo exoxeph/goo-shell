@@ -5,7 +5,8 @@ import Gio from 'gi://Gio';
 import {SKY} from './look.js';
 import {skyFrom} from './web.js';
 
-const NIGHT = Array.from({length: SKY.width * SKY.height}, () => [0.10, 0.12, 0.17]).flat();
+/** What it mirrors when there is no picture. */
+export const NIGHT = Array.from({length: SKY.width * SKY.height}, () => [0.10, 0.12, 0.17]).flat();
 
 let shared = null, users = 0;
 
@@ -37,31 +38,33 @@ class Sky {
     }
 
     async _read() {
+        const last = this._last = {};
         const dark = this._look.get_string('color-scheme') === 'prefer-dark';
         const uri = this._wall.get_string(dark ? 'picture-uri-dark' : 'picture-uri');
-        const last = this._last = {};
-        try {
-            const picture = await new Promise((done, fail) => Gio.File.new_for_uri(uri).read_async(0, this._cancel, (file, opened) => {
-                try {
-                    GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(file.read_finish(opened), SKY.width, SKY.height, false, this._cancel,
-                        (_, read) => {
-                            try {
-                                done(GdkPixbuf.Pixbuf.new_from_stream_finish(read));
-                            } catch (e) {
-                                fail(e);
-                            }
-                        });
-                } catch (e) {
-                    fail(e);
-                }
-            }));
-            if (this._last === last) {
-                this.colours = skyFrom({bytes: picture.get_pixels(), width: SKY.width, height: SKY.height,
-                    stride: picture.rowstride, channels: picture.n_channels});
+        const colours = await coloursOf(Gio.File.new_for_uri(uri), this._cancel);
+        if (this._last === last)
+            this.colours = colours;
+    }
+}
+
+/** The few colours of a picture; NIGHT where there is none, or a slideshow. */
+export async function coloursOf(picture, cancel) {
+    try {
+        const small = await new Promise((done, fail) => picture.read_async(0, cancel, (file, opened) => {
+            try {
+                GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(file.read_finish(opened), SKY.width, SKY.height, false, cancel, (_, read) => {
+                    try {
+                        done(GdkPixbuf.Pixbuf.new_from_stream_finish(read));
+                    } catch (e) {
+                        fail(e);
+                    }
+                });
+            } catch (e) {
+                fail(e);
             }
-        } catch {
-            if (this._last === last)
-                this.colours = NIGHT;       // a slideshow, or none
-        }
+        }));
+        return skyFrom({bytes: small.get_pixels(), width: SKY.width, height: SKY.height, stride: small.rowstride, channels: small.n_channels});
+    } catch {
+        return NIGHT;
     }
 }

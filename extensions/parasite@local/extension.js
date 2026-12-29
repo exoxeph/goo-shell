@@ -9,22 +9,26 @@ import {Dialogs} from './dialogs.js';
 import {Windows} from './windows.js';
 import {Island} from './island.js';
 import {Reactions} from './reactions.js';
-import {setSpeed, setStrength} from './mood.js';
+import {setSpeed, setStrength, setStyle} from './mood.js';
 import {toned} from './tone.js';
 import {Apps} from './venom/windows.js';
 import {Barbs} from './venom/barbs.js';
+import {Lines} from './venom/dialogs.js';
+import {Falls} from './venom/falls.js';
 import {Flood} from './venom/flood.js';
 import {Github} from './venom/github.js';
 import {Grab} from './venom/grasp.js';
 import {Venom} from './venom/island.js';
+import {Spills} from './venom/menus.js';
 import {Bar} from './venom/panel.js';
+import {Tide} from './venom/tide.js';
 import {Pods} from './venom/desk.js';
 import {Stretch} from './venom/preview.js';
 
 // what a part follows besides its own switch; Venom's parts draw what they have an own way for, and Lite's the rest
 const FOLLOWS = {reactions: ['reactions', 'strength'], venom: ['style', 'island'], barbs: ['style', 'island'],
     github: ['style', 'menus'], grab: ['style', 'switcher'], flood: ['style'], bar: ['style'], stretch: ['style'], pods: ['style'],
-    apps: ['style', 'windows']};
+    apps: ['style', 'windows'], spills: ['style', 'menus'], lines: ['style', 'dialogs'], falls: ['style'], tide: ['style']};
 
 export default toned(class Parasite extends Extension {
     enable() {
@@ -34,12 +38,12 @@ export default toned(class Parasite extends Extension {
         this._parts = [];
         this._settings = this.getSettings();
         this._signals = [];
-        for (const [key, set] of [['strength', setStrength], ['speed', setSpeed]]) {
+        for (const [key, set] of [['strength', setStrength], ['speed', setSpeed], ['style', setStyle]]) {
             const read = () => set(this._settings.get_string(key));
             read();
             this._signals.push(this._settings.connect(`changed::${key}`, read));
         }
-        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Grab, Flood, Bar, Stretch, Pods, Apps, Venom, Barbs]) {
+        for (const Part of [Menus, Switcher, Dialogs, Windows, Island, Reactions, Github, Spills, Lines, Falls, Tide, Grab, Flood, Bar, Stretch, Pods, Apps, Venom, Barbs]) {
             const key = Part.name.toLowerCase();
             const sync = () => this._sync(Part, key);
             for (const name of FOLLOWS[key] ?? [key])
@@ -125,6 +129,16 @@ export default toned(class Parasite extends Extension {
     /** For the desktop pods: Venom's goo for those that open (venom/desk.js), or null. */
     pods(page) {
         return this._parts?.find(part => part.name === 'pods')?.pane(page) ?? null;
+    }
+
+    /** For what hangs from the island: whether Venom's goo opens or closes `box` (venom/falls.js). */
+    falls(box, opening, options) {
+        return this._parts?.find(part => part.name === 'falls')?.toggle(box, opening, options) ?? false;
+    }
+
+    /** For the wallpaper picker: whether Venom's goo brings the new picture `actor` (venom/tide.js). */
+    tide(actor, options) {
+        return this._parts?.find(part => part.name === 'tide')?.bring(actor, options) ?? false;
     }
 
     /** For the taskbar's own drops: whether Venom takes this window down (venom/windows.js). */

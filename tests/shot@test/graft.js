@@ -246,7 +246,9 @@ async function midway(test) {
     await wait(80);
     const {extensionManager} = Main;
     extensionManager.disableExtension('codepulse@local');
-    await wait(1500);
+    // the picture of it still drains
+    for (let i = 0; i < 60 && (i < 15 || part()?.shownCount); i++)
+        await wait(100);
     it.check(!part()?.shownCount && part(), 'its add-on switched off midway');
     extensionManager.enableExtension('codepulse@local');
     await wait(3500);

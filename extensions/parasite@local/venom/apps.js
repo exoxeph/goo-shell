@@ -31,11 +31,18 @@ export class Short {
     }
 
     /** The window's size, and where its icon is; null: not under the window. */
-    lay(width, height, icon) {
+    lay(width, height, icon, from = clamp(icon?.[0] ?? 0, -0.28 * width, 0.28 * width)) {
         this.width = width;
         this.height = height;
         this.icon = icon;
-        this.from = clamp(icon?.[0] ?? 0, -0.28 * width, 0.28 * width);
+        this.from = from;
+    }
+
+    /** All of it there and dry, or nothing of it. */
+    put(up) {
+        this.up = up;
+        this.t = up ? UP : DOWN;
+        this.thin = 0;
     }
 
     get front() {
@@ -75,7 +82,7 @@ export class Short {
             return;
         const {front} = this;
         this.up = true;
-        this.t = secondsTo(front);
+        this.t = front > 0 ? secondsTo(front) : 0;
     }
 
     /** Whether it still moves. */

@@ -12,6 +12,7 @@ import {discover, iconFor} from './catalog.js';
 import {widgetAnchor} from './anchor.js';
 import {islandActor, islandRect} from '../dashboard/growth.js';
 import {ink} from '../dashboard/tone.js';
+import {falls} from './falls.js';
 import {Notch} from './notch.js';
 import {naturalHeight} from '../grid.js';
 import {smallWallpaper} from './wallpaper.js';
@@ -156,8 +157,12 @@ export class Gallery {
         const to = () => [panel.x, monitor.y, panel.x + width, panel.y + height];
         // the island's own spring, at the speed chosen in Isle
         const config = island?._width?.config;
-        this.pour = (opening, done) => this.notch.move(from(), to(), panel, opening,
-            config?.stiffness && config?.damping ? config : null, done);
+        this.pour = (opening, done) => {
+            if (falls(panel, opening, {corner: 32, black: true, done}))
+                panel.opacity = 255;
+            else
+                this.notch.move(from(), to(), panel, opening, config?.stiffness && config?.damping ? config : null, done);
+        };
         // Nothing heavy is built while the body is moving.
         this.moving = true;
         panel.opacity = 0;

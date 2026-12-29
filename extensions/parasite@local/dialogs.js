@@ -5,6 +5,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
 import {Hang} from './hang.js';
+import {mood} from './mood.js';
 
 export class Dialogs extends Hang {
     enable() {
@@ -44,9 +45,15 @@ export class Dialogs extends Hang {
         const box = dialog instanceof ModalDialog.ModalDialog ? dialog.dialogLayout?._dialog : null;
         if (!box || this._states.has(dialog))
             return;
+        let last = null;
         const changed = state => {
             const {OPENING, OPENED} = ModalDialog.State;
             const showing = dialog.state === OPENING || dialog.state === OPENED;
+            if (dialog.state === last)
+                return;
+            last = dialog.state;
+            if (mood.hung?.(dialog, box, showing))
+                return;
             if (showing && !state.growth?.open)
                 this._open(state);
             else if (!showing && state.growth?.open)
