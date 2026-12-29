@@ -35,6 +35,7 @@ bad=0
 for s in "$@"; do
     log=$out/$s/log.txt; [ $s = pods ] && log=$out/pods.txt
     echo "$s: $(grep -c '^PASS' "$log" 2>/dev/null || true) pass, $(grep -c '^FAIL' "$log" 2>/dev/null || true) fail"; grep '^FAIL' "$log" 2>/dev/null || true
+    if grep -q 'CRITICAL.*shader' "$out/$s/shell.log" 2>/dev/null; then echo 'FAIL the graphics card did not get all the numbers'; bad=1; fi
     if ! grep -q '^PASS' "$log" 2>/dev/null || { [ $s != pods ] && ! grep -q '^end ' "$log"; } || grep -q '^FAIL' "$log"; then bad=1; fi
 done
 exit $bad

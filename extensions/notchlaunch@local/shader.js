@@ -44,7 +44,15 @@ function setUniforms(effect, values) {
         if (old && old.length === list.length && old.every((each, i) => each === list[i]))
             continue;
         effect._values[name] = [...list];
-        effect.set_uniform_float(effect._locations?.[name] ?? name, effect._sizes[name]?.[0] ?? list.length, list);
+        const [size, many] = [effect._sizes[name] ?? list.length].flat();
+        if (effect._locations) {
+            effect.set_uniform_float(effect._locations[name], size, list);
+        } else if (many) {      // GNOME 51 takes no lists, only one of its places after another
+            for (let i = 0; i * size < list.length; i++)
+                effect.set_uniform_float(`${name}[${i}]`, size, list.slice(i * size, (i + 1) * size));
+        } else {
+            effect.set_uniform_float(name, size, list);
+        }
         changed = true;
     }
     if (changed)

@@ -111,8 +111,9 @@ async function photos({wait, note, shot}) {
 // ---- Venom's menus and dialogs
 const parasite = () => globalThis.__parasiteTest, part = name => parasite()._parts.find(p => p.name === name);
 const menus = () => {
-    const zorin = global.zorinTaskbar.panels[0].panel.statusArea['zorin-menu'];
-    return {zorin: zorin._menu?._boxPointer ? zorin._menu : zorin.menu, grid: Main.panel.statusArea['barstyles@local'].menu,
+    // elsewhere than on Zorin its place is taken by the one that is everywhere
+    const grid = Main.panel.statusArea['barstyles@local'].menu, zorin = global.zorinTaskbar?.panels[0].panel.statusArea['zorin-menu'];
+    return {zorin: zorin ? zorin._menu?._boxPointer ? zorin._menu : zorin.menu : grid, grid,
         quick: Main.panel.statusArea.quickSettings.menu};
 };
 function question() {
