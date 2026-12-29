@@ -7,10 +7,13 @@ To change anything, open **Goo Shell settings…** from the grid button in the t
 **On this page:** [Lite or Venom](#lite-or-venom) · [Dark or light](#dark-or-light) · [Lock screen](#lock-screen--lockrice) · [Top-bar styles](#top-bar-styles--barstyles) · [Wallpaper & feel](#wallpaper--feel--deskwidgets) · [The island drips](#the-island-drips--parasite-island) · [Menus pour out of their button](#menus-pour-out-of-their-button--parasite-menus) · [Alt+Tab hangs from the island](#alttab-hangs-from-the-island--parasite-switcher) · [Dialogs hang from the island](#dialogs-hang-from-the-island--parasite-dialogs) · [Windows open and close as goo](#windows-open-and-close-as-goo--parasite-windows) · [Isle Home control centre](#isle-home-control-centre--islehome) · [Taskbar goo pills and live stats](#taskbar-goo-pills-and-live-stats--blobbar--barstats) · [Wi-Fi doctor](#wi-fi-doctor--deskwidgets) · [Updates](#updates--deskwidgets) · [Widgets](#widgets--deskwidgets) · [Desk pods](#desk-pods-your-desktop-files-folded-away--deskpods) · [Code](#code-github-at-a-glance-plus-your-branch-tree--codepulse) · [The cat](#the-cat--goocat) · [Dashboard](#dashboard-board-notes-and-agents--deskwidgets) · [Screen-share privacy](#screen-share-privacy--deskwidgets) · [Island tools](#island-tools--goo-shell) · [One place for settings](#one-place-for-settings--goo-shell) · [Speed, and what it costs](#speed-and-what-it-costs)
 
 ## Lite or Venom
+<img src="../assets/readme/drop.webp" alt="The power-off box in Venom" width="720">
 
-**Lite**, the default, is playful: things stretch, drip and snap back. **Venom** is made of wet goo, for the island, the
-GitHub panel, the dashboard, Alt+Tab, app windows, taskbar previews, desk pods and the top bar. Switch in Goo Shell
-settings, under Goo motion › Parasite › **Animations**.
+**Lite**, the default, is playful: things stretch, drip and snap back. **Venom** is made of wet goo, everywhere from
+the menus to the lock screen. Switch in Goo Shell settings, under Goo motion › Parasite › **Animations**.
+
+The login screen takes the mode you had when you installed it: run `greeter/install.sh` again after switching. The cat, the tour,
+the cheat sheet, the clipboard list and the volume popup look the same in both.
 
 ## Dark or light
 
@@ -77,7 +80,8 @@ The app switcher drops out of the island on a strand. When you let go, it is pul
 ## Dialogs hang from the island · `parasite` (dialogs)
 <img src="../assets/readme/dialogs.webp" alt="Dialogs" width="720">
 
-The power-off dialog, password prompts and Alt+F2 hang from the island like a drop of ink.
+The power-off dialog, password prompts and Alt+F2 hang from the island like a drop of ink. In Venom the drop falls, spreads
+into the box and lets go.
 
 ## Windows open and close as goo · `parasite` (windows)
 <img src="../assets/readme/windows.webp" alt="Window goo" width="720">
