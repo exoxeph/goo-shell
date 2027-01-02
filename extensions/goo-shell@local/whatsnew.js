@@ -4,6 +4,18 @@
 import {isNewer} from './versions.js';
 
 export const NEWS = {
+    '0.0.4': [
+        {title: 'Three new looks', line: 'Stealth, Smoke and Terminal, for each wallpaper its own. In Wallpaper and feel; until you pick one, all stays as it is.',
+            icon: 'preferences-desktop-wallpaper-symbolic'},
+        {title: 'Widgets put in order', line: 'Arrange, in Wallpaper and feel, lines them up. Undo brings back how they were.',
+            icon: 'view-grid-symbolic', step: 'widgets'},
+        {title: 'Quiet icons', line: 'Grey taskbar icons that get their colour back under the pointer. Also in Wallpaper and feel.',
+            icon: 'preferences-desktop-appearance-symbolic'},
+        {title: 'A focus timer', line: 'A new widget that counts down while you work.', icon: 'alarm-symbolic', widget: 'focus'},
+        {title: 'Only on this laptop', line: 'A new widget: projects with work that is not on GitHub yet. Click one to open it.', icon: 'computer-symbolic', widget: 'projects'},
+        {title: 'The notch makes way', line: 'In the Bezel style it melts into the frame while a window needs the space.',
+            icon: 'window-maximize-symbolic'},
+    ],
     '0.0.3': [
         {title: 'A cat', line: 'It lives on your desktop: it visits your widgets, plays, and naps in the bar while windows are open.',
             cat: true, turnOn: 'goocat@local', step: 'cat'},

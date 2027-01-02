@@ -173,19 +173,18 @@ export class Dashboard {
     }
     mount() {
         if (!this.overlay) {
-            this.overlay = new St.Widget({name: 'dashboard-space', can_focus: true,
+            this.overlay = new St.Widget({name: 'dashboard-space', can_focus: true, reactive: true,
                 width: global.stage.width, height: global.stage.height});
             Main.uiGroup.insert_child_below(this.overlay, Main.layoutManager.panelBox);
-
         }
         this.overlay.show();
+        Shell.util_set_hidden_from_pick(this.overlay, false);
         // Grab the common ancestor so panel and island menus can nest their
         // own grabs. The dashboard itself owns keyboard focus.
         if (!this.grab) {
             this.grab = Main.pushModal(Main.uiGroup, {actionMode: Shell.ActionMode.NORMAL});
             // Clutter only sends events through reactive actors: with the grab on Main.uiGroup, which is not one,
             // neither it nor the stage hears a key. The overlay does, after whatever is focused has had its turn.
-            this.overlay.reactive = true;
             const press = (_, e) => this.guard(() => this.key(e.get_key_symbol(), e.get_state()));
             this.input.on(this.overlay, 'key-press-event', press);
             // The welcome tips take every key, also from a focused button.
@@ -205,7 +204,8 @@ export class Dashboard {
     release() {
         this.input.clear();
         if (this.overlay)
-            this.overlay.reactive = false;   // it stays up while the goo drains, and clicks belong to the desktop again
+            Shell.util_set_hidden_from_pick(this.overlay, true);     // it stays up while the goo drains, and clicks belong to the desktop again
+        // (not `reactive`: everything in it would be dressed anew for that, 50 ms)
         const grab = this.grab;
         this.grab = null;
         if (grab)

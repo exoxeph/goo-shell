@@ -134,8 +134,8 @@ export function show(host, screen, opening, done) {
     if (opening)
         return wet.pool.open();
     return wet.pool.close(() => {
-        wet.leave();
         screen.progress = 0;
-        done?.();
+        done?.();           // puts the page away: dressed anew while it is still there, all of it is, 50 ms
+        wet.leave();
     });
 }

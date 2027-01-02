@@ -55,12 +55,11 @@ export function enter() {
     const prefs = settings();
     if (prefs.get_string('island-shape') !== 'notch')
         throw new Error('Bezel needs Isle’s notch shape');
-    const saved = {};
-    for (const key of Object.keys(wanted))
-        saved[key] = prefs.get_user_value(key)?.unpack() ?? null;
-    if (GLib.file_test(backup, GLib.FileTest.EXISTS))
-        throw new Error('Previous Isle settings still need restoring');
-    GLib.file_set_contents(backup, JSON.stringify(saved));
+    // after a lock, or a shell that went down, they are still ours: what was there before has been kept
+    if (!GLib.file_test(backup, GLib.FileTest.EXISTS)) {
+        const saved = Object.fromEntries(Object.keys(wanted).map(key => [key, prefs.get_user_value(key)?.unpack() ?? null]));
+        GLib.file_set_contents(backup, JSON.stringify(saved));
+    }
     write(prefs, wanted);
 }
 

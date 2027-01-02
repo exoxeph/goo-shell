@@ -55,6 +55,10 @@ async function story() {
     if (GLib.getenv('FROM') === '0.0.2' && ROUND !== 'update')
         await news();
     errors('after logging in');
+    // looks came after 0.0.3: whoever updates keeps the desktop as it was
+    const dress = Main.extensionManager.lookup('deskwidgets@local')?.stateObj?.looks?.dress;
+    if (ROUND !== 'update')
+        check(dress?.now.skin === 'original', `the look is still Original (${dress?.now.skin})`);
     await shot('1-desktop');
     if (ROUND === 'update') {
         const [text, ok] = await run(['sh', '-c', 'cat /dist/get.sh | GOO_URL=file:///dist GOO_YES=1 sh']);

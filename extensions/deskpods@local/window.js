@@ -3,27 +3,25 @@ import GLib from 'gi://GLib';
 import {Motion, advance} from './motion.js';
 import {LIFE, Spring} from './spring.js';
 import {capacity, reveal, clamp, layout} from './folds.js';
-import {Skin, Panel, style} from './skin.js';
+import {Skin, Panel, original, style} from './skin.js';
+import {Slim, sheet} from './slim.js';
 import {Source, open} from './sources.js';
 import {isFree, tidy} from './free.js';
+import {SHAPES} from './slim-shape.js';
 import {Fences} from './fences.js';
 import {move} from './store.js';
 import {controls} from './controls.js';
 import {grid, line} from './grid.js';
 import {editor} from './menu.js';
+import {later, popUp, stop} from './popover.js';
 
-export const later = (ms, fn) => GLib.timeout_add(0, ms, () => {
-    fn();
-    return GLib.SOURCE_REMOVE;
-});
 // what is in a pod; not its name or its place
 const shows = ({kind, uri, items, sort, filter}) => JSON.stringify([kind, uri, items, sort, filter]);
-export const stop = timer => { if (timer) GLib.Source.remove(timer); return 0; };
 
 export class Edge {
-    /** `tell`: Venom, where every open pod is a window of its own that the desktop is told about; none in Lite. */
-    constructor(app, [width, height], pods, save, accent, light, tell) {
-        this.height = height;
+    /** `tell`: Venom, where every open pod is a window of its own that the desktop is told about; none in Lite. `dress`: wear(). */
+    constructor(app, [width, height], pods, save, accent, light, tell, dress) {
+        Object.assign(this, {width, height, accent, light});
         this.pods = pods;
         this.save = save;
         this.debug = !!GLib.getenv('GOO_PODS_DEBUG');
@@ -33,12 +31,9 @@ export class Edge {
         this.alpha = new Spring(1, LIFE);
         this.offset = 0;
         this.win = new Gtk.ApplicationWindow({application: app, title: 'Desk Pods',
-            decorated: false, resizable: false, default_width: 460, default_height: height});
-        style(this.win, accent, light);
-        this.skin = new Skin({width_request: 460, height_request: height});
-        this.skin.paint(accent, light);
+            decorated: false, resizable: false, css_classes: ['pods']});
         this.panel = new Panel({hexpand: true, vexpand: true});
-        const overlay = new Gtk.Overlay({child: this.skin});
+        const overlay = this.overlay = new Gtk.Overlay();
         overlay.add_overlay(this.panel);
         this.win.set_child(overlay);
         this.settings = Gtk.Settings.get_default();
@@ -54,8 +49,8 @@ export class Edge {
         });
         this.win.connect('notify::is-active', this.focusChanged);
         this.sync();
+        this.wear(dress);
         this.activity();
-        this.draw();
         this.win.connect('realize', () => {
             const surface = this.win.get_surface();
             surface.connect_after('layout', () => this.skin.apply());
@@ -79,19 +74,74 @@ export class Edge {
     get index() { return this.active === '+' ? this.strip.length : this.strip.findIndex(p => p.id === this.active); }
     get total() { return this.strip.length + Number(this.active === '+'); }
 
-    resize(width, height) {
-        this.fences?.resize([width, height]);
-        if (height === this.height) return;
-        this.height = height;
-        this.skin.set_size_request(460, height);
-        this.win.set_default_size(460, height);
-        this.showIndex(this.index);
+    /** The slim pods' drawing, in a look; none in Original. */
+    get slim() { return this.skin instanceof Slim ? this.skin : null; }
+    /** Whether files are lines of text. */
+    get lines() { return !!this.slim?.plain; }
+    /** Where the window begins on the desktop, and a place in it at the edge. */
+    get origin() { return this.slim?.right ? this.width - this.slim.wide : 0; }
+    get rim() { return this.slim?.right ? this.slim.wide - 2 : 2; }
+
+    // under the mouse, or written in: another look has to wait
+    get busy() { return !!(this.drag || this.exporting || this.press || this.menu || this.dialog || this.editing || this.working || this.carried); }
+
+    /** `dress`: the look of the wallpaper ({skin, pods, side, colors, glass}), or null for Original. */
+    wear(dress) {
+        stop(this.waits);
+        this.waits = 0;
+        if (this.skin && this.busy) {
+            this.waits = later(400, () => {
+                this.waits = 0;
+                this.wear(dress);
+            });
+            return;
+        }
+        const slim = dress?.colors && Object.hasOwn(SHAPES, dress.skin);
+        this.dismiss();
+        // nothing of the old look closes any more
+        if (this.closing && this.child) {
+            this.panel.remove(this.child);
+            this.child = null;
+        }
+        this.closing = this.hot = null;
+        this.unstyle?.();
+        this.unstyle = style(this.win.get_display(), slim ? sheet(dress) : original(this.accent, this.light));
+        this.off = dress?.pods === false;
+        this.skin = slim ? new Slim() : new Skin();
+        if (slim)
+            this.skin.wear(this, dress);
+        else
+            this.skin.paint(this.accent, this.light);
+        this.overlay.set_child(this.skin);
+        this.panel.clip = null;
+        this.states.clear();
+        this.offset = 0;
+        this.measure();
+        this.fences?.wear();
         this.draw();
     }
 
+    measure() {
+        const wide = this.slim?.wide ?? 460;
+        this.skin.set_size_request(wide, this.height);
+        this.win.set_default_size(wide, this.height);
+        this.showIndex(this.index);
+    }
+
+    resize(width, height) {
+        this.width = width;
+        this.fences?.resize([width, height]);
+        if (height === this.height) return;
+        this.height = height;
+        this.measure();
+        this.draw();
+    }
+
+    // how many pods there is room for
+    slots(n) { return this.slim?.capacity(this.height, n) ?? capacity(this.height, n, !!this.active); }
+
     showIndex(i) {
-        const n = this.total;
-        const slots = capacity(this.height, n, !!this.active);
+        const n = this.slim ? this.strip.length : this.total, slots = this.slots(n);
         this.offset = i < 0 ? clamp(Math.round(this.offset), 0, n - slots)
             : reveal(Math.round(this.offset), slots, n, i);
         if (this.debug) printerr('PODS offset ' + this.offset);
@@ -200,25 +250,12 @@ export class Edge {
     }
 
     showMenu(popover, at) {
-        this.menu?.popdown();
-        this.menu = popover;
-        popover.set_parent(this.win.get_child());
-        popover.set_pointing_to(at);
-        popover.connect('closed', () => {
-            // it may be closing because of a click on one of its buttons: let that finish first
-            later(0, () => popover.unparent());
-            if (this.menu !== popover) return;
-            this.menu = null;
+        popUp(this, popover, at, () => {
             if (this.stale && this.active && !this.editing)
                 this.content(grid(this, this.sources.get(this.active)));
             this.stale = false;
             this.focusChanged();
-        });
-        popover.popup();
-        if (this.debug) later(300, () => {
-            const p = popover.get_surface();
-            this.where(popover, p.get_position_x(), p.get_position_y());
-        });
+        }, this.debug && ((...at) => this.where(...at)));
     }
 
     // Tests ask where the buttons and entries are.
@@ -315,6 +352,7 @@ export class Edge {
     }
 
     paint(dt) {
+        if (this.slim) return this.slim.paint(dt);
         const open = this.index;
         const {strip} = this;
         const rows = layout(this.height, this.total, this.offset, open)
@@ -348,7 +386,7 @@ export class Edge {
         for (const id of this.states.keys())
             if (!live.has(id)) this.states.delete(id);
         this.rows = rows.sort((a, b) => a.y - b.y);
-        this.skin.update(rows, this.height, this.alpha.value);
+        this.skin.update(rows, this.height, this.alpha.value, this.off);
         const body = rows.find(r => r.id === (this.active || this.closing));
         const opacity = body ? clamp((body.w - 365) / 65, 0, 1) : 0;
         this.panel.set_visible(opacity > 0);
@@ -372,6 +410,7 @@ export class Edge {
     }
 
     hit(x, y) {
+        if (this.slim) return this.slim.hit(x, y);
         return this.rows.find(r => Math.abs(r.y - y) <= r.h / 2 + (r.ridge ? 1 : 4) && x <= r.w + 3);
     }
 
@@ -380,7 +419,7 @@ export class Edge {
         const n = this.strip.length;
         this.activity();
         this.snap = stop(this.snap);
-        this.offset = clamp(this.offset + delta, 0, n - capacity(this.height, n));
+        this.offset = clamp(this.offset + delta, 0, n - this.slots(n));
         if (this.debug) printerr('PODS offset ' + this.offset);
         if (smooth) {
             this.snap = later(130, () => {

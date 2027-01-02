@@ -74,7 +74,7 @@ test('the goo runs out, dries, and runs back sooner', () => {
     assert.equal(r.front, 0);
     run(r, OPEN);
     assert.ok(r.front === OUT && r.rests);
-    r.shut();
+    r.sink();
     run(r, SHUT);
     assert.ok(r.front === 0 && r.rests && SHUT < OPEN);
 });
@@ -84,11 +84,11 @@ test('turned round anywhere it goes on from where it is', () => {
         const r = new Run([0, 0, 200, 100], [0, 50]);
         r.step(OPEN * share);
         const out = r.front;
-        r.shut();
+        r.sink();
         assert.ok(Math.abs(r.front - out) < 0.02, `${share}: ${out} ${r.front}`);
         r.step(SHUT * 0.2);
         const back = r.front;
-        r.open();
+        r.rise();
         assert.ok(Math.abs(r.front - back) < 0.02, `${share}: ${back} ${r.front}`);
         run(r, OPEN);
         assert.equal(r.front, OUT);

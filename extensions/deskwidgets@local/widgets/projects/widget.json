@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "projects",
+  "name": "Only on this laptop",
+  "icon": "computer-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ]
+}

@@ -2,7 +2,7 @@
 // things are, and gone again when it says so. Without parasite, or in Lite, the previews grow on their tendrils as before.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {rectOf} from './life.js';
+import {rectOf} from './measure.js';
 
 export class Wet {
     /** `panel()`: where the goo around the previews is to be, [x1, y1, x2, y2], or null; `again`: the bar draws them itself now. */
@@ -28,6 +28,7 @@ export class Wet {
         return {
             monitor: bar.panel.monitor,
             above: canvas,
+            over: topmost(menu),
             boxes: () => {
                 const open = isOpen(bar), box = open ? this.panel() : null, root = bar.anchor;
                 return {shown: canvas.visible, open, root: root && (root[0] + root[2]) / 2, top: bar.goal?.pills.find(Boolean)?.[1] ?? bar.top,
@@ -59,6 +60,13 @@ export class Wet {
         this._pane = null;
         this.on = false;
     }
+}
+
+// what it is on, straight on the stage's top layer
+function topmost(actor) {
+    while (actor.get_parent() && actor.get_parent() !== Main.layoutManager.uiGroup)
+        actor = actor.get_parent();
+    return actor;
 }
 
 export const isOpen = ({menu, closing}) => menu.opened && !closing && menu.menu.visible && menu.visible;

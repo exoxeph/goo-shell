@@ -21,6 +21,9 @@ parasite@local/growth.js deskwidgets@local/dashboard/growth.js
 lockrice@local/goo.js ../greeter/lockrice-greeter@local/goo.js
 goocat@local/signals.js deskwidgets@local/signals.js
 islehome@local/signals.js codepulse@local/signals.js
+deskpods@local/wears.js blobbar@local/wears.js barstats@local/wears.js parasite@local/wears.js
+parasite@local/paint.js blobbar@local/paint.js
+deskwidgets@local/looks/skins.js goo-shell@local/tools/skins.js
 islehome@local/sky.js deskwidgets@local/widgets/weather/sky.js lockrice@local/sky.js ../greeter/lockrice-greeter@local/sky.js
 islehome@local/forecast.js deskwidgets@local/widgets/weather/forecast.js
 parasite@local/venom/look.js lockrice@local/venom/look.js ../greeter/lockrice-greeter@local/venom/look.js

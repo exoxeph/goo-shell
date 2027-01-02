@@ -171,10 +171,24 @@ export const Goo = shaderEffect('VenomGoo', {...SHARED, ends: [4, 5], state: [4,
     cogl_color_out = picture(max(goo.x, thread.x), max(goo.y, thread.y), goo.z, thread.y);
 `, `${SKIN}${ARRIVAL}${webOf(5)}`, never);
 
+/** What wet black is, and white silk. */
+export const BLACK = `        body = vec3(0.004, 0.005, 0.008) + (back * (rim * 0.9 + kick * 1.5) + vec3(0.72, 0.84, 1.0) * (key * 0.30 + glint * 0.85)) * smear;
+        body *= smoothstep(0.0, 0.55, wet);
+        if (light > 0.5) {
+            // white goo has nothing to shine against: its folds are shaded instead, in the wallpaper's colours
+            vec3 soft = normalize(vec3(-(fine * 0.28 + broad * 1.1), 1.0));
+            float lit = dot(soft, normalize(vec3(-0.35, -0.55, 0.76))) * 0.5 + 0.5;
+            vec3 pearl = mix(mix(vec3(0.58, 0.61, 0.70), back, 0.35), vec3(0.94, 0.95, 0.97), smoothstep(0.42, 0.90, lit));
+            pearl = mix(pearl, back, (1.0 - soft.z) * 0.35 * smear) + vec3(0.06) * key + vec3(0.30) * glint * smear;
+            body = mix(vec3(1.0), min(pearl, 1.0), smoothstep(0.0, 0.55, wet));
+        }
+`;
+
 // Lit almost only by what it mirrors: the wallpaper and two long lights. Wet in streaks, never evenly.
 // screen: where the island's middle is on its monitor, and that monitor's size; room: half the width, the height and the
 // corners of the panel there is to show so far; light: 1 in the light theme, which it is lit for instead of turned over.
-export const Look = shaderEffect('VenomLook', {frame: 2, place: 4, time: 4, screen: 4, room: 3, light: 1, sky: [3, SKY.width * SKY.height]}, `
+/** An effect that lights a height picture. `paint`: GLSL for the goo's colour, `body`, as BLACK is. */
+export const lookOf = (name, paint, functions = '') => shaderEffect(name, {frame: 2, place: 4, time: 4, screen: 4, room: 3, light: 1, sky: [3, SKY.width * SKY.height]}, `
     vec2 c = ${POINT}, at = cogl_tex_coord_in[0].xy, size = frame * ${DOTS} + 3.0;
     vec4 g = between(at * size, size);
     float cover = smoothstep(0.15, 0.85, g.a), dry = max(g.b * 2.0 - 1.0, 0.0), silk = max(1.0 - g.b * 2.0, 0.0);
@@ -206,17 +220,7 @@ export const Look = shaderEffect('VenomLook', {frame: 2, place: 4, time: 4, scre
         float key = pow(max(dot(n, normalize(vec3(-0.42, -0.62, 0.66))), 0.0), 16.0), kick = pow(max(dot(n, normalize(vec3(0.74, 0.30, 0.60))), 0.0), 14.0);
         float glint = pow(max(dot(n, normalize(vec3(-0.30, -0.50, 0.81))), 0.0), 70.0);
         float facing = max(dot(n, normalize(vec3(-0.4, -0.6, 0.7))), 0.0);
-        body = vec3(0.004, 0.005, 0.008) + (back * (rim * 0.9 + kick * 1.5) + vec3(0.72, 0.84, 1.0) * (key * 0.30 + glint * 0.85)) * smear;
-        body *= smoothstep(0.0, 0.55, wet);
-        if (light > 0.5) {
-            // white goo has nothing to shine against: its folds are shaded instead, in the wallpaper's colours
-            vec3 soft = normalize(vec3(-(fine * 0.28 + broad * 1.1), 1.0));
-            float lit = dot(soft, normalize(vec3(-0.35, -0.55, 0.76))) * 0.5 + 0.5;
-            vec3 pearl = mix(mix(vec3(0.58, 0.61, 0.70), back, 0.35), vec3(0.94, 0.95, 0.97), smoothstep(0.42, 0.90, lit));
-            pearl = mix(pearl, back, (1.0 - soft.z) * 0.35 * smear) + vec3(0.06) * key + vec3(0.30) * glint * smear;
-            body = mix(vec3(1.0), min(pearl, 1.0), smoothstep(0.0, 0.55, wet));
-        }
-        body = mix(body, min(vec3(0.90, 0.93, 0.98) * (0.62 + 0.45 * facing) + key * 0.3, 1.0), silk);
+${paint}        body = mix(body, min(vec3(0.90, 0.93, 0.98) * (0.62 + 0.45 * facing) + key * 0.3, 1.0), silk);
     }
     float over = cover * (1.0 - shown);
     cogl_color_out = vec4(body * mix(cover, over, light), over + (1.0 - cover) * 0.42 * shade * (1.0 - smoothstep(0.0, 0.2, dry)) * (1.0 - smoothstep(1.2, ${f(FULL)}, time.x)));
@@ -241,7 +245,10 @@ export const Look = shaderEffect('VenomLook', {frame: 2, place: 4, time: 4, scre
         vec2 i = floor(p), f = fract(p);
         return mix(mix(tile(i), tile(i + vec2(1.0, 0.0)), f.x), mix(tile(i + vec2(0.0, 1.0)), tile(i + vec2(1.0, 1.0)), f.x), f.y);
     }
-`, never);
+${functions}`, never);
+
+/** Wet black, or white silk in the light theme. */
+export const Look = lookOf('VenomLook', BLACK);
 
 // The barbs, as Goo gives its strands. tips: where each is rooted, how far it reaches from there, and how it bends.
 export const Spikes = shaderEffect('VenomSpikes', {frame: 2, place: 4, tips: [4, 6]}, `

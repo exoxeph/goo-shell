@@ -10,6 +10,7 @@ import {mood} from '../mood.js';
 import {Part} from '../part.js';
 import {photo} from '../photo.js';
 import {isLight} from '../tone.js';
+import {finishOf} from './finish.js';
 import {Look} from './look.js';
 import {sky} from './sky.js';
 
@@ -31,15 +32,24 @@ const Smooth = GObject.registerClass({GTypeName: 'GooVenomSmooth'}, class extend
 
 /** A part that draws wet goo. `_kinds`: the effects it uses. */
 export class Wet extends Part {
+    /** What its large sheets are lit with (finish.js); another in the parts that follow the look of the wallpaper (dressed.js). */
+    _finish = finishOf();
+
     enable() {
         super.enable();
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._sky = sky();
-        // the graphics card gets an effect ready the first time it is drawn, which takes a moment: now, on a sheet nobody
-        // can see, and not on the first opening
+        this._heat();
+    }
+
+    // the graphics card gets an effect ready the first time it is drawn, which takes a moment: now, on a sheet nobody
+    // can see, and not on the first opening
+    _heat() {
+        this._cool();
         const sheet = this._warm = new St.Widget({width: 8, height: 8, reactive: false, style: 'background-color: black;'});
-        for (const Kind of this._kinds)
-            sheet.add_effect(new Kind());
+        const {make, Over} = this._finish;
+        for (const effect of [...this._kinds.map(Kind => new Kind()), ...make ? [make()] : [], ...Over ? [new Over()] : []])
+            sheet.add_effect(effect);
         this._group.add_child(sheet);
         this._drawn = global.stage.connect('after-paint', () => sheet.mapped && this._cool());
     }
@@ -78,28 +88,28 @@ export class Wet extends Part {
     /** The same for something as large as the monitor, which is `wide` and `high` logical pixels: lit at one pixel to each of
      * those (fewer where the screen has more dots than that), the height picture `coarse` times smaller. `frame` goes on the stage, `size` is what the effects need for it. */
     _wide(Height, wide, high, coarse = COARSE) {
-        return this._stretched([new Look(), new Height()], wide, high, coarse, Math.max(1, wide / 1920) * (this._scale * this._dots > 1 ? FINE : 1));
+        return this._stretched([this._finish.make(), new Height()], wide, high, coarse, this._finish.fine ?? Math.max(1, wide / 1920) * (this._scale * this._dots > 1 ? FINE : 1));
     }
 
     /** The same as sharp as the screen, for what stays: only for something small. */
     _sharp(Height, wide, high, coarse = 1) {
-        return this._stretched([new Look(), new Height()], wide, high, coarse, 1 / (this._scale * this._dots));
+        return this._stretched([this._finish.make(), new Height()], wide, high, coarse, this._finish.fine ?? 1 / (this._scale * this._dots));
     }
 
     // a sheet in a frame: what the last effect draws is as fine as the frame, not as the screen
     _stretched(effects, wide, high, coarse, fine) {
-        const dots = this._dots;
+        const dots = this._dots, finish = this._finish, over = new (finish.Over ?? Smooth)();
         const size = [Math.ceil(wide / coarse / dots), Math.ceil(high / coarse / dots)], s = this._scale;
         const canvas = new St.Widget({reactive: false, style: 'background-color: black;', width: size[0], height: size[1],
             scale_x: coarse / fine, scale_y: coarse / fine});
         effects.forEach(effect => canvas.add_effect(effect));
         const frame = new St.Widget({reactive: false, width: Math.ceil(wide / fine / dots), height: Math.ceil(high / fine / dots),
             scale_x: fine * dots * s, scale_y: fine * dots * s, clip_to_allocation: true});
-        frame.add_effect(new Smooth());
+        frame.add_effect(over);
         const pane = new St.Widget({reactive: false, width: frame.width, height: frame.height});
         pane.add_child(canvas);
         frame.add_child(pane);
-        return {frame, canvas, effects, size: {frame: size, place: [0, 0, 1 / coarse / dots, 1 / coarse]}};
+        return {frame, canvas, effects, over, fine, finish, size: {frame: size, place: [0, 0, 1 / coarse / dots, 1 / coarse]}};
     }
 
     /** `pane`, another add-on's to call: whatever goes wrong in those `calls`, it is this part that steps aside, not that add-on. */

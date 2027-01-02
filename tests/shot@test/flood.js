@@ -231,8 +231,17 @@ async function check(test) {
     d.open();
     await rest();
     open('turned round while it shut');
+    // dressed anew while it is still there, all of the page is: 50 ms in which nothing moves
+    let dressed = 0;
+    const list = content(), watched = list.connect('style-changed', () => (dressed += list.mapped));
     d.close();
+    await wait(60);
+    const through = () => !page().get_parent().contains(global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, global.stage.width / 2, global.stage.height / 2));
+    say(page().visible && through(), 'on its way out clicks go to the desktop');
     await rest();
+    list.disconnect(watched);
+    say(!dressed, `shut without dressing it anew (${dressed})`);
+    say(through(), 'and when it is shut');
     d.open();
     await wait(200);
     d.close();

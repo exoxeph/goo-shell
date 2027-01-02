@@ -8,6 +8,7 @@ export const COMMANDS = [
     ['new-note', 'New note'],
     ['dashboard', 'Open the dashboard'],
     ['wallpaper', 'Change wallpaper and feel'],
+    ['tidy', 'Tidy the widgets away, or back'],
     ['clip-pause', 'Pause clipboard history for an hour'],
     ['clip-resume', 'Resume clipboard history'],
     ['dark', 'Switch dark mode'],

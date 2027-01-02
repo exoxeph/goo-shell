@@ -35,12 +35,12 @@ export function textCard(file, {width, fail, settings, size}, unchanged) {
             if (!unchanged())
                 throw Error('Script changed');
             const launcher = new Gio.SubprocessLauncher({
-                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
+                // as in wifi/pinger.js; that is why the shell goes to the folder
+                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS,
             });
-            launcher.set_cwd(file.get_parent().get_path());
             launcher.setenv('WIDGET_SIZE', size, true);
             launcher.setenv('WIDGET_SETTINGS', JSON.stringify(settings), true);
-            const proc = launcher.spawnv([file.get_path()]);
+            const proc = launcher.spawnv(['/bin/sh', '-c', 'cd "$1" && exec "$2"', 'sh', file.get_parent().get_path(), file.get_path()]);
             job = task = {proc, cancel: new Gio.Cancellable()};
             task.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 5000, () => {
                 task.timer = 0;

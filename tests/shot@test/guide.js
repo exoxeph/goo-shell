@@ -104,13 +104,16 @@ export async function guidenews({note, wait, shot}) {
     await key(Clutter.KEY_Escape);
     await wait(500);
     check(!T.news._actor && !Main.modalCount, 'Esc closes it and frees the keyboard');
-    // again from the settings
+    // again from the settings: what this version brought
+    const {newsSince} = await import(T._extension.dir.get_child('whatsnew.js').get_uri());
+    const items = newsSince(null, S.get_string('seen-version')), pods = Main.extensionManager.lookup('deskpods@local')?.state === 1;
+    const wanted = ['widgets', 'pods', 'cat', 'keys'].filter(id => items.some(i => i.step === id) && (id !== 'pods' || pods)).join();
     check(T.run('news') && !!T.news._actor, 'shown again on request');
     await wait(400);
-    check(!button(T.news._actor, 'Turn on') && !!button(T.news._actor, 'Turn off'), 'it knows that the cat is on');
+    check(!button(T.news._actor, 'Turn on') && !!button(T.news._actor, 'Turn off') === items.some(i => i.turnOn), 'nothing left to turn on');
     await click(button(T.news._actor, 'Show me'));
     check(await until(wait, () => T.tour._actor, 12), 'Show me starts a tour');
-    check(T.tour._steps.map(s => s.id).join() === (Main.extensionManager.lookup('deskpods@local')?.state === 1 ? 'widgets,pods,cat,keys' : 'widgets,cat,keys'), `of the new things only (${T.tour._steps.map(s => s.id)})`);
+    check(T.tour._steps.map(s => s.id).join() === wanted, `of the new things only (${T.tour._steps.map(s => s.id)})`);
     await key(Clutter.KEY_Escape);
     await wait(400);
     T.sheet.open();
@@ -125,7 +128,7 @@ export async function guidenews({note, wait, shot}) {
     await click(button(T.news._actor, 'Look'));
     await wait(1500);
     const gallery = Main.extensionManager.lookup('deskwidgets@local').stateObj.widgets.gallery;
-    check(gallery.type === 'yarn', 'Look opens the yarn in the gallery');
+    check(gallery.type === items.find(i => i.widget).widget, `Look opens ${gallery.type} in the gallery`);
     await shot('news-look');
     gallery.close(true);
     // an unlock is not a login

@@ -41,7 +41,6 @@ desk.set_string('positions', JSON.stringify({clock: {x: 100, y: 100}}));
 desk.set_string('wallpaper-looks', JSON.stringify({[picture]: {feel: '#8b5cf6'}}));
 pulse.set_strv('repo-folders', [`${home}/SecretCode`]);
 GLib.file_set_contents(barFile, 'capsule\n');
-cat.set_string('history', JSON.stringify([{text: 'Finished: secret card', at: 1}]));
 cat.set_strv('reminded', ['secret card']);
 cat.set_boolean('reminders', false);
 
@@ -63,18 +62,18 @@ check(changes(clean(JSON.stringify(mine)), states, setAddon, names).length === 0
 
 const before = {
     state: desk.get_string('widget-state'), positions: desk.get_string('positions'),
-    looks: desk.get_string('wallpaper-looks'), capture: desk.get_strv('capture'), bar: read(barFile),
+    looks: desk.get_string('wallpaper-looks'), skin: desk.get_string('widgets-skin'), places: desk.get_string('widgets-places'), capture: desk.get_strv('capture'), bar: read(barFile),
     uri: background.get_string('picture-uri'),
 };
 const stranger = clean(JSON.stringify({format: 'goo-shell settings', version: 1,
     addons: {'codepulse@local': false, 'evil@x': true},
     settings: {deskwidgets: {'capture': ['<Super><Shift>m'], 'notes-dir': '/tmp/evil', 'ping-target': 'evil'},
-        goocat: {coding: false, history: '[1]'},
+        goocat: {yarn: false, reminded: ['x']},
         codepulse: {'repo-folders': ['/']}},
     widgets: [{id: 'other', type: 'sticky', size: 'large', settings: {note: '/etc/passwd'}},
         {id: 'w', type: 'weather', size: 'small', settings: {}}],
     positions: {w: {x: 999999, y: 5}}, bar: 'bezel', colour: '#112233', approvals: {evil: '1'},
-    wallpaper: mine.wallpaper ?? collect(states, true).wallpaper}));
+    look: {skin: 'smoke', pods: false}, wallpaper: mine.wallpaper ?? collect(states, true).wallpaper}));
 const list = changes(stranger, states, setAddon, names);
 list.forEach(c => print(`  would: ${c.text}`));
 check(list.length >= 6, 'the changes are listed');
@@ -82,11 +81,14 @@ check(desk.get_string('widget-state') === before.state && read(barFile) === befo
 await apply(list, states, setAddon);
 const state = JSON.parse(desk.get_string('widget-state'));
 check(state.approvals.secretwidget === 'abc' && !state.approvals.evil, 'approvals are yours alone');
+check(desk.get_string('widgets-skin') === 'smoke' && JSON.parse(desk.get_string('widgets-places')).original.clock.x === 100 &&
+    JSON.parse(desk.get_string('positions')).w.y === 5, 'its places are for its look, yours are kept for yours');
+check(Object.values(JSON.parse(desk.get_string('wallpaper-looks'))).some(l => l.skin === 'smoke' && l.pods === false), 'its look comes along');
 check(state.items[0].settings.note === 'notes/secretplan.md', 'your note stays in your sticky widget');
 check(desk.get_string('notes-dir') === `${home}/SecretNotes` && desk.get_string('ping-target') === 'secret.router.lan' &&
     pulse.get_strv('repo-folders')[0] === `${home}/SecretCode`, 'folders and addresses untouched');
 check(read(barFile) === 'bezel\n' && desk.get_strv('capture')[0] === '<Super><Shift>m', 'allowed things applied');
-check(cat.get_boolean('coding') === false && cat.get_string('history').includes('secret card'), 'cat switches applied, its history kept');
+check(cat.get_boolean('yarn') === false && cat.get_strv('reminded')[0] === 'secret card', 'cat switches applied, what it reminded of kept');
 check(switched.indexOf('-deskwidgets@local') < switched.indexOf('+deskwidgets@local') &&
     switched.includes('-codepulse@local') && !switched.includes('+evil@x'), 'parts restarted around the write');
 check(background.get_string('picture-uri') !== before.uri, 'wallpaper changed');
@@ -96,6 +98,7 @@ switched.length = 0;
 await undo(states, setAddon);
 check(desk.get_string('widget-state') === before.state && desk.get_string('positions') === before.positions &&
     desk.get_string('wallpaper-looks') === before.looks && read(barFile) === before.bar, 'undo puts it all back');
+check(desk.get_string('widgets-skin') === before.skin && desk.get_string('widgets-places') === before.places, 'and the look');
 check(JSON.stringify(desk.get_strv('capture')) === JSON.stringify(before.capture) && desk.get_user_value('capture') === null,
     'a setting you never changed goes back to unset');
 check(background.get_string('picture-uri') === before.uri && switched.includes('+codepulse@local'), 'wallpaper and add-ons back');

@@ -2,7 +2,7 @@
 // widget layout stay where they are, and switching back brings them up again.
 
 export const DEVELOPER_ADDONS = ['codepulse@local', 'barstats@local'];
-export const DEVELOPER_WIDGETS = ['github', 'system'];
+export const DEVELOPER_WIDGETS = ['github', 'projects', 'system'];
 export const EVERYDAY_ADDONS = ['barstyles@local', 'blobbar@local', 'notchlaunch@local', 'islehome@local',
     'parasite@local', 'lockrice@local', 'deskwidgets@local', 'goocat@local'];
 

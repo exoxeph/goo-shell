@@ -59,6 +59,10 @@ export class Toy {
         const [cx, cy] = [this._card.x + this._card.width / 2, this._card.y + this._card.height / 2];
         left.set(this._id, {x: x ?? cx, y: y ?? cy, angle: 0});
         this._lay(place);
+        if (!this.ball) {           // its card isn't on the desktop just now
+            left.delete(this._id);
+            return;
+        }
         if (x !== undefined)
             this._pick(x, y);
         else

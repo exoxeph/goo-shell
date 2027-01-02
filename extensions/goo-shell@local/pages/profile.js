@@ -5,6 +5,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {ADDONS, BARS, FORMAT, SETTINGS, clean, cleanPositions, cleanWidgets, mergeWidgets} from '../share.js';
 import {settingsFor} from '../tools/keys.js';
+import {ORIGINAL, SKINS, chosen} from '../tools/skins.js';
 import {readText} from '../tools/text.js';
 
 const DESK = 'deskwidgets@local';
@@ -59,6 +60,7 @@ export function collect(states, withWallpaper = false) {
         positions: cleanPositions(json(desk?.get_string('positions') ?? '', {})),
         bar: readText(barFile())?.trim(),
         colour: desk ? looks[wallpaperPath()]?.feel ?? 'auto' : null,
+        look: desk?.settings_schema.has_key('widgets-skin') ? chosen(looks[wallpaperPath()] ?? {}) : null,
         wallpaper: withWallpaper ? wallpaperData() : null,
     };
     // through the same check as a file from someone else: nothing else can slip in
@@ -101,10 +103,21 @@ export function changes(file, states, setAddon, names) {
             key: 'widget-state', restart: DESK, apply: () => desk.set_string('widget-state', JSON.stringify(
                 {approvals: state.approvals ?? {}, items: [...mergeWidgets(mine.filter(w => !own.includes(w)), file.widgets), ...own]}))});
     }
-    const places = json(desk?.get_string('positions') ?? '', {});
+    // where they sit belongs to a look: a file from before there were any has Original's
+    const dressed = desk?.settings_schema.has_key('widgets-skin');
+    const skin = file.look?.skin ?? ORIGINAL, worn = dressed ? desk.get_string('widgets-skin') : skin;
+    const here = json(desk?.get_string('positions') ?? '', {}), away = dressed ? json(desk.get_string('widgets-places'), {}) : {};
+    const places = skin === worn ? here : away[skin] ?? {};
     if (desk && file.positions && Object.entries(file.positions).some(([k, v]) => places[k]?.x !== v.x || places[k]?.y !== v.y)) {
         list.push({text: 'Where the widgets sit (moved back on screen if yours is smaller)', schema: 'deskwidgets',
-            key: 'positions', restart: DESK, apply: () => desk.set_string('positions', JSON.stringify({...places, ...file.positions}))});
+            key: 'positions', also: skin === worn ? [] : ['widgets-skin', 'widgets-places'], restart: DESK, apply: () => {
+                desk.set_string('positions', JSON.stringify({...places, ...file.positions}));
+                if (skin === worn)
+                    return;
+                const {[skin]: _, ...others} = away;
+                desk.set_string('widgets-skin', skin);
+                desk.set_string('widgets-places', JSON.stringify({...others, [worn]: here}));
+            }});
     }
     if (file.bar && BARS.includes(file.bar) && readText(barFile())?.trim() !== file.bar) {
         list.push({text: `Top bar shape: ${file.bar}`, bar: true, restart: BAR,
@@ -142,6 +155,15 @@ export function changes(file, states, setAddon, names) {
                 desk.set_string('wallpaper-looks', JSON.stringify(now));
             }});
     }
+    const own = chosen(looks[picture] ?? {});
+    if (dressed && file.look && picture && Object.entries(file.look).some(([key, value]) => own[key] !== value)) {
+        list.push({text: `Look of the desktop: ${SKINS.find(([id]) => id === (file.look.skin ?? own.skin))[1]}`,
+            schema: 'deskwidgets', key: 'wallpaper-looks', apply: () => {
+                const now = json(desk.get_string('wallpaper-looks'), {});
+                now[picture] = {...now[picture], ...file.look};
+                desk.set_string('wallpaper-looks', JSON.stringify(now));
+            }});
+    }
     return list;
 }
 
@@ -166,7 +188,8 @@ export async function apply(list, states, setAddon) {
         if (change.addon) {
             backup.addons[change.addon] = states[change.addon];
         } else if (change.schema) {
-            backup.keys.push([change.schema, change.key, schemaOf(change.schema).get_user_value(change.key)?.print(true) ?? null]);
+            for (const key of [change.key, ...change.also ?? []])
+                backup.keys.push([change.schema, key, schemaOf(change.schema).get_user_value(key)?.print(true) ?? null]);
         } else if (change.bar) {
             backup.bar = readText(barFile());
         } else if (change.wallpaper) {

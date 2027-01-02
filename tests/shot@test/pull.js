@@ -20,6 +20,9 @@ async function start({wait, note, shot}, style = 'venom', windows = {[FILES]: 1,
     const parasite = () => globalThis.__parasiteTest, part = () => parasite()?._parts.find(p => p.name === 'stretch');
     const [, pointer] = globalThis._shotTestDevices, now = () => GLib.get_monotonic_time();
     parasite()._settings.set_string('style', style);
+    const skin = GLib.getenv('SHOT_FACES');     // a look of the wallpaper
+    if (skin)
+        globalThis.__deskwidgetsTest.looks.setLook({skin});
     for (const [id, n] of Object.entries(windows)) {
         for (let i = 0; i < n; i++) {
             if (i)
@@ -138,21 +141,21 @@ function watched(it) {
             sheet = mine.sheet;
             made++;
         }
-        if (mine?.sheet && !sheets().some(each => each.visible && each.has_allocation()))
+        if (mine?.sheet && !mine.tile?.visible && !sheets().some(each => each.visible && each.has_allocation()))
             empty++;
         if (sheets().length > 2)
             bad.add(`${sheets().length} sheets`);
         if (!menu.visible || menu.menu.opacity < 24 || !mine?.sheet)
             return void (last = null);
         // at the edge of the screen the goo keeps 2 logical pixels off it
-        const s = mine.scale, monitor = mine.page.monitor, [x, y, w, h] = mine.pull.uniforms().panel.map(v => v * s), box = boxOf(menu.menu);
+        const s = mine.scale, monitor = mine.page.monitor, [x, y, w, h] = (mine.pull.place ?? mine.pull.uniforms().panel).map(v => v * s), box = boxOf(menu.menu);
         const over = Math.max(x + monitor.x - box[0], y + monitor.y - box[1], box[0] + box[2] - x - monitor.x - w, box[1] + box[3] - y - monitor.y - h);
         if (over > 5 && mine.pull.up)
             bad.add(`pictures ${Math.round(over)} pixels outside at ${mine.pull.t.toFixed(2)}`);
         const [fx, fy, fw, fh] = boxOf(mine.sheet.frame);
-        if (x + monitor.x < fx || y + monitor.y < fy || x + monitor.x + w > fx + fw || y + monitor.y + h > fy + fh)
+        if (mine.sheet.frame.visible && (x + monitor.x < fx || y + monitor.y < fy || x + monitor.x + w > fx + fw || y + monitor.y + h > fy + fh))
             bad.add('goo outside its sheet');
-        if (!mine.sheet.frame.visible)
+        if (!mine.sheet.frame.visible && !mine.tile?.visible)
             blank++;
         last = menu.menu.opacity;
     });

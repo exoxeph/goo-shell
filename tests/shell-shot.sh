@@ -2,6 +2,7 @@
 # Runs a throwaway headless GNOME Shell with this user's add-ons, skins and settings plus the test driver.
 # SHADERS=<folder> keeps what the graphics driver prepared for the next run, as a real desktop does.
 # SECOND=<width>x<height> puts a second screen to the right of the first.
+# SCALE=1 or 1.5: the same desktop, just as large, on a screen of 100% or 150% instead of the laptop's 200%.
 # usage: shell-shot.sh <output folder>      (needs: gnome-shell, dbus-run-session)
 set -euo pipefail
 OUT=$(realpath -m "$1"); mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/log.txt "$OUT"/shell.log
@@ -40,11 +41,15 @@ width=3840 height=2400
 case "${SHOT_SCENARIO:-}" in
     widget-views|widget-film) width=2400 height=1500 ;;
 esac
+if [ -n "${SCALE:-}" ]; then
+    read -r width height < <(awk -v s="$SCALE" -v w=$width -v h=$height 'BEGIN { print w / 2 * s, h / 2 * s }')
+    [[ $SCALE != *.* ]] || KEYFILE_SET="org/gnome/mutter:experimental-features=['scale-monitor-framebuffer'];${KEYFILE_SET:-}"
+fi
 second=
-[ -z "${SECOND:-}" ] || second="<logicalmonitor><x>$width</x><y>0</y><scale>2</scale><monitor><monitorspec><connector>Meta-1</connector><vendor>MetaVendor</vendor>
+[ -z "${SECOND:-}" ] || second="<logicalmonitor><x>$width</x><y>0</y><scale>${SCALE:-2}</scale><monitor><monitorspec><connector>Meta-1</connector><vendor>MetaVendor</vendor>
 <product>MetaVirtualMonitor</product><serial>0x01</serial></monitorspec><mode><width>${SECOND%x*}</width><height>${SECOND#*x}</height><rate>60.000</rate></mode></monitor></logicalmonitor>"
 cat > "$H/.config/monitors.xml" <<XML
-<monitors version="2"><configuration><logicalmonitor><x>0</x><y>0</y><scale>2</scale><primary>yes</primary>
+<monitors version="2"><configuration><logicalmonitor><x>0</x><y>0</y><scale>${SCALE:-2}</scale><primary>yes</primary>
 <monitor><monitorspec><connector>Meta-0</connector><vendor>MetaVendor</vendor><product>MetaVirtualMonitor</product><serial>0x00</serial></monitorspec>
 <mode><width>$width</width><height>$height</height><rate>60.000</rate></mode></monitor></logicalmonitor>$second</configuration></monitors>
 XML
@@ -62,7 +67,7 @@ case "${SHOT_SCENARIO:-}" in
   guidenew) KEYFILE_SET="$goo:first-run=true;$goo:cheatsheet-seen=false;$goo:seen-version='';${KEYFILE_SET:-}" ;;
   guidenews) KEYFILE_SET="$goo:seen-version='0.0.2';${KEYFILE_SET:-}"; EXTRA_UUIDS= DISABLE_UUIDS=goocat@local ;;     # as after an update: never had the cat
   sacs-edit|sacs-loose|sacs-other|sacs-first) GOO_PODS_DEBUG=1 EXTRA_UUIDS="${EXTRA_UUIDS:-} deskpods@local" ;;     # it says where its buttons are
-  sacs-*) EXTRA_UUIDS="${EXTRA_UUIDS:-} deskpods@local" ;;
+  look-l*|previews|sacs-*|dressed-desk-*|lite-looks|wet-looks) EXTRA_UUIDS="${EXTRA_UUIDS:-} deskpods@local" ;;
 esac
 EXTRA_UUIDS="${EXTRA_UUIDS:-}" DISABLE_UUIDS="${DISABLE_UUIDS:-}" KEYFILE_SET="${KEYFILE_SET:-}" python3 -I - "$H/.config/glib-2.0/settings/keyfile" <<'PY'
 import configparser, sys, ast
@@ -108,7 +113,7 @@ REAL_HOME="$HOME"
 if [[ "${SHOT_SCENARIO:-}" =~ ^(github|tools|clicks)$ ]]; then REAL_HOME="$H"; fi
 env -i HOME="$H" USER="$USER" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$T/run" \
     XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_DATA_DIRS=/usr/local/share:/usr/share \
-    GSETTINGS_BACKEND=keyfile REAL_HOME="$REAL_HOME" SHOT_OUT="$OUT" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" GOO_PODS_DEBUG="${GOO_PODS_DEBUG:-}" CARD_BOARD="${CARD_BOARD:-}" MESA_SHADER_CACHE_DIR="${SHADERS:-$H/.cache}" \
+    GSETTINGS_BACKEND=keyfile REAL_HOME="$REAL_HOME" SHOT_OUT="$OUT" SHOT_FACES="${SHOT_FACES:-}" SHOT_SCENARIO="${SHOT_SCENARIO:-lock}" GOO_PODS_DEBUG="${GOO_PODS_DEBUG:-}" CARD_BOARD="${CARD_BOARD:-}" WHO="${WHO:-}" JS_GC_PROFILE="${JS_GC_PROFILE:-10000}" MESA_SHADER_CACHE_DIR="${SHADERS:-$H/.cache}" \
     dbus-run-session -- timeout -k 5 ${SHOT_TIMEOUT:-180} gnome-shell --headless --wayland --no-x11 --mode=${SHOT_MODE:-zorin} \
     --virtual-monitor "${width}x${height}" ${SECOND:+--virtual-monitor "$SECOND"} > "$OUT/shell.log" 2>&1 || true
 # timeout can kill dbus-run-session and leave the shell running on the iGPU: make sure it is gone

@@ -40,3 +40,8 @@ test('how much can be seen', () => {
     assert.equal(shown(r, []), 1);
     assert.equal(shown(r, [{x: 0, y: 0, width: 50, height: 100}]), 0.5);
 });
+test('on a frame it stands on the line, and beside what has no edge', () => {
+    const frame = {...updates, top: 18}, bare = {...updates, bare: true};
+    assert.equal(seat(frame, {cards: [frame], room, unit}).y, seat(updates, {cards: [updates], room, unit}).y + 18);
+    assert.equal(seat(bare, {cards: [bare], room, unit}).on, 'floor');
+});

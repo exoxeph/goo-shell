@@ -63,7 +63,7 @@ export async function pethome({note, wait, shot}) {
     const wall = () => desk().room().walls.find(({id}) => id === c.desk.seat.id);
     const {seat} = c.desk;
     const w = wall();
-    check(seat.on !== 'top' || Math.abs(feet()[1] - w.y) < 12, `on top of ${seat.type} (${feet().map(Math.round)}, card ${[w.x, w.y].map(Math.round)})`);
+    check(seat.on !== 'top' || Math.abs(feet()[1] - w.y - w.top) < 12, `on top of ${seat.type} (${feet().map(Math.round)}, card ${[w.x, w.y + w.top].map(Math.round)})`);
     check(desk().room().walls.every(({id, x, y, width, height}) => id === seat.id || feet()[0] < x || feet()[0] > x + width || feet()[1] < y || feet()[1] - 60 > y + height), 'clear of the other cards');
     await wait(3000);
     await shot('deskcat-1-home');
@@ -201,14 +201,23 @@ export async function petout({note, wait, shot}) {
         await wait(2500);
         await shot('deskcat-5-invites');
         check(await until(() => !T._life._act.on, 140), 'and waits');
-        T._life._after('ignored', 1, () => {
-            T._life._borrowed = slot.card.toy;
-            slot.card.toy.take();
-        });
+        // meanwhile the wallpaper's look changed: another card, another ball
+        const toy = () => [...widgets.live.values()].find(({card}) => card?.toy)?.card.toy, old = slot.card.toy, {looks} = globalThis.__deskwidgetsTest;
+        for (const skin of ['stealth', 'original']) {
+            looks.setLook({skin});
+            await wait(1500);
+        }
+        check(await until(() => toy() && toy() !== old && T._life._toy(there.id) === toy()), 'a new look, a new ball');
+        // its card was gone for a moment: it may have gone where the hour wants it
+        T._life.is = {...T._life.is, what: 'play', place: there.id};
+        c.live(there, T._life._room);
+        T._life._stop('look');
+        await until(() => c.available && c.desk.seat?.id === there.id && c.perch.still);
+        T._life._after('ignored', 1, () => T._life._alone(there.id));
         check(await until(() => T._visit), 'nobody plays: it takes the ball itself');
         T._visit.guest.leave();
         T._visit._clock.start();
-        check(await until(() => c.available && !slot.card.toy.out), 'and puts it back');
+        check(await until(() => c.available && !toy().out), 'and puts it back');
         check(T._life._invite(there) && T._settings.get_string('invited').endsWith(' 2'), 'a second time');
         T._life._act.stop();
         check(!T._life._invite(there), 'but not a third');

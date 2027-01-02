@@ -143,6 +143,7 @@ export class Tools {
             'new-note': () => desk.newNote().catch(error => console.warn(`goo-shell: ${error.message}`)),
             'dashboard': () => widgets?.dashboard.toggle(),
             'wallpaper': () => widgets?.looks?.picker.open(),
+            'tidy': () => widgets?.widgets.order.tidy(),
             'clip-pause': () => this._pause(true),
             'clip-resume': () => this._pause(false),
             'dark': () => setDark(!isDark()),

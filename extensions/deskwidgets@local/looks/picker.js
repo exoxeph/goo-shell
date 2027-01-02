@@ -13,9 +13,13 @@ import {pour} from '../dashboard/motion.js';
 import {ink} from '../dashboard/tone.js';
 import {islandRect} from '../dashboard/growth.js';
 import {PRESETS} from './feel.js';
+import {LookRow} from './lookRow.js';
+import {OrderRow} from './orderRow.js';
 
 const center = Clutter.ActorAlign.CENTER;
-const PANEL = {width: 940, height: 262, gap: 10};
+// .lk-card in the stylesheet, without its border
+const THUMB = [128, 80];
+const PANEL = {width: 940, height: 310, row: 44, gap: 10};
 const FOLDER_NAMES = {'/usr/share/backgrounds': 'Zorin', '~/Pictures/Wallpapers': 'My pictures'};
 
 function button(text, style, fn) {
@@ -80,19 +84,23 @@ export class Picker {
     close() {
         if (!this.opened)
             return;
-        this.opened = false;
-        this.unwatch?.();
-        this.unwatch = null;
-        this.loading++;
-        this.input.clear();
-        this.signals.clear();
-        const grab = this.grab;
-        this.grab = null;
-        if (grab)
-            Main.popModal(grab);
+        this._letGo();
         const overlay = this.overlay;
         pour(this, this.page, false, () => overlay?.destroy());
         this.overlay = this.page = null;
+    }
+
+    _letGo() {
+        this.opened = false;
+        this.loading++;
+        this.unwatch?.();
+        this.unwatch = null;
+        this.input.clear();
+        this.signals.clear();
+        const {grab} = this;
+        this.grab = null;
+        if (grab)
+            Main.popModal(grab);
     }
 
     // ---- building ----
@@ -120,9 +128,10 @@ export class Picker {
         const width = Math.min(monitor.width - 80 * s, PANEL.width * s);
         const left = monitor.x + (monitor.width - width) / 2;
         const top = Math.max(monitor.y, anchor[3]) + PANEL.gap * s;
-        const rect = [left, top, left + width, top + PANEL.height * s];
+        const {order} = this.looks, ordered = !!order?.useful;
+        const height = (PANEL.height + (ordered ? PANEL.row : 0)) * s, rect = [left, top, left + width, top + height];
         const content = new St.BoxLayout({...VERTICAL, style_class: 'lk-panel', reactive: true,
-            x: rect[0] - monitor.x, y: rect[1] - monitor.y, width, height: PANEL.height * s, opacity: 0});
+            x: rect[0] - monitor.x, y: rect[1] - monitor.y, width, height, opacity: 0});
         actor.add_child(content);
         this.page = {
             monitor, actor, wall, box: content,
@@ -183,8 +192,10 @@ export class Picker {
             feel.add_child(this.barChip);
         }
 
+        this.lookRow = new LookRow(this.looks, fn => this.guard(fn));
+        this.orderRow = ordered ? new OrderRow(order, fn => this.guard(fn), () => this.paint()) : null;
         const hint = new St.Label({text: '← →  browse   ·   Enter  apply   ·   Esc  close', style_class: 'lk-hint'});
-        for (const child of [tabs, scroller, feel, hint])
+        for (const child of [tabs, scroller, feel, this.lookRow.actor, this.orderRow?.actor, hint].filter(Boolean))
             content.add_child(child);
     }
 
@@ -242,7 +253,7 @@ export class Picker {
         corner.add_child(line);
         const inside = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
         // this wallpaper's widgets, drawn small over its preview
-        const widgets = new St.Widget({layout_manager: new Clutter.FixedLayout()});
+        const widgets = new St.Widget({layout_manager: new Clutter.FixedLayout(), x_expand: true, y_expand: true});
         inside.add_child(image);
         inside.add_child(widgets);
         inside.add_child(corner);
@@ -276,14 +287,15 @@ export class Picker {
 
     widgetsOn(card) {
         const boxes = this.looks.outline?.(card.path) ?? [];
-        const drawn = JSON.stringify(boxes);
+        const {skin} = this.looks.lookFor(card.path);
+        const drawn = JSON.stringify([skin, boxes]);
         if (card.drawn === drawn)
             return;
         card.drawn = drawn;
-        const [width, height] = [122 * this.scale, 74 * this.scale];
+        const [width, height] = THUMB.map(side => side * this.scale);
         card.widgets.destroy_all_children();
         for (const [x, y, w, h] of boxes) {
-            card.widgets.add_child(new St.Widget({style_class: 'lk-widget', x: Math.round(x * width),
+            card.widgets.add_child(new St.Widget({style_class: `lk-widget lk-${skin}`, x: Math.round(x * width),
                 y: Math.round(y * height), width: Math.max(3, Math.round(w * width)),
                 height: Math.max(3, Math.round(h * height))}));
         }
@@ -331,6 +343,8 @@ export class Picker {
         this.auto.style = feel === 'auto' ? filled : '';
         for (const swatch of this.swatches)
             swatch.style = `background-color: ${swatch._color};` + (feel === swatch._color ? ink(' border-color: white;') : '');
+        this.lookRow.paint(filled);
+        this.orderRow?.paint(filled);
         const bar = barStyles();
         if (bar)
             this.barChip.label = bar.styles.find(([id]) => id === bar.mode)?.[1] ?? bar.mode;
@@ -389,17 +403,9 @@ export class Picker {
     }
 
     destroy() {
-        this.loading++;
-        this.unwatch?.();
-        this.input.clear();
-        this.signals.clear();
-        const grab = this.grab;
-        this.grab = null;
-        if (grab)
-            Main.popModal(grab);
+        this._letGo();
         this.page?.stop?.();
         this.overlay?.destroy();
         this.overlay = this.page = null;
-        this.opened = false;
     }
 }

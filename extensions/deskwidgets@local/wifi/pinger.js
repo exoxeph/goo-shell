@@ -61,7 +61,8 @@ export class Sampler {
         if (!/^[a-z0-9:][a-z0-9.:-]{0,252}$/i.test(host))
             return undefined;
         const launcher = new Gio.SubprocessLauncher({
-            flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
+            // without INHERIT_FDS GLib copies the whole desktop for each ping: 25 ms and more in which nothing moves
+            flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS,
         });
         launcher.setenv('LC_ALL', 'C', true);
         let job;

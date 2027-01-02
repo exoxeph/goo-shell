@@ -2,9 +2,9 @@
 // Something for the cat, standing on the desktop itself, without a card around it. A piece is a picture of 176 by `high` css
 // pixels, the place in it where the cat sits, and what of it is in front of the cat then. It is furniture without a cat as well.
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {VERTICAL} from '../box.js';
+import {dressed, whileSeen} from './dressed.js';
 
 const WIDE = 176, EDGE = 2, AIR = 8;        // css px: the picture, the card's border and its padding (stylesheet.css)
 
@@ -35,7 +35,10 @@ const channels = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)
 
 /** `back(cr, state)` and `front(cr, state)` draw it; state: {color, sat (the pose it is sat on in, or false), used}.
  *  `often`: minutes after which it looks different by itself. */
-export function furniture({preview, width}, {high, spot: [sx, sy], back, front = null, often = 0}) {
+export function furniture(context, {high, spot: [sx, sy], back, front = null, often = 0}) {
+    if (context.face)
+        return dressed(context, often);
+    const {preview, width} = context;
     const actor = new St.BoxLayout({...VERTICAL, reactive: true, style_class: 'dw-card dw-furniture'});
     const state = {color: [0.87, 0.47, 0.42], sat: false, used: false};
     const scale = () => St.ThemeContext.get_for_stage(global.stage).scale_factor;
@@ -54,30 +57,17 @@ export function furniture({preview, width}, {high, spot: [sx, sy], back, front =
         front?.(cr, now);
     });
     actor.add_child(area);
-    let timer = 0, gone = false;
-    const stop = () => {
-        if (timer)
-            GLib.source_remove(timer);
-        timer = 0;
-    };
+    let gone = false;
+    const setActive = whileSeen(preview ? 0 : often, () => area.queue_repaint());
     return {
         actor, width,
         setAccent(color) {
             state.color = channels(color);
             area.queue_repaint();
         },
-        setActive(active) {
-            stop();
-            area.queue_repaint();
-            if (active && often && !preview) {
-                timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, often * 60, () => {
-                    area.queue_repaint();
-                    return GLib.SOURCE_CONTINUE;
-                });
-            }
-        },
+        setActive,
         destroy() {
-            stop();
+            setActive(false);
             gone = true;
             actor.destroy();
         },

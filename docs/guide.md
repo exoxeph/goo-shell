@@ -35,7 +35,7 @@ There are four layouts for the top bar:
 - **Spread** puts the icons at the edges.
 - **Grouped** gathers them round the island.
 - **One island** turns the whole bar into one capsule.
-- **Bezel** gives the screen a black frame that the island drops out of.
+- **Bezel** gives the screen a black frame that the island drops out of. When a window needs that space, the island melts into the frame; it comes back down when the space is free.
 
 Pick one from the four pictures in the grid button's menu. Each change animates into place.
 
@@ -56,6 +56,15 @@ add your own folders in the settings.
 - **Each wallpaper keeps its own look:** a colour pinned or a bar style chosen while a wallpaper is on screen belongs
   to that wallpaper, and comes back with it. Wallpapers you haven't customised use their picture's colour and your
   default bar style.
+- **And its own Look.** The Look row in the picker changes the widgets, the desk pods and the taskbar for the wallpaper
+  on screen, in Lite and in Venom alike:
+  - **Original**: black goo, as it always was. Every wallpaper has it until you choose another.
+  - **Stealth**: matte, nearly black cards with thin edges.
+  - **Smoke**: dark glass that lets the wallpaper through.
+  - **Terminal**: thin frames with a name tag and typewriter letters. The taskbar calls your apps by name.
+- Beside it you choose whether that wallpaper has pods and, except in Original, on which edge; and **Quiet icons**,
+  taskbar icons in grey that get their colour back under the pointer.
+- **Arrange** puts your widgets in order in one go, **Undo** takes that back, and **Tidy away** hides them for now.
 - **And its own widgets.** The cards you add, move or remove while a wallpaper is on screen come back with it. Small
   boxes on each picture in the picker show where they sit. To keep one set on every wallpaper, press **Same widgets
   everywhere** in the picker.
@@ -136,7 +145,9 @@ right-click the board button. Each card comes in two or three sizes, and you can
 | Sticky note | One of your notes |
 | Yarn | A ball to throw about the desktop. Your widgets are the walls |
 | Bed, box, window, scratching post, food bowl | Furniture for [the cat](#the-cat--goocat) |
+| Focus | Twenty-five minutes of work, counted down. It goes on over a lock or a restart |
 | GitHub | Reviews waiting for you and failed builds |
+| Only on this laptop | Projects with files not committed or commits not uploaded, also in other branches. A click opens the project. Needs no sign-in |
 | System | CPU, memory, battery and temperature |
 | Wi-Fi | The Wi-Fi doctor above |
 | Updates | The Updates card above |

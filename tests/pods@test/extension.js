@@ -6,7 +6,8 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {layout, capacity} from './folds.js';
+import * as folds from './folds.js';
+import * as slim from './slim-shape.js';
 import {append} from './log.js';
 
 const wait = ms => new Promise(resolve => GLib.timeout_add(0, ms, () => {
@@ -15,6 +16,9 @@ const wait = ms => new Promise(resolve => GLib.timeout_add(0, ms, () => {
 }));
 const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
 const out = GLib.getenv('SHOT_OUT');
+const [look, side] = (GLib.getenv('PODS_LOOK') ?? '').split(','), shape = slim.SHAPES[look], right = side === 'right';
+const layout = (height, n, offset = 0, open = -1) => shape ? slim.layout(shape, height, n, offset).rows : folds.layout(height, n, offset, open);
+const capacity = (height, n) => shape ? slim.capacity(shape, height, n) : folds.capacity(height, n);
 const log = out + '/log.txt';
 const check = (ok, name) => append(log, (ok ? 'PASS ' : 'FAIL ') + name);
 
@@ -119,7 +123,7 @@ export default class Driver extends Extension {
         const height = a.height / k;
         const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
         check(win.get_window_type() === Meta.WindowType.DESKTOP && win.is_skip_taskbar() &&
-            a.x === area.x && a.y === area.y && a.height === area.height, 'desktop-type');
+            (right ? a.x + a.width === area.x + area.width : a.x === area.x) && a.y === area.y && a.height === area.height, 'desktop-type');
         append(log, `scale ${k} window ${a.width}x${a.height}`);
         const home = GLib.get_home_dir();
         const config = () => JSON.parse(read(GLib.get_user_config_dir() + '/goo-shell/pods.json')).pods;
@@ -159,7 +163,7 @@ export default class Driver extends Extension {
             await wait(850);
         }
         const rows = (n, offset = 0, open = -1) => layout(height, n, offset, open);
-        const at = r => [a.x + 16 * k, a.y + r.y * k];
+        const at = r => [right ? a.x + a.width - 16 * k : a.x + 16 * k, a.y + r.y * k];
         const desktop = at(rows(3)[0]);
         if (GLib.getenv('PODS_FILM')) { // stills of one pod opening, at growing delays
             for (const t of [0, 40, 100, 180, 300, 800]) {
@@ -186,6 +190,64 @@ export default class Driver extends Extension {
         move([800 * k, 620 * k]);
         await wait(700);
         await shot('closed');
+        if (GLib.getenv('PODS_WEAR')) {     // another look while something is going on
+            const text = () => read(out + '/shell.log'), width = () => win.get_frame_rect().width / k, wide = id => slim.across(slim.SHAPES[id]);
+            const place = (id, i, end = 'left') => [end === 'right' ? area.x + area.width - 16 * k : a.x + 16 * k, a.y + slim.layout(slim.SHAPES[id], height, 3, 0).rows[i].y * k];
+            const count = () => text().split('PODS open desktop').length;
+            await click(desktop);
+            await wait(900);
+            globalThis._wear({skin: 'terminal'});
+            await wait(1200);
+            check(width() === wide('terminal'), `another look with a pod open: ${width()} wide`);
+            await shot('wear-terminal');
+            await click(place('terminal', 0));
+            await wait(900);
+            await shot('wear-terminal-open');
+            const first = slim.beside(slim.SHAPES.terminal, height, slim.layout(slim.SHAPES.terminal, height, 3, 0).rows[0].y);
+            move([a.x + (first.x + 58) * k, a.y + (first.y + 72) * k]);
+            await wait(150);
+            button(Clutter.ButtonState.PRESSED);
+            for (let i = 0; i < 12; i++) {
+                move([a.x + (first.x + 58 + 20 * i) * k, a.y + (first.y + 72 + 8 * i) * k]);
+                await wait(25);
+            }
+            globalThis._wear({skin: 'stealth'});
+            await wait(700);
+            check(width() === wide('terminal'), 'it waits for a file that is dragged');
+            const b = peer.get_frame_rect(), had = (read(log).match(/received/g) ?? []).length;
+            for (let i = 0; i <= 12; i++) {
+                move([b.x + b.width / 2 - 5 + i, b.y + b.height / 2]);
+                await wait(25);
+            }
+            button(Clutter.ButtonState.RELEASED);
+            await wait(1800);
+            check((read(log).match(/received/g) ?? []).length === had + 1 && width() === wide('stealth'), `the file arrives, then it changes: ${width()} wide`);
+            globalThis._wear({skin: 'stealth', side: 'right'});
+            await wait(1200);
+            const r = win.get_frame_rect();
+            check(r.x + r.width === area.x + area.width, 'at the right');
+            let was = count();
+            await click(place('stealth', 0, 'right'));
+            await wait(1000);
+            check(count() === was + 1, 'and opens there');
+            await shot('wear-right');
+            await click([700 * k, 600 * k]);
+            await wait(800);
+            globalThis._wear({skin: 'stealth', pods: false});
+            await wait(1200);
+            was = count();
+            await click(place('stealth', 0));
+            await wait(800);
+            check(count() === was, 'hidden: nothing there takes the click');
+            await shot('wear-off');
+            globalThis._wear({});
+            await wait(1200);
+            await click(desktop);
+            await wait(900);
+            check(count() === was + 1 && width() === 460, 'Original again');
+            await shot('wear-original');
+            return;
+        }
         const samples = () => read(out + '/shell.log').match(/PODS frames \d+ snapshots \d+/g) || [];
         const before = samples();
         await wait(1700);
@@ -207,7 +269,9 @@ export default class Driver extends Extension {
 
         const b = peer.get_frame_rect();
         const center = [b.x + b.width / 2, b.y + b.height / 2];
-        await drag([a.x + 64 * k, a.y + (rows(3, 0, 0)[0].y - 25) * k], center);
+        const first = rows(3, 0, 0)[0], box = shape && slim.beside(shape, height, first.y);
+        const tile = box ? [(right ? 0 : box.x) + 58, box.y + (look === 'terminal' ? 72 : 118)] : [64, first.y - 25];
+        await drag(tile.map((v, i) => [a.x, a.y][i] + v * k), center);
         check(read(log).includes('received ' + home + '/Desktop/'), 'drag-out');
         await click(center);
         await wait(1350);
@@ -226,24 +290,25 @@ export default class Driver extends Extension {
         check(p?.kind === 'collection' && p.items.includes(uri('notes.txt')) &&
             p.items.includes(uri('other file.txt')), 'collection-drop');
 
-        for (let n = 4; n < 15; n++) {
+        const many = Math.max(15, capacity(height, 99) + 2);
+        for (let n = 4; n < many; n++) {
             const offset = n - capacity(height, n);
             await drag(center, at(rows(n, offset).at(-1)));
             if (config().length !== n + 1) throw Error('drop onto + at ' + n);
         }
         this.peer.force_exit();
         this.peer = null;
-        const last = 15 - capacity(height, 15);
+        const last = many - capacity(height, many);
         move([720 * k, 600 * k]);
         await wait(850);
-        check(config().length === 15 && last > 0, 'folded');
+        check(config().length === many && last > 0, 'folded');
         await shot('folded');
         const start = read(out + '/shell.log').length;
-        await click(at(rows(15, last).find(r => r.i === last - 1)));
+        await click(at(rows(many, last).find(r => r.i === last - 1)));
         await wait(1250);
         check(read(out + '/shell.log').slice(start).includes('PODS offset ' + (last - 1) + '\n'), 'scrolled');
         await shot('scrolled');
-        await click(at(rows(15, last - 1).at(-1)));
+        await click(at(rows(many, last - 1).at(-1)));
         await wait(1300);
         await shot('create-menu');
         keyboard.notify_keyval(now(), Clutter.KEY_Escape, Clutter.KeyState.PRESSED);

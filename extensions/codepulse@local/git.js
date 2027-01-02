@@ -90,9 +90,10 @@ export class Git {
         };
         try {
             const launcher = new Gio.SubprocessLauncher({
-                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE | Gio.SubprocessFlags.STDIN_PIPE,
+                // INHERIT_FDS, and -C below for a folder: without them GLib copies the whole desktop for each git, 25 ms and more
+                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE | Gio.SubprocessFlags.STDIN_PIPE |
+                    Gio.SubprocessFlags.INHERIT_FDS,
             });
-            launcher.set_cwd(job.cwd);
             // never take the index lock for a status refresh, never ask for a password
             launcher.setenv('GIT_OPTIONAL_LOCKS', '0', true);
             launcher.setenv('GIT_TERMINAL_PROMPT', '0', true);
@@ -105,7 +106,9 @@ export class Git {
                 launcher.setenv('GIT_ASKPASS', '/bin/true', true);
                 launcher.setenv('SSH_ASKPASS', '/bin/true', true);
             }
-            job.proc = launcher.spawnv(['git', '--no-pager', '-c', 'core.quotepath=off', '-c', 'color.ui=never', ...job.args]);
+            // it must leave nothing running in the background: that would keep our files open
+            job.proc = launcher.spawnv(['git', '-C', job.cwd, '--no-pager', '-c', 'core.quotepath=off', '-c', 'color.ui=never',
+                '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', ...job.args]);
             job.timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, job.timeout, () => {
                 job.timer = 0;
                 try {

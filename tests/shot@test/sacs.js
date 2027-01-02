@@ -543,6 +543,8 @@ const cost = style => async test => {
 };
 
 export async function sacs(name, test) {
+    if (name === 'slim')
+        return (await import('./sacs-slim.js')).slim(test);
     if (['edit', 'loose', 'other', 'first'].includes(name))
         return (await import('./sacs-edit.js'))[name](test);
     await {look, edge, free, files, midway, cost: cost('venom'), 'cost-lite': cost('lite')}[name](test);

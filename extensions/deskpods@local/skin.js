@@ -8,15 +8,15 @@ import Pango from 'gi://Pango';
 import {flipped, flippedSheet} from './flip.js';
 import {outline, web, region, thread, threadRegion, sag} from './outline.js';
 
-function color(hex) {
+export function color(hex) {
     const rgba = new Gdk.RGBA();
     rgba.parse(hex);
     return rgba;
 }
-const rect = (x, y, w, h) => new Graphene.Rect().init(x, y, w, h);
+export const rect = (x, y, w, h) => new Graphene.Rect().init(x, y, w, h);
 
-export function style(win, accent, light) {
-    const css = new Gtk.CssProvider();
+/** Original's stylesheet. */
+export function original(accent, light) {
     const sheet = `
         window.pods { background: transparent; box-shadow: none; border: none; }
         .pods { color: white; font-size: 13px; }
@@ -47,9 +47,39 @@ export function style(win, accent, light) {
         .pods button.quiet:hover { opacity: 1; }
         .pods entry:focus { box-shadow: inset 0 0 0 1px ${accent}; }
     `;
-    css.load_from_data(light ? flippedSheet(sheet) : sheet, -1);
-    Gtk.StyleContext.add_provider_for_display(win.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-    win.add_css_class('pods');
+    return light ? flippedSheet(sheet) : sheet;
+}
+
+/** Everything in the program looks like `sheet` says. Returns what ends that. */
+export function style(display, sheet) {
+    const css = new Gtk.CssProvider();
+    css.load_from_data(sheet, -1);
+    Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+    return () => Gtk.StyleContext.remove_provider_for_display(display, css);
+}
+
+/** Text to draw in `widget`, at most `lines` of `width`. */
+export function words(widget, value, size, width, {lines = 1, bold = false, family = 'Sans', left = false} = {}) {
+    const layout = widget.create_pango_layout(String(value));
+    layout.set_font_description(Pango.FontDescription.from_string(`${family} ${bold ? 'Bold ' : ''}${size}px`));
+    layout.set_width(Math.floor(width) * Pango.SCALE);
+    layout.set_height(-lines);
+    layout.set_wrap(Pango.WrapMode.WORD_CHAR);
+    layout.set_alignment(left ? Pango.Alignment.LEFT : Pango.Alignment.CENTER);
+    layout.set_ellipsize(Pango.EllipsizeMode.END);
+    return layout;
+}
+
+/** The small picture of what a pod without a name has in it. */
+export function glyph(widget, s, kind, x, y, ink) {
+    const icon = Gtk.IconTheme.get_for_display(widget.get_display()).lookup_icon(
+        {apps: 'view-app-grid-symbolic', folders: 'folder-symbolic', pictures: 'image-x-generic-symbolic',
+            documents: 'x-office-document-symbolic'}[kind] ?? 'text-x-generic-symbolic',
+        null, 13, widget.get_scale_factor(), Gtk.TextDirection.NONE, Gtk.IconLookupFlags.FORCE_SYMBOLIC);
+    s.save();
+    s.translate(new Graphene.Point({x: Math.round(x), y: Math.round(y)}));
+    icon.snapshot_symbolic(s, 13, 13, [ink]);
+    s.restore();
 }
 
 function fill(snapshot, path, ink) {
@@ -82,8 +112,9 @@ const blob = (x, y, r) => [[x - r, y], [x - r, y - 1.33 * r, x + r, y - 1.33 * r
     [x + r, y + 1.33 * r, x - r, y + 1.33 * r, x - r, y]];
 
 export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
-    update(rows, height, alpha) {
-        this.rows = rows;
+    update(rows, height, alpha, off) {
+        this.rows = off ? [] : rows;
+        this.off = off;
         this.alpha = alpha;
         const shapes = [], threads = [];
         let prev;
@@ -112,8 +143,9 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
         this.shapes = shapes;
         this.threads = threads;
         const input = new Cairo.Region();
-        for (const run of region(height, shapes)) input.unionRectangle(run);
-        for (const path of threads)
+        if (!off)
+            for (const run of region(height, shapes)) input.unionRectangle(run);
+        for (const path of off ? [] : threads)
             for (const run of threadRegion(path)) input.unionRectangle(run);
         this.input = input;
         this.apply();
@@ -125,6 +157,8 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
     }
 
     vfunc_snapshot(s) {
+        // a window that draws nothing keeps its last picture
+        if (this.off) return s.append_color(new Gdk.RGBA(), rect(0, 0, 460, this.get_height()));
         if (!this.rows) return;
         this.frames = (this.frames ?? 0) + 1;
         if (this.alpha < 1) s.push_opacity(this.alpha);
@@ -147,7 +181,7 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
         // every label sits in the same column, whatever shape the head around it has
         const column = r.naming ? r.w - 12 : Math.min(r.w - 4, 52);
         const text = (value, size, y, ink, bold = false, lines = 1) => {
-            const layout = this.words(value, size, column, lines, bold);
+            const layout = words(this, value, size, column, {lines, bold});
             const height = layout.get_pixel_size()[1];
             s.save();
             // one line is centred on y; more lines hang from where the first one would be
@@ -163,38 +197,15 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
                 r.hot || r.pulse ? this.accent : this.text, true);
             if (r.w >= 40 && r.name) text(r.name, 9, middle + 9, this.dim, false, r.naming ? 3 : 2);
             // unnamed: a small picture of what is inside tells the pods apart
-            else if (r.w >= 40 && r.takes) this.glyph(s, r.takes, (column - 13) / 2 + 2, middle + 4);
+            else if (r.w >= 40 && r.takes) glyph(this, s, r.takes, (column - 13) / 2 + 2, middle + 4, this.dim);
         }
-    }
-
-    words(value, size, width, lines, bold = false) {
-        const layout = this.create_pango_layout(String(value));
-        layout.set_font_description(Pango.FontDescription.from_string(
-            'Sans ' + (bold ? 'Bold ' : '') + size + 'px'));
-        layout.set_width(Math.floor(width) * Pango.SCALE);
-        layout.set_height(-lines);
-        layout.set_wrap(Pango.WrapMode.WORD_CHAR);
-        layout.set_alignment(Pango.Alignment.CENTER);
-        layout.set_ellipsize(Pango.EllipsizeMode.END);
-        return layout;
     }
 
     // how wide a hovered pod must be to show this name whole; 0 if it already does
     roomFor(name) {
-        if (!name || !this.words(name, 9, 52, 2).is_ellipsized()) return 0;
-        const one = this.words(name, 9, 1000, 1).get_pixel_size()[0];
+        if (!name || !words(this, name, 9, 52, {lines: 2}).is_ellipsized()) return 0;
+        const one = words(this, name, 9, 1000).get_pixel_size()[0];
         return Math.min(200, Math.max(96, one + 20));
-    }
-
-    glyph(s, kind, x, y) {
-        const icon = Gtk.IconTheme.get_for_display(this.get_display()).lookup_icon(
-            {apps: 'view-app-grid-symbolic', folders: 'folder-symbolic', pictures: 'image-x-generic-symbolic',
-                documents: 'x-office-document-symbolic'}[kind] ?? 'text-x-generic-symbolic',
-            null, 13, this.get_scale_factor(), Gtk.TextDirection.NONE, Gtk.IconLookupFlags.FORCE_SYMBOLIC);
-        s.save();
-        s.translate(new Graphene.Point({x: Math.round(x), y: Math.round(y)}));
-        icon.snapshot_symbolic(s, 13, 13, [this.dim]);
-        s.restore();
     }
 
     // like the sheet above: written for black goo, turned over for white
@@ -204,6 +215,9 @@ export const Skin = GObject.registerClass(class Skin extends Gtk.Widget {
         this.text = tone('#fff');
         this.dim = tone('#b4b4b9');
         this.accent = tone(accent);
+        /** What Venom's pods look like, each a window of its own. */
+        this.card = {body: this.goo, edge: null, round: 18};
+        return this;
     }
 });
 

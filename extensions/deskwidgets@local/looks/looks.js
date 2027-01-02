@@ -2,7 +2,7 @@
 // Wallpaper and feel: what the picker (opened from Isle and the grid menu) and Isle Home's card use. Changing the wallpaper
 // floods it out of the island. Each wallpaper keeps its own feel (accent colour: its picture's, or one pinned for it) and
 // its own bar style; a wallpaper never given one gets its picture's colour and the default bar style (the one in use
-// before any wallpaper had its own).
+// before any wallpaper had its own). How its widgets, pods and taskbar look is its own as well (skins.js, dress.js).
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -14,6 +14,9 @@ import {applyFeel, valid} from './feel.js';
 import {WaveTransition} from './wave.js';
 import {OpenBarPalette} from './openbar.js';
 import {Picker, barStyles} from './picker.js';
+import {Dress} from './dress.js';
+import {Glass} from './glass.js';
+import {accepted, chosen} from './skins.js';
 
 const BACKGROUND = 'org.gnome.desktop.background';
 const BAR_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'barstyle']);
@@ -57,6 +60,8 @@ export class Looks {
             this._store();
         }
         this._used();
+        this.dress = new Dress(this);
+        this.glass = new Glass(this);
         // a bar style chosen anywhere (the picker, the grid menu) belongs to the wallpaper on screen
         this.bar = readBar();
         this.barMonitor = Gio.File.new_for_path(BAR_FILE).monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -88,7 +93,7 @@ export class Looks {
         this.settings.set_string('wallpaper-looks', JSON.stringify(this.saved));
     }
 
-    /** Saves `patch` ({feel} or {bar}) as part of `path`'s own look. */
+    /** Saves `patch` ({feel}, {bar} or what skins.js has) as part of `path`'s own look. */
     remember(path, patch) {
         if (!path)
             return;
@@ -96,12 +101,13 @@ export class Looks {
         this._store();
     }
 
-    /** What `path` should look like: {feel: 'auto' or a colour, bar: a style or null (leave it)}. */
+    /** What `path` should look like: {feel: 'auto' or a colour, bar: a style or null (leave it), and what skins.js has}. */
     lookFor(path) {
         const own = (path && this.saved[path]) || {};
         return {
             feel: valid(own.feel) ? own.feel.toLowerCase() : 'auto',
             bar: own.bar ?? this.saved.default?.bar ?? null,
+            ...chosen(own),
         };
     }
 
@@ -141,6 +147,16 @@ export class Looks {
     /** The current wallpaper's feel: 'auto' (its picture's colour) or the colour pinned for it. */
     get feel() {
         return this.lookFor(this.current).feel;
+    }
+
+    /** {skin, pods, side, quiet} of the current wallpaper. */
+    get chosen() {
+        return chosen(this.saved[this.current] ?? {});
+    }
+
+    /** Gives the current wallpaper what of `patch` ({skin, pods, side, quiet}) makes sense. */
+    setLook(patch) {
+        this.remember(this.current, accepted(patch));
     }
 
     /** Calls `fn()` whenever the wallpaper or the feel changes; returns a function that stops it. */
@@ -220,6 +236,8 @@ export class Looks {
     }
 
     destroy() {
+        this.glass.destroy();
+        this.dress.destroy();
         this.openBar.destroy();
         Main.wm.removeKeybinding('looks-toggle');
         this.cancel.cancel();

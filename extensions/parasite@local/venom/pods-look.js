@@ -3,9 +3,9 @@
 import {shaderEffect} from '../shader.js';
 import {BOX, FLESH, LAID, strands} from './flesh.js';
 import {NOISE, POINT, f, never} from './look.js';
-import {OUT} from './pods.js';
+import {OUT, Run} from './pods.js';
+import {FULL} from './web.js';
 
-export const ROUND = 18;        // a pod's corners
 export const MOST = 14;         // threads at once
 const BAND = 0.26;
 
@@ -26,7 +26,7 @@ const WAY = `
 `;
 const DRY = (OUT - 0.86 - 0.16) / BAND;     // everywhere by the end
 
-export const Flow = shaderEffect('VenomFlow', SHARED, `
+const Flow = shaderEffect('VenomFlow', SHARED, `
     vec2 p = ${POINT}, thread = vec2(0.0);
     vec3 goo = flow(p);${LAID}`, `${FLESH}${WAY}
     vec3 flow(vec2 p) {
@@ -40,10 +40,14 @@ export const Flow = shaderEffect('VenomFlow', SHARED, `
     }
 `, never);
 
-export const Bare = shaderEffect('VenomBare', SHARED, `
+const Bare = shaderEffect('VenomBare', SHARED, `
     vec2 p = ${POINT};
     cogl_color_out *= smoothstep(1.0, 1.06, way(p).x) * clamp(inside(p) * place.w + 0.5, 0.0, 1.0);
 `, `${NOISE}${BOX}${WAY}`, never);
+
+/** How a pod's goo is drawn: the height picture, what shows of the pod, what those need, and how it runs. */
+export const FLOWS = {Run, Height: Flow, Shown: Bare, uniforms: ({box: [x, y, w, h], from: [fx, fy], front, far, seed, calm}, round) => ({
+    both: {pane: [w, h, round, seed], run: [front, fx - x - w / 2, fy - y, far]}, goo: {}, shown: {}, time: [1.2 + (FULL - 1.2) * calm, seed, 0, 0]})};
 
 // count: how many threads there are; room: the box they must not leave; spots: where they hold, the pod is wet: where, how far
 // around, how much

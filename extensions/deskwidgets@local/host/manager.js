@@ -8,8 +8,13 @@ import {Signals} from '../signals.js';
 import {readPositions} from '../positions.js';
 import {discover, describe, widths} from './catalog.js';
 import {textCard} from './text.js';
-import {switchSet, unchanged} from './sets.js';
+import {settle, unchanged} from './sets.js';
+import {ORIGINAL} from '../looks/skins.js';
+import {DEFAULT_ACCENT} from '../looks/library.js';
+import {sizeOf} from './sizes.js';
+import {Kit, wear} from './kit.js';
 import {Gallery} from './gallery.js';
+import {Order} from './order.js';
 
 // GJS caches ESM by URI for the session. Never claim a changed file is the loaded version.
 const loaded = new Map();
@@ -44,6 +49,7 @@ export class Widgets {
                 this.items.set(item.id, item);
         }
         this.gallery = new Gallery(this);
+        this.order = new Order(this);
         this.sharing = !!extension.dashboard.sharing;
         extension.dashboard.onWidgetSharing = value => {
             this.sharing = value;
@@ -99,6 +105,7 @@ export class Widgets {
             this.queueSwitch();
         });
         this.signals.on(preferences, 'changed::widgets-everywhere', () => this.queueSwitch());
+        extension.looks.glass.changed = () => this.live.forEach(slot => slot.outer?.repaint?.());
         this.updateAccent();
     }
 
@@ -109,8 +116,7 @@ export class Widgets {
             return;
         this.accent = accent;
         for (const slot of this.live.values()) {
-            if (this.catalog.get(slot.item.type)?.builtin)
-                slot.card?.setAccent?.(accent);
+            slot.outer?.setAccent?.(accent);
         }
     }
 
@@ -140,15 +146,17 @@ export class Widgets {
     /** The set on screen, as it would be stored. */
     snapshot() {
         const prefs = this.preferences;
-        const saved = readPositions(prefs.get_string('positions'));
         const list = this.complete(readPositions(prefs.get_string('widget-state')).items);
-        const positions = Object.fromEntries(list.filter(i => saved[i.id]).map(i => [i.id, saved[i.id]]));
+        const theirs = saved => Object.fromEntries(list.filter(i => saved[i.id]).map(i => [i.id, saved[i.id]]));
+        const positions = theirs(readPositions(prefs.get_string('positions'))), skin = prefs.get_string('widgets-skin');
+        const places = Object.fromEntries(Object.entries(readPositions(prefs.get_string('widgets-places'))).map(([id, saved]) => [id, theirs(saved)]));
         const owner = prefs.get_string('widgets-owner');
         // before the cards exist, the outline stored last time is still the right one
         const drawn = this.ready ? this.grid.outline() : [];
         const boxes = this.ready && !this.building && drawn.length === this.live.size ? drawn : this.sets()[owner]?.boxes ?? [];
         return {items: list, positions, wifi: prefs.get_boolean('wifi-enabled'),
-            updates: prefs.get_boolean('updates-enabled'), boxes};
+            updates: prefs.get_boolean('updates-enabled'), boxes, ...skin !== ORIGINAL && {skin},
+            ...Object.keys(places).length && {places}};
     }
 
     /** `items` with Wi-Fi and Updates in it: a card only ever switched on by its setting is not saved there yet. */
@@ -169,10 +177,11 @@ export class Widgets {
         return this.sets()[path]?.boxes ?? [];
     }
 
-    /** Makes the set on screen the one belonging to the wallpaper now showing. */
+    /** Makes the set on screen the one belonging to the wallpaper now showing, in its look. */
     reconcile() {
         const prefs = this.preferences;
-        const plan = () => switchSet({owner: prefs.get_string('widgets-owner'), target: this.extension.looks.current,
+        const {looks} = this.extension;
+        const plan = () => settle({owner: prefs.get_string('widgets-owner'), target: looks.current, skin: looks.chosen.skin,
             everywhere: prefs.get_boolean('widgets-everywhere'), sets: this.sets(), live: this.snapshot()});
         let next = plan();
         if (!next)
@@ -185,7 +194,7 @@ export class Widgets {
         }
         prefs.set_string('wallpaper-widgets', JSON.stringify(next.sets));
         if (next.load)
-            this.put(next.load);
+            this.put(next.load, next.fresh);
         prefs.set_string('widgets-owner', next.owner);
         // an open picker redraws its little widgets once the new cards are in place
         if (this.ready && next.load) {
@@ -197,7 +206,7 @@ export class Widgets {
         }
     }
 
-    put(set) {
+    put(set, fresh) {
         const prefs = this.preferences;
         const items = this.complete(set.items);
         const legacy = [...this.catalog.values()].filter(e => e.legacy);
@@ -206,7 +215,9 @@ export class Widgets {
             return !entry?.legacy || set[item.id] !== false;
         };
         this.stopBuilding();
-        const stay = this.ready ? unchanged(this.snapshot(), {items, positions: set.positions}) : new Set();
+        // in another look every card is made anew
+        const skin = set.skin ?? ORIGINAL, same = skin === prefs.get_string('widgets-skin');
+        const stay = this.ready && same ? unchanged(this.snapshot(), {items, positions: set.positions}) : new Set();
         for (const id of [...this.live.keys()]) {
             if (!stay.has(id) || !items.some(i => i.id === id && on(i)))
                 this.unmount(id, true);
@@ -214,6 +225,8 @@ export class Widgets {
         this.swapping = true;
         try {
             // the cards still on screen are gone by now, so none of them can claim a place in the new set
+            prefs.set_string('widgets-skin', skin);
+            prefs.set_string('widgets-places', JSON.stringify(set.places ?? {}));
             prefs.set_string('positions', JSON.stringify(set.positions));
             prefs.set_string('widget-state', JSON.stringify({approvals: this.approvals
                 ? Object.fromEntries(this.approvals) : readPositions(prefs.get_string('widget-state')).approvals ?? {}, items}));
@@ -225,6 +238,7 @@ export class Widgets {
         if (!this.ready)
             return;
         this.items = new Map(items.map(i => [i.id, i]));
+        this.grid.fresh = new Set(fresh ? this.items.keys() : []);
         // One card at a time: building them all in one go holds up a frame. The first waits until the old cards have
         // left and Open Bar has read the new picture, which freezes the desktop from about 0.2 s after the change.
         const waiting = [...this.items.values()].filter(item => on(item) && !this.live.has(item.id));
@@ -267,6 +281,7 @@ export class Widgets {
 
     add(entry, size, settings) {
         const original = entry.legacy && !this.live.has(entry.id);
+        this.order.tidy(false);
         const item = this.make(entry, original ? entry.id : GLib.uuid_string_random(), size);
         Object.assign(item.settings, settings);
         this.items.set(item.id, item);
@@ -306,8 +321,10 @@ export class Widgets {
         const entry = this.catalog.get(item.type);
         if (!this.trusted(entry) || !entry.sizes.includes(item.size))
             throw Error('Missing or unapproved widget');
-        const context = {id: item.id, preview, size: item.size, width: widths[item.size],
-            settings: {...item.settings}, fail};
+        const skin = this.preferences.get_string('widgets-skin'), kit = skin === ORIGINAL ? null : new Kit(skin, this.accent ?? DEFAULT_ACCENT, preview ? null : this.extension.looks.glass);
+        const measures = kit && sizeOf(item.type, item.size);
+        const context = {id: item.id, preview, size: item.size, width: measures?.width ?? widths[item.size],
+            settings: {...item.settings}, fail, kit};
         if (!entry.builtin) {
             if (describe(entry.file.get_parent(), false).version !== entry.version)
                 throw Error('Widget changed');
@@ -324,14 +341,19 @@ export class Widgets {
                 return GLib.SOURCE_REMOVE;
             });
         }
-        if (entry.kind === 'text')
-            return textCard(entry.file, context, () =>
+        if (entry.kind === 'text') {
+            const card = textCard(entry.file, context, () =>
                 describe(entry.file.get_parent(), entry.builtin).version === entry.version);
+            return kit ? wear(card, kit) : card;
+        }
         const uri = entry.file.get_uri();
         if (loaded.has(uri) && loaded.get(uri) !== entry.version)
             throw Error('Log out to reload');
         loaded.set(uri, entry.version);
         const module = await import(uri);
+        const faces = kit && entry.builtin && entry.file.get_parent().get_child('faces.js');
+        if (faces && faces.query_exists(null))
+            context.face = (await import(faces.get_uri()))[skin];
         if (!this.ready)
             throw Error('Disabled');
         const signals = new Signals();
@@ -349,12 +371,13 @@ export class Widgets {
                 throw Error('Invalid card');
             if (entry.builtin && this.accent)
                 card.setAccent?.(this.accent);
-            return {
+            const outer = {
                 actor: card.actor, width: context.width, type: item.type, size: item.size,
                 setActive: active => card.setActive(active),
-                setAccent: accent => card.setAccent?.(accent),
+                setAccent: accent => entry.builtin && card.setAccent?.(accent),
                 destroy: release, instance: card,
             };
+            return kit ? wear(outer, kit, context.face && measures, context.face?.bare) : outer;
         } catch (error) {
             release();
             throw error;
@@ -383,6 +406,7 @@ export class Widgets {
         const entry = this.catalog.get(type);
         const place = card => {
             slot.card = card.instance ?? card;
+            slot.outer = card;
             this.grid.add(id, card, id === type ? entry?.legacy : null, animate);
         };
         const fail = () => {
@@ -432,6 +456,7 @@ export class Widgets {
             GLib.Source.remove(this.repaint);
         this.repaint = 0;
         this.stopBuilding();
+        this.order.destroy();
         this.ready = false;
         this.unwatch();
         this.signals.clear();

@@ -3,6 +3,7 @@
 // and keeps the count of repos with commits not pushed for the bar badge. Rescans every 10 minutes and when the
 // popup opens (at most every 30 s).
 import GLib from 'gi://GLib';
+import {onlyHere} from './projects.js';
 
 const RESCAN_SEC = 600;
 const DEBOUNCE_MS = 30000;
@@ -56,6 +57,14 @@ export class LocalRepos {
         this._timer = 0;
     }
 
+    /** Whether to read what is only on this laptop (projects.js) as well: a few git calls more for each repo. */
+    readHere(wanted) {
+        this._here = wanted;
+        // what was read before is kept, and looked at again unless that was only just done
+        if (wanted)
+            this.refresh(!this.info.size || [...this.info.values()].some(({error, here}) => !error && !here));
+    }
+
     /** Find the repos and read every row; returns the running scan if there is one. */
     refresh(force = false) {
         if (this.scanning) {
@@ -102,6 +111,15 @@ export class LocalRepos {
     async readOne(path, announce = true) {
         try {
             const o = await this.git.overview(path);
+            if (this._here) {
+                o.here = await onlyHere(this.git, o).catch(e => {
+                    if (e.message === 'closed')
+                        throw e;
+                    return {error: true};
+                });
+            } else {
+                o.here = this.info.get(path)?.here;
+            }
             if (!this._alive)
                 return;
             this.info.set(path, o);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the cat does about the house: on a ledge, in its box, at its bowl, by itself. Made the way moves.js is.
-import {CURL, MOVES, REST, SIT, SPHINX, blink, bump, pose, through, window01} from './moves.js';
+import {CURL, MOVES, REST, SIT, SPHINX, blink, bump, mix, pose, through, window01} from './moves.js';
 
 const TAU = Math.PI * 2;
 const {sin, max} = Math;
@@ -69,6 +69,16 @@ function eat(t) {
     return p;
 }
 
+// Three quarters towards you, the muzzle at the rim: it chews, looks up, and goes on.
+const chew = pose({py: 15, pz: -9, cy: 12.6, cz: 5, hy: 23, hz: 16.5, hpitch: 0.1, open: 0.72, flz: 9, frz: 10.5, tl: -0.35, tc: 0.15, tsc: 0.1, earL: 0.12, earR: 0.12});
+const looks = pose({cy: 14.6, hy: 28, hz: 15.5, hpitch: -0.02, open: 1, earL: 0, earR: 0}, chew);
+function dine(t) {
+    const k = window01(t, 0.56, 0.68, 0.86, 0.98), p = mix(chew, looks, k), bite = sin(t * TAU * 9), down = 1 - k;
+    p.hy += down * bite * 0.9; p.hpitch += down * bite * 0.05; p.mouth = down * max(0, bite) * 0.3 + k * max(0, sin(t * TAU * 11)) * 0.16;
+    p.tsc += sin(t * TAU) * 0.1; p.ts += sin(t * TAU - 0.6) * 0.14; p.open *= blink(t, 0.8, 0.02); p.hyaw = k * 0.18;
+    return p;
+}
+
 // Out of the window: something flies by, the tail thinks about it.
 function gaze(t) {
     const a = t * TAU, p = sit({hpitch: -0.12, tl: -0.7, ts: 0.5, tsc: 0.16});
@@ -107,6 +117,7 @@ export const HOUSE = {
     scratch: {seconds: 0.72, loop: true, at: scratch},
     knead: {seconds: 1.1, loop: true, at: knead},
     eat: {seconds: 0.8, loop: true, at: eat},
+    dine: {seconds: 4.4, loop: true, at: dine},
     gaze: {seconds: 7, loop: true, at: gaze},
     peek: {seconds: 4, ends: 'boxed', at: peek},
     cower: {seconds: 3.4, at: cower},

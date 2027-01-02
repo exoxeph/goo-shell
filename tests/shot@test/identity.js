@@ -151,7 +151,8 @@ export async function identity(which, {note, wait, shot}) {
         await wait(1200);
         check(animator._animations.dance.length === 0 && life().count.dots === 1, 'one pulse, then a dot, no dancing');
         await shot('attention-dot');
-        check((await paints(1500)) <= 8, 'still while the dot waits');
+        const dotted = await paints(1500);
+        check(dotted <= 8, `still while the dot waits (${dotted} frames)`);
         animator.removeAnimation(icon.icon._iconBin, 'dance');
         await wait(100);
         check(life().count.dots === 0, 'the dot goes when looked at');
@@ -169,7 +170,8 @@ export async function identity(which, {note, wait, shot}) {
         check(life().count.liquids === 1, 'progress fills the icon');
         const badge = icon._numberOverlayBin?.visible;
         check(badge === true, `the unread count is Zorin's own (${icon._numberOverlayLabel?.text})`);
-        check((await paints(1500)) <= 8, 'still while progress waits');
+        const filled = await paints(1500);
+        check(filled <= 8, `still while progress waits (${filled} frames)`);
         // out of sight behind a fullscreen window, and back
         win.make_fullscreen();
         await wait(1200);

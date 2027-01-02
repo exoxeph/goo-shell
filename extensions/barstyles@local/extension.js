@@ -7,7 +7,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {Bezel} from './bezel.js';
+import {Bezel, STYLE as BEZEL} from './bezel.js';
 import {Goo} from './goo.js';
 import {Pills} from './pills.js';
 import {restore} from './settings.js';
@@ -105,7 +105,11 @@ export default toned(class BarStyles extends Extension {
         this._moved = new Map();
         // Isle may start after us on login or unlock.
         this._waitUntil = GLib.get_monotonic_time() + 5000000;
-        this._restore();
+        // now, while all of the bar is dressed anyway, and not when Isle has come: that would be seen
+        if (this._mode === 'bezel')
+            Main.layoutManager.panelBox.add_style_class_name(BEZEL);
+        else
+            this._restore();
 
         this._capsule = new St.Widget({
             style: ink('background-color: #000000; border-radius: 0 0 18px 18px;'),
@@ -327,12 +331,15 @@ export default toned(class BarStyles extends Extension {
     _leaveBezel() {
         this._bezel?.destroy();
         this._bezel = null;
-        this._restore();
+        Main.layoutManager.panelBox.remove_style_class_name(BEZEL);
+        // they stay over a lock: Isle would dress its bar anew for each of them just after the desktop is back
+        if (!Main.sessionMode.isLocked)
+            this._restore();
     }
 
     _syncBezel() {
         if (this._mode !== 'bezel') {
-            if (this._bezel)
+            if (Main.layoutManager.panelBox.has_style_class_name(BEZEL))
                 this._leaveBezel();
             return;
         }
@@ -345,6 +352,7 @@ export default toned(class BarStyles extends Extension {
             } else {
                 if (!this._watched && GLib.get_monotonic_time() < this._waitUntil)
                     return;
+                Main.layoutManager.panelBox.add_style_class_name(BEZEL);
                 this._bezel = new Bezel(this._goo.on);
                 this._bezel.start(this._watched);
             }

@@ -23,7 +23,7 @@ Some have checks, some only leave pictures in the results folder: compare those 
 | Widgets, gallery, wallpapers | `deskwidgets gallery widget-sets sticky` |
 | Dashboard, notes | `dashboard editor cardclick` |
 | Goo: menus, dialogs, windows | `parasite dialogs parasite-switches` |
-| Taskbar goo and stats, bar styles | `bar bezel stylemenu identity-taskbar identity-life` |
+| Taskbar goo and stats, bar styles | `bar bezel tuck stylemenu identity-taskbar identity-life` |
 | Isle Home | `islehome islehome-bezel islandgoo` |
 | Code / GitHub | `codepulse` |
 | Launcher | `pourprobe` |

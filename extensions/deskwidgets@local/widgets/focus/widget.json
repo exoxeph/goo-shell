@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "focus",
+  "name": "Focus",
+  "icon": "alarm-symbolic",
+  "kind": "module",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ]
+}

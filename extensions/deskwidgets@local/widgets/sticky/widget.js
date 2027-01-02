@@ -36,19 +36,24 @@ function markupLabel(parent, markup, style, wrap = false) {
 }
 
 export function create(context) {
-    return starter(context, ({settings, save, dashboard, body, header, small, large, preview, empty, after, end, watch, guard}) => {
+    return starter(context, ctx => {
+        const {settings, save, dashboard, header, small, large, preview, empty, after, end, watch, guard, face, kit} = ctx;
+        // in a look what counts has the wallpaper's colour
+        const main = face ? `color: ${kit.colors.onAccent}; background-color: ${kit.colors.accent}; border-color: ${kit.colors.accent};` : null;
         // the note is its own heading: every pixel goes to what is written
-        header.visible = false;
+        header?.hide();
         const name = settings.note.trim();
         if (name && (name.startsWith('boards/') || !name.endsWith('.md'))) {
-            header.visible = true;
+            header?.show();
             return empty('Choose a Markdown note outside boards.');
         }
+        const body = face?.(ctx) ?? ctx.body;
         const bar = row(body, false, 'dw-bar');
         const list = new St.BoxLayout({...VERTICAL, style_class: 'dw-list dw-page', x_expand: true});
         const view = scroll(list);
         view.style_class = 'dw-scroll vfade';
-        view.style = 'height: ' + (large ? 292 : 112) + 'px;';
+        if (!face)
+            view.style = 'height: ' + (large ? 292 : 112) + 'px;';
         body.add_child(view);
         const button = (parent, title, icon, run) => {
             const made = action(parent, title, run, icon);
@@ -64,9 +69,12 @@ export function create(context) {
 
         if (!name) {
             const found = listNotes(dashboard.root, 30);
-            const count = text(bar, found.length ? 'NOTES  ' + found.length : 'NOTES', 'dw-group');
+            const count = face ? kit.text(bar, kit.skin === 'terminal' ? '' : 'Notes', {size: 16, weight: 600, style: 'padding: 0 6px;'})
+                : text(bar, found.length ? 'NOTES  ' + found.length : 'NOTES', 'dw-group');
             count.x_expand = true;
-            button(bar, 'New note', 'list-add-symbolic', start).add_style_class_name('dw-new');
+            const add = button(bar, 'New note', 'list-add-symbolic', start);
+            add.add_style_class_name('dw-new');
+            add.style = main;
             if (!found.length) {
                 const first = action(list, 'Write your first note', start);
                 first.reactive = !preview;
@@ -78,7 +86,7 @@ export function create(context) {
                     all = previewLines(data);
                 } catch { continue; }
                 const card = new St.Button({style_class: 'dw-note-card', can_focus: !preview, x_expand: true,
-                    accessible_name: 'Open ' + path});
+                    accessible_name: 'Open ' + path, style: face ? `background-color: ${kit.colors.up};` : null});
                 const content = new St.BoxLayout({...VERTICAL, x_expand: true});
                 const clean = l => l.markup.replace(dueTokens, '').trim();
                 markupLabel(content, all[0] ? clean(all[0]) : 'Empty note', 'dw-task-title');
@@ -183,7 +191,7 @@ export function create(context) {
                     markup = markup.replace(/^[☐☑] /, '');
                     const box = new St.Button({label: tick ? '✓' : '', style_class: 'dw-box' + (tick ? ' dw-ticked' : ''),
                         can_focus: !preview, accessible_name: (tick ? 'Untick ' : 'Tick ') + line.plain,
-                        y_align: Clutter.ActorAlign.START});
+                        y_align: Clutter.ActorAlign.START, style: tick ? main : null});
                     box.reactive = !preview;
                     box.connect('clicked', () => {
                         source[i] = source[i].replace(/\[[ xX]\]/, tick ? '[ ]' : '[x]');

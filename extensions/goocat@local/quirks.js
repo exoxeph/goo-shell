@@ -33,7 +33,8 @@ const HERE = {
     box: {any: [{play: 'peek'}, {wait: 2.5}, {play: 'peek'}]},
     sill: {any: [{turn: AWAY, wait: 0.8}, {play: 'gaze', times: 5}]},
     post: {any: [{turn: 1.15, wait: 0.5}, {play: 'scratch', times: 12}, {play: 'limber'}]},
-    bowl: {any: [{turn: 1.2, wait: 0.5}, {play: 'eat', times: 14}, {play: 'wash'}]},
+    bowl: {any: [{turn: 1.2, wait: 0.5}, {play: 'eat', times: 14}, {play: 'wash'}],
+        dish: [{turn: 0.8, wait: 0.5}, {play: 'dine', times: 3}, {play: 'wash'}]},
 };
 /** "Come on, throw it": the ball, you, the ball, please. */
 export const INVITE = [down(-0.5, 1.6), you(1.8), {play: 'call'}, down(-0.5, 1), you(1), {play: 'beckon'}, you(2)];

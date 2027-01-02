@@ -4,7 +4,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {entryMenu} from './entries.js';
 import {pitch} from './folds.js';
 import {fileTarget} from './grid.js';
-import {later, stop} from './window.js';
+import {later, stop} from './popover.js';
 
 export function controls(edge, widget) {
     const capture = controller => {
@@ -17,7 +17,7 @@ export function controls(edge, widget) {
         const id = row?.id;
         if (id !== edge.hot) {
             edge.hot = id;
-            widget.set_tooltip_text(row?.ridge ? row.name : null);
+            widget.set_tooltip_text(row?.ridge || row?.cut ? row.name : null);
             edge.draw();
         }
     };
@@ -45,7 +45,7 @@ export function controls(edge, widget) {
     wheel.connect('scroll', (_, dx, dy) => {
         if (edge.active && edge.hot === edge.active) return false;
         const smooth = wheel.get_unit() === Gdk.ScrollUnit.SURFACE;
-        edge.scroll(smooth ? dy / pitch : Math.sign(dy), smooth);
+        edge.scroll(smooth ? dy / (edge.slim?.pitch ?? pitch) : Math.sign(dy), smooth);
         return true;
     });
     capture(wheel);
@@ -71,23 +71,23 @@ export function controls(edge, widget) {
     edge.settle = () => gesture.reset();
     gesture.connect('drag-begin', (_, x, y) => {
         const r = edge.hit(x, y);
-        if (r && r.id === edge.active) {
+        if (r && r.id === edge.active && !r.tab) {
             gesture.set_state(Gtk.EventSequenceState.DENIED);
             return;
         }
-        edge.press = {r, x, y, open: edge.fences?.peeked?.id};
+        edge.press = {r, x, y, open: edge.fences?.peeked?.id ?? (r?.tab ? edge.active : null)};
     });
     gesture.connect('drag-update', (_, dx, dy) => {
         const press = edge.press;
         if (!press?.r || press.r.ridge || press.r.id === '+') return;
-        if (press.carried || edge.fences && dx > 50) {
+        if (press.carried || edge.fences && (edge.slim?.right ? -dx : dx) > 50) {
             if (!press.carried) edge.fences.carry(press.r);
             press.carried = true;
             return;
         }
         if (Math.abs(dy) < 8) return;
         press.moved = true;
-        const target = edge.hit(2, press.y + dy);
+        const target = edge.hit(edge.rim, press.y + dy);
         if (target?.ridge) edge.roll(target.ridge);
         else edge.rolling = stop(edge.rolling);
         hover(target);
@@ -100,9 +100,9 @@ export function controls(edge, widget) {
         const r = press.r;
         if (!r) return edge.dismiss();
         if (press.carried) {
-            edge.fences.put(r.id, [press.x + dx, press.y + dy]);
+            edge.fences.put(r.id, [edge.origin + press.x + dx, press.y + dy]);
         } else if (press.moved) {
-            const to = edge.hit(2, press.y + dy);
+            const to = edge.hit(edge.rim, press.y + dy);
             const [from, last] = [r.i, Math.min(to?.i, edge.strip.length - 1)].map(i => edge.pods.indexOf(edge.strip[i]));
             if (to) edge.reorder(from, last);
         } else if (r.ridge) {

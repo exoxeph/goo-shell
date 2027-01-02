@@ -10,22 +10,19 @@ import {entryMenu} from './entries.js';
 import {FORM, LOOSE, TITLE, clampTo, columns, isFree, place, sizeOf, titleOf} from './free.js';
 import {line, noticeBar, tiles} from './grid.js';
 import {editor} from './menu.js';
+import {later, popUp} from './popover.js';
 import {Panel} from './skin.js';
 import {Spring} from './spring.js';
 
-const ROUND = 18;
 const NOTICE = 44;
 const SAID = [330, 44];       // how large a message is where a loose file lies, or lay
 const rect = (x, y, w, h) => new Graphene.Rect().init(x, y, w, h);
-const later = (ms, fn) => GLib.timeout_add(0, ms, () => {
-    fn();
-    return GLib.SOURCE_REMOVE;
-});
 
 /** The pod's body, as high as it is unrolled. */
 export const Body = GObject.registerClass(class Body extends Gtk.Widget {
-    lay(width, high, colour) {
-        Object.assign(this, {wide: width, high, colour});
+    /** `tile`: {body, edge, round}, what it looks like; null: nothing around what is in it. */
+    lay(width, high, tile) {
+        Object.assign(this, {wide: width, high, tile});
         const input = new Cairo.Region();
         input.unionRectangle({x: 0, y: 0, width, height: Math.ceil(high)});
         this.input = input;
@@ -38,11 +35,13 @@ export const Body = GObject.registerClass(class Body extends Gtk.Widget {
     }
 
     vfunc_snapshot(s) {
-        if (!this.colour) return;
-        const box = rect(0, 0, this.wide, this.high);
-        s.push_rounded_clip(new Gsk.RoundedRect().init_from_rect(box, ROUND));
-        s.append_color(this.colour, box);
+        if (!this.tile) return;
+        const {body, edge, round} = this.tile, box = rect(0, 0, this.wide, this.high), shape = new Gsk.RoundedRect().init_from_rect(box, round);
+        s.push_rounded_clip(shape);
+        s.append_color(body, box);
         s.pop();
+        if (edge)
+            s.append_border(shape, Array(4).fill(1), Array(4).fill(edge));
     }
 });
 
@@ -205,7 +204,7 @@ export class Fence {
         this.child = widget;
         const {count} = this.source ?? {}, {pod} = this, lone = this.bare && this._told;
         const notice = lone ? 0 : this._told ? NOTICE : 0;
-        const size = this.editing ? FORM : lone ? [SAID[0], SAID[1] + (pod ? LOOSE[1] : 0)] : this.bare ? LOOSE : sizeOf(pod?.kind === 'collection' ? pod.items.length : count || 0);
+        const size = this.editing ? FORM : lone ? [SAID[0], SAID[1] + (pod ? LOOSE[1] : 0)] : this.bare ? LOOSE : sizeOf(pod?.kind === 'collection' ? pod.items.length : count || 0, this.edge.lines);
         this.size = [size[0], size[1] + (this.editing ? 0 : notice)];
         const [pad, top] = this.editing ? [18, 12] : this.bare ? [0, 0] : [12, 6];
         widget.set_size_request(this.size[0] - 2 * pad, this.size[1] - 2 * top);
@@ -224,7 +223,7 @@ export class Fence {
             const at = this.grown;
             this.grown = null;
             this.at = [at[0] - 12, at[1] - TITLE - 2];
-            this.edge.commit(place(this.pods, this.id, {at: clampTo(this.at, this.size, this.fences.room)}));
+            this.edge.commit(place(this.pods, this.id, {at: clampTo(this.at, this.size, this.fences.room, this.fences.strip)}));
             this._tell('open', {from: [at[0] + LOOSE[0] / 2, at[1] + 28], loose: false});
         }
         this.lie();
@@ -240,19 +239,19 @@ export class Fence {
     }
 
     _tell(what, more) {
-        this.fences.tell({do: what, id: this.id, box: [...clampTo(this.at, [this.size[0], this.rolled ? TITLE : this.size[1]], this.fences.room), ...this.size], ...more});
+        this.fences.tell({do: what, id: this.id, box: [...clampTo(this.at, [this.size[0], this.rolled ? TITLE : this.size[1]], this.fences.room, this.fences.strip), ...this.size], ...more});
     }
 
     // the pod as it is on the desktop: its name, how many there are, and what is in it
     _pod() {
         const {pod, source} = this, {items, count, error} = source;
-        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 4});
+        const {lines} = this.edge, box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 4});
         const head = new Gtk.Box({spacing: 8, height_request: 28});
         const title = titleOf(pod), name = line(title, 'title');
         name.set_hexpand(false);
         name.set_max_width_chars(16);
         name.set_width_chars(-1);
-        name.set_size_request(Math.min(sizeOf(count || 0)[0] - 90, 9 * [...title].length), -1);
+        name.set_size_request(Math.min(sizeOf(count || 0, this.edge.lines)[0] - 90, 9 * [...title].length), -1);
         head.append(name);
         const number = line(String(pod.kind === 'collection' ? pod.items.length : count ?? '…'));
         head.append(number);
@@ -263,7 +262,7 @@ export class Fence {
         }
         box.append(head);
         if (items.length) {
-            box.append(new Gtk.ScrolledWindow({child: tiles(this, source, columns(pod.kind === 'collection' ? pod.items.length : count)).view, vexpand: true,
+            box.append(new Gtk.ScrolledWindow({child: tiles(this, source, lines ? 1 : columns(pod.kind === 'collection' ? pod.items.length : count), lines).view, vexpand: true,
                 hscrollbar_policy: Gtk.PolicyType.NEVER}));
         } else {
             const empty = line(error ? 'Unavailable' : count === undefined ? 'Loading…' : pod.kind === 'collection' ? 'Drop a file here' : 'No items');
@@ -319,30 +318,18 @@ export class Fence {
 
     _paint() {
         const [w, h] = this.size, high = Math.min(h, TITLE + (h - TITLE) * this.roll.value);
-        this.body.lay(w, high, this.bare && !this._told ? null : this.edge.skin.goo);
+        this.body.lay(w, high, this.bare && !this._told ? null : this.edge.skin.card);
         this.panel.clip = [0, 0, w, high];
         this.panel.queue_draw();
     }
 
     showMenu(popover, at) {
-        this.menu?.popdown();
-        this.menu = popover;
-        popover.set_parent(this.win.get_child());
-        popover.set_pointing_to(at);
-        popover.connect('closed', () => {
-            // it may be closing because of a click on one of its buttons: let that finish first
-            later(0, () => popover.unparent());
-            if (this.menu !== popover)
-                return;
-            this.menu = null;
+        popUp(this, popover, at, () => {
             if (this.stale)
                 this.refresh();
             this.stale = false;
             later(80, () => this._left());
-        });
-        popover.popup();
-        if (this.edge.debug)
-            later(300, () => this.edge.where(popover, popover.get_surface().get_position_x(), popover.get_surface().get_position_y()));
+        }, this.edge.debug && ((...at) => this.edge.where(...at)));
     }
 
     // someone clicked elsewhere: what was opened beside the strip goes again

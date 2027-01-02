@@ -14,7 +14,7 @@ import {islandActor, islandRect} from '../dashboard/growth.js';
 import {ink} from '../dashboard/tone.js';
 import {falls} from './falls.js';
 import {Notch} from './notch.js';
-import {naturalHeight} from '../grid.js';
+import {heightOf} from '../grid.js';
 import {smallWallpaper} from './wallpaper.js';
 
 function box(parent, vertical = false, style_class = 'dw-gallery-row') {
@@ -236,7 +236,7 @@ export class Gallery {
         }
         kept?.destroy_all_children();
         const copies = type => [...host.live.values()].filter(s => s.item.type === type).length || '';
-        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'yarn', 'github', 'system', 'wifi', 'updates',
+        const order = ['clock', 'calendar', 'weather', 'music', 'today', 'sticky', 'yarn', 'github', 'projects', 'system', 'wifi', 'updates',
             'bed', 'box', 'sill', 'post', 'bowl'];
         const rank = e => order.includes(e.id) ? order.indexOf(e.id) : order.length;
         if (!this.choices) {
@@ -390,7 +390,7 @@ export class Gallery {
             if (this.frame !== preview || !actor?.mapped || !preview.width)
                 return GLib.SOURCE_REMOVE;
             const margin = 14 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
-            const height = naturalHeight(actor, actor.width);
+            const height = heightOf(this.preview, actor.width, St.ThemeContext.get_for_stage(global.stage).scale_factor);
             if (Math.round(actor.height) !== Math.round(height))
                 actor.height = height;
             const ratio = Math.min(1, (preview.width - 2 * margin) / actor.width, (preview.height - 2 * margin) / height);

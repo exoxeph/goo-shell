@@ -16,7 +16,7 @@ function isleLook(extensionDir) {
     }
 }
 
-/** `size` CSS px square. Returns the actor, with `bot` (setForm, gesture, blink) and `look` ({x, y} or null). */
+/** `size` CSS px square. Returns the actor, with `bot` (setForm, gesture, blink), `look` ({x, y} or null) and `still`: it holds its pose. */
 export function botFace(extensionDir, size, colorOverride = null) {
     const {shape, color: isleColor} = isleLook(extensionDir);
     const color = colorOverride ?? isleColor;
@@ -35,6 +35,8 @@ export function botFace(extensionDir, size, colorOverride = null) {
         cr.$dispose();
     });
     const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
+        if (area.still)
+            return GLib.SOURCE_CONTINUE;
         area.bot.step((GLib.get_monotonic_time() - start) / 1e6, area.look);
         area.queue_repaint();
         return GLib.SOURCE_CONTINUE;

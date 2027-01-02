@@ -56,7 +56,7 @@ export function ghToken(cancellable = null) {
     return new Promise(resolve => {
         try {
             const proc = Gio.Subprocess.new([gh, 'auth', 'token'],
-                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS);
             proc.communicate_utf8_async(null, cancellable, (p, res) => {
                 try {
                     const [, out] = p.communicate_utf8_finish(res);

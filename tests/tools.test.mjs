@@ -44,11 +44,11 @@ test('a hostile settings file gives up only known, checked values', () => {
         widgets: [{id: 'a', type: 'github', size: 'small', settings: {repository: 'x/y'}}, {id: 'b', type: 'evil', size: 'small'},
             {id: 'c', type: 'weather', size: 'huge'}],
         positions: {'a': {x: -5, y: 1e9}, '__proto__x/': {x: 1, y: 1}},
-        approvals: {sample: '1'}, bar: 'rm', colour: 'url(x)', wallpaper: {type: 'sh', data: 'AA'}}));
+        approvals: {sample: '1'}, bar: 'rm', colour: 'url(x)', look: {skin: 'rm', side: 'right', x: 1}, wallpaper: {type: 'sh', data: 'AA'}}));
     assert.deepEqual(out, {addons: {'codepulse@local': false},
         settings: {'goo-shell': {clipboard: ['<Super>o']}, 'deskwidgets': {notify: true}},
         widgets: [{id: 'a', type: 'github', size: 'small', settings: {}}],
-        positions: {a: {x: 0, y: 20000}}, bar: null, colour: null, wallpaper: null});
+        positions: {a: {x: 0, y: 20000}}, bar: null, colour: null, look: {side: 'right'}, wallpaper: null});
     assert.throws(() => share.clean('{"format":"x"}'));
     assert.throws(() => share.clean('not json'));
 });
@@ -85,7 +85,7 @@ test('the nearest Zorin colour, only on Zorin themes', () => {
 
 test('everyday switches developer parts off and developer brings them back', () => {
     assert.ok(plan('everyday').off.includes('codepulse@local'));
-    assert.deepEqual(plan('everyday').hidden, ['github', 'system']);
+    assert.deepEqual(plan('everyday').hidden, ['github', 'projects', 'system']);
     assert.ok(plan('developer').on.includes('codepulse@local'));
     assert.deepEqual(plan('developer').off, []);
     assert.throws(() => plan('toString'));

@@ -3,9 +3,12 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+import System from 'system';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
+import {Calm} from './calm.js';
 import {NOTCH} from './goo.js';
 import {Strength} from './strength.js';
 import {ASKING, Column, NotchContent, Weather, greetingCard, grow, held, mourn, namePill, padlock, placePill, rain, rectOf,
@@ -14,6 +17,10 @@ import {isLight, toned} from './tone.js';
 import {WALLPAPER, coolDown, sceneFor, warmUp} from './webbed.js';
 
 const GREETING = {width: 330, height: 206};
+// the desktop keeps time: for so many seconds nothing held it up for longer than this
+const QUIET = 0.7, LATE = 0.045;
+// ms from the opening until the greeting is gone
+const AFTER = 4500;
 
 export default toned(class LockRice extends Extension {
     enable() {
@@ -260,11 +267,11 @@ export default toned(class LockRice extends Extension {
         return {scene, notch, layer, end, fade};
     }
 
-    // After logging in: the login screen's picture stays over the desktop while it loads, the symbiote still holding
-    // the clock as on the login screen. Once the desktop is ready it is swallowed into the notch, which bursts into the
-    // greeting at the very moment the desktop comes forward. It takes no input, and is gone in 12 s whatever happens.
+    // After logging in: the login screen's picture is over the desktop from the first moment, the symbiote still holding the clock
+    // as on the login screen. Whatever loads holds up everything that moves, so nothing of it does until the desktop keeps time
+    // again. Then the body is swallowed into the notch, which bursts into the greeting at the very moment the desktop comes forward.
+    // It takes no input, and opens after 12 s whatever happens.
     _welcome() {
-        console.log('lockrice: covering the desktop while it loads');
         const picture = WALLPAPER();
         const image = GLib.file_test(picture, GLib.FileTest.IS_REGULAR)
             ? `background-image: url("${GLib.filename_to_uri(picture, null)}"); background-size: cover;` : '';
@@ -274,45 +281,88 @@ export default toned(class LockRice extends Extension {
             style: `background-color: #262838; ${image}`,
         });
         global.stage.add_child(cover);
-        const overlay = this._coverOverlay = this._overlay(cover);
+        const overlay = this._coverOverlay = this._overlay(cover), {scene} = overlay;
+        scene.still = true;
         const column = new Column(this.dir, {weather: false});
         column.face.bot.setForm('thinking');
         overlay.layer.insert_child_at_index(column.actor, 0);
-        const words = ['Getting your desk ready…', 'Almost there…', 'Almost there…'];
         const holdColumn = () => {
-            column.update(words);
+            column.update(Array(3).fill('Getting your desk ready…'));
             const rect = column.place(monitor);
-            if (rect)
-                overlay.scene.setBody(grow(rect, 44 * scaleFactor(), 30 * scaleFactor()));
+            if (rect) {
+                const around = grow(rect, 44 * scaleFactor(), 30 * scaleFactor());
+                scene.setBody(around, scene.bodyRect ? null : around);
+            }
+            return !!rect;
         };
         holdColumn();
         overlay.notch.show(smallLock());
+        // GNOME shows nothing of the desktop until it has loaded; with this over it there is something to show at once
+        const early = !global.stage.visible;
+        global.stage.show();
+        console.log(`lockrice: covering the desktop while it loads${early ? ', before GNOME shows it' : ''}`);
 
-        const started = GLib.get_monotonic_time();
-        let calm = 0;
-        this._coverId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-            const seconds = (GLib.get_monotonic_time() - started) / 1e6;
-            const manager = Main.extensionManager;
-            const loaded = !Main.layoutManager._startingUp &&
-                (manager._enabledExtensions ?? []).every(u => ![6, 8].includes(manager.lookup(u)?.state));
-            // a moment more after the last extension, for the bars and icons to settle
-            calm = loaded ? calm + 0.2 : 0;
-            if ((calm < 1.6 || seconds < 3) && seconds < 12) {
-                holdColumn();
+        const seconds = () => GLib.get_monotonic_time() / 1e6, started = seconds(), calm = new Calm(QUIET, LATE);
+        let card = null, beats = 0;
+        const beat = () => {
+            const now = seconds(), past = now - started;
+            this._holdIsle(20000);
+            if (past < 0.3 || ++beats % 15 === 0)
+                column.face.still = holdColumn() && past > 0.3;
+            if (!calm.beat(now, this._loaded(past)) && past < 12)
                 return GLib.SOURCE_CONTINUE;
+            if (!card) {
+                // what would hold it up on the way is done while nothing moves yet
+                card = greetingCard(this.dir, 'Welcome home!');
+                System.gc();
+                calm.beat(seconds(), false);
+                if (past < 12)
+                    return GLib.SOURCE_CONTINUE;
             }
             this._coverId = 0;
-            console.log(`lockrice: desktop ready after ${seconds.toFixed(1)} s`);
-            this._reveal(cover, overlay, column);
+            this._isleHeld = 0;
+            this._holdIsle(AFTER);
+            console.log(`lockrice: desktop ready after ${past.toFixed(1)} s, held up for ${calm.longest.toFixed(1)} s at most`);
+            this._reveal(cover, overlay, column, card);
             return GLib.SOURCE_REMOVE;
+        };
+        this._coverId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+            try {
+                return beat();
+            } catch (e) {
+                // never leave anybody in front of a picture
+                console.log(`lockrice: ${e.message}\n${e.stack}`);
+                this._coverId = 0;
+                this._endWelcome();
+                return GLib.SOURCE_REMOVE;
+            }
         });
+        cover.connect('destroy', () => card?.get_parent() || card?.destroy());
+    }
+
+    // Isle makes its pages ahead of time a moment after it starts, half a second at a stretch: not while we open. It only waits
+    // longer; where Isle has no such thing (any more), nothing happens.
+    _holdIsle(ms) {
+        const isle = Main.extensionManager.lookup('isle@zickrian.github.io')?.stateObj?._controller, id = isle?._timeouts?.get?.('warm');
+        if (!id || id === this._isleHeld || !isle._later || !isle._warmUp)
+            return;
+        isle._later('warm', ms, () => isle._warmUp(true));
+        this._isleHeld = isle._timeouts.get('warm');
+    }
+
+    // Whether GNOME is done starting: no add-on waiting for its turn. One that never gets it is not waited for.
+    _loaded(past) {
+        const manager = Main.extensionManager, {INITIALIZED, INACTIVE, ACTIVATING, DEACTIVATING} = ExtensionState;
+        const waiting = past < 8 ? [INITIALIZED, INACTIVE, ACTIVATING, DEACTIVATING] : [ACTIVATING, DEACTIVATING];
+        return past > 1.5 && !Main.layoutManager._startingUp && (manager._enabledExtensions ?? []).every(uuid => !waiting.includes(manager.lookup(uuid)?.state));
     }
 
     // One moment: the body is swallowed, the notch bursts into "Welcome home!", the picture dissolves and the desktop
     // comes forward from just behind it.
-    _reveal(cover, overlay, column) {
+    _reveal(cover, overlay, column, card) {
         // the shape and greeting go above the desktop; the picture can then fade on its own
         const {scene, layer} = overlay;
+        scene.still = false;
         for (const actor of [scene.canvas, layer]) {
             cover.remove_child(actor);
             global.stage.add_child(actor);
@@ -320,7 +370,7 @@ export default toned(class LockRice extends Extension {
         column.actor.ease({opacity: 0, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         scene.setBody(null);
         scene.setNotch(GREETING.width, GREETING.height);
-        overlay.notch.show(greetingCard(this.dir, 'Welcome home!'));
+        overlay.notch.show(card);
 
         const ui = Main.layoutManager.uiGroup;
         this._pivot = ui.get_pivot_point();
@@ -352,6 +402,10 @@ export default toned(class LockRice extends Extension {
     }
 
     _endWelcome() {
+        if (this._cover && this._isleHeld) {
+            this._isleHeld = 0;
+            this._holdIsle(1000);
+        }
         if (this._coverId)
             GLib.source_remove(this._coverId);
         this._coverId = 0;

@@ -14,16 +14,9 @@ const there = v => [keyed([[0, 0], [0.1, 0.3], [0.17, 0.36], [0.33, 1.05], [0.44
 const back = v => [keyed([[HELD, 1], [0.15, 0.74], [DOWN, 0]], v), mix(0.42, 1.2, ease(0, 0.2, v)), mix(1, -0.2, ease(0, 0.1, v)),
     0.55 * (1 - ease(0.16, DOWN, v)), 12 * ease(0.02, 0.12, v), 0];
 
-export class Pull {
-    constructor(random = Math.random) {
-        this.seed = 1 + 59 * random();
-        this.root = spring(0, 300, 30);
-        this.up = false;
-        this.t = DOWN;
-        this.was = null;        // what it was when it was turned round, and since when
-        this.since = 0;
-        this.seen = 0;
-    }
+/** Some panel that hangs on an app in the bar, and goes along with it. */
+export class Hung {
+    root = spring(0, 300, 30);
 
     /** Where the app's middle is, the panel, and the upper edge of the bar. */
     lay({root, panel, top}) {
@@ -33,9 +26,26 @@ export class Pull {
             this.root.reset(root);
         Object.assign(this, {panel, top});
     }
+}
+
+export class Pull extends Hung {
+    constructor(random = Math.random) {
+        super();
+        this.seed = 1 + 59 * random();
+        this.up = false;
+        this.t = DOWN;
+        this.was = null;        // what it was when it was turned round, and since when
+        this.since = 0;
+        this.seen = 0;
+    }
 
     get gone() {
         return !this.up && this.t >= DOWN;
+    }
+
+    /** Seconds the way takes. */
+    get long() {
+        return this.up ? UP : DOWN;
     }
 
     open() {
@@ -76,7 +86,7 @@ export class Pull {
     /** `seen`: how opaque the pictures are now. Whether it still moves. */
     step(dt, seen) {
         this.seen = seen;
-        const long = this.up ? UP : DOWN, held = !this.up && seen > FAINT && this.t <= HELD;
+        const {long} = this, held = !this.up && seen > FAINT && this.t <= HELD;
         this.t = Math.min(held ? HELD : long, this.t + dt);
         this.since += dt;
         if (this.since > 0.09)

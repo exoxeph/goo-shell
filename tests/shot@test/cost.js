@@ -76,16 +76,86 @@ export function pace() {
     });
 }
 
-export async function cost({wait, note}) {
+const sampler = note => {
     pace();
     let paints = 0;
     global.stage.connect('after-paint', () => paints++);
-    const sample = async (name, during) => {
+    return async (name, during) => {
         const [c, g, p, t] = [cpu(), gpuTime(), paints, GLib.get_monotonic_time()];
         await during();
         const ns = (GLib.get_monotonic_time() - t) * 1000;
         note(`COST ${name} cpu ${((cpu() - c) / ns * 100).toFixed(2)} gpu ${((gpuTime() - g) / ns * 100).toFixed(2)} frames ${((paints - p) / ns * 1e9).toFixed(1)}`);
     };
+};
+export const openBusy = (...how) => Gio.Subprocess.new(['gjs', '-m', Gio.File.new_for_uri(import.meta.url).get_parent().get_child('busy-window.js').get_path(), ...how], 0);
+
+// What a day leaves behind: the same measured before and after locking, other wallpapers, menus, windows and the dashboard, each many times.
+export async function day({wait, note}) {
+    const sample = sampler(note), manager = Main.extensionManager, {menu} = Main.panel.statusArea.quickSettings;
+    const background = new Gio.Settings({schema_id: 'org.gnome.desktop.background'}), dash = () => manager.lookup('deskwidgets@local')?.stateObj?.dashboard;
+    const mine = background.get_string('picture-uri-dark'), folder = Gio.File.new_for_uri(mine).get_parent();
+    const walls = names(folder.get_path()).filter(name => /\.(jpe?g|png)$/i.test(name)).slice(0, 6).map(name => folder.get_child(name).get_uri());
+    const look = async when => {
+        for (let i = 0; i < 3; i++) {
+            System.gc();
+            await wait(300);
+        }
+        note(`COST memory ${when} ${memory()} graphics ${JSON.stringify(gpuMemory())}`);
+        await sample(`${when}-idle`, () => wait(7000));
+        const app = openBusy('floating');
+        await wait(3500);
+        await sample(`${when}-app`, () => wait(5000));
+        app.force_exit();
+        await wait(1500);
+    };
+    const rounds = {
+        locks: async () => {
+            for (let i = 0; i < 4; i++) {
+                Main.screenShield.lock(false);
+                await wait(3000);
+                Main.screenShield.deactivate(false);
+                await wait(4500);
+            }
+        },
+        walls: async () => {
+            for (const uri of [...walls, mine]) {
+                ['picture-uri', 'picture-uri-dark'].forEach(key => background.set_string(key, uri));
+                await wait(3500);
+            }
+        },
+        use: async () => {
+            for (let i = 0; i < 8; i++) {
+                menu.open();
+                await wait(700);
+                menu.close();
+                await wait(500);
+                dash()?.open();
+                await wait(900);
+                dash()?.close();
+                await wait(700);
+                if (i % 2) {
+                    const app = openBusy('maximized');
+                    await wait(1500);
+                    app.force_exit();
+                    await wait(700);
+                }
+            }
+        },
+    };
+    await wait(11000);
+    Main.overview.hide();
+    await wait(3000);
+    await look('fresh');
+    for (const [name, round] of Object.entries(rounds)) {
+        await round();
+        await wait(4000);
+        await look(name);
+    }
+    note('COST done');
+}
+
+export async function cost({wait, note}) {
+    const sample = sampler(note);
     await wait(11000);
     Main.overview.hide();
     await wait(4000);
@@ -94,6 +164,13 @@ export async function cost({wait, note}) {
     await wait(300);
     note(`info the cat is on the ${globalThis.__goocatTest?.cat.on ?? '-'}`);
     note(`COST memory ${memory()}`);
+    for (const size of ['floating', 'maximized', 'video']) {
+        const app = openBusy(...size === 'video' ? ['maximized', 'whole'] : [size]);
+        await wait(5000);
+        await sample(size, () => wait(8000));
+        app.force_exit();
+        await wait(1500);
+    }
     const {menu} = Main.panel.statusArea.quickSettings;
     await sample('menus', async () => {
         for (let i = 0; i < 5; i++) {
@@ -237,7 +314,7 @@ export async function timers({wait, note}) {
     await wait(9000);
     Main.overview.hide();
     await wait(3000);
-    const jobs = [['blobbar@local', '_poll'], ['blobbar@local', '_measure'], ['blobbar@local', '_underneath'], ['blobbar@local', '_frame'],
+    const jobs = [['blobbar@local', '_poll'], ['blobbar@local', '_underneath'], ['blobbar@local', '_frame'],
         ['barstyles@local', '_apply'], ['barstyles@local', '_syncBezel'], ['barstyles@local', '_paintTiles'], ['barstyles@local', '_island'],
         ['barstyles@local', '_balance'], ['barstyles@local', '_cover'], ['barstyles@local', '_shift'], ['barstyles@local', '_tuck']];
     const spent = new Map();
@@ -378,7 +455,10 @@ export async function hoard({wait, note}) {
     const key = (k, down) => keys.notify_keyval(GLib.get_monotonic_time(), k, down ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
     const windows = () => global.get_window_actors().map(a => a.meta_window).filter(w => w.get_window_type() === 0 && !w.skip_taskbar);
     const say = name => note(`HOARD ${name}: ${memory()} MB, graphics ${gpuMemory().total}, of it purgeable ${gpuMemory().purgeable}`);
-    note(`HOARD style ${parasite._settings.get_string('style')}`);
+    const skin = GLib.getenv('SHOT_FACES');
+    if (skin)
+        globalThis.__deskwidgetsTest.looks.setLook({skin});
+    note(`HOARD style ${parasite._settings.get_string('style')} ${skin}`);
     for (const app of ['org.gnome.Nautilus', 'org.gnome.Calculator', 'org.gnome.TextEditor'])
         Gio.DesktopAppInfo.new(`${app}.desktop`).launch([], null);
     await wait(5000);

@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {connect, look, switchTo} from './icons.js';
 import {Rooms, toDesktop} from './rooms.js';
 import {isLight, toned} from './tone.js';
+import {Wears} from './wears.js';
 
 const leaving = new Set();      // helpers GNOME has yet to see go
 
@@ -31,7 +32,10 @@ export default toned(class DeskPods extends Extension {
                 return;
             }
             this.actor = actor;
+            // another look is another width
+            const sized = w.connect('size-changed', () => this.lie());
             actor.connect('destroy', () => {        // before GNOME says that the program is gone
+                w.disconnect(sized);
                 if (this.actor === actor)
                     this.actor = null;
             });
@@ -59,7 +63,14 @@ export default toned(class DeskPods extends Extension {
             }
             return Clutter.EVENT_PROPAGATE;
         })]);
-        this.start();
+        // the program starts once the look is known, or it would change right after showing up
+        this.wears = new Wears(now => {
+            this.look = now;
+            if (this.proc)
+                this.dress();
+            else if (!this.timer)
+                this.start();
+        });
     }
 
     area() {
@@ -76,9 +87,45 @@ export default toned(class DeskPods extends Extension {
     place() {
         const a = this.area();
         if (!a || !this.actor) return;
-        this.actor.meta_window.move_frame(true, a.x, a.y);
+        this.lie();
         this.send(this.size(a));
+        // where the glass begins is another place now
+        if (this.look?.glass)
+            this.dress();
         this.rooms?.again();
+    }
+
+    // Original is drawn for the left edge
+    get right() { return this.look.side === 'right' && this.look.skin !== 'original'; }
+
+    // at its edge of the desktop; whether that is another place
+    lie() {
+        const a = this.area(), window = this.actor?.meta_window;
+        if (!a || !window) return false;
+        const {x, y, width} = window.get_frame_rect();
+        const to = this.right ? a.x + a.width - width : a.x;
+        if (x === to && y === a.y) return false;
+        window.move_frame(true, to, a.y);
+        return true;
+    }
+
+    /** The look, as the program wants it. */
+    get worn() {
+        const {glass, ...dress} = this.look, monitor = Main.layoutManager.primaryMonitor, a = this.area();
+        const s = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        return JSON.stringify({dress: {...dress, glass: glass && a ? {file: glass, size: [monitor.width / s, monitor.height / s], at: [(a.x - monitor.x) / s, (a.y - monitor.y) / s]} : null}});
+    }
+
+    dress() {
+        const {worn, actor} = this;
+        if (worn === this.said) return;
+        this.said = worn;
+        this.send(worn);
+        // at the other edge the old picture would show for a moment
+        if (this.lie() && actor) {
+            actor.opacity = 0;
+            actor.ease({opacity: 255, delay: 150, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }
     }
 
     send(line) {
@@ -101,13 +148,14 @@ export default toned(class DeskPods extends Extension {
         const pane = Main.extensionManager.lookup('parasite@local')?.stateObj?.pods?.({
             area: () => this.area(),
             strip: () => this.actor,
+            right: () => this.right,
             lost: () => this.again(),
         }) ?? null;
         const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDIN_PIPE | (pane ? Gio.SubprocessFlags.STDOUT_PIPE : 0)});
         launcher.setenv('GDK_BACKEND', 'wayland', true);
         const area = this.area();
         const args = ['gjs', '-m', this.path + '/helper.js', area ? this.size(area) : '1280x720',
-            isLight() ? 'light' : 'dark', pane ? 'venom' : 'lite'];
+            isLight() ? 'light' : 'dark', pane ? 'venom' : 'lite', this.said = this.worn];
         this.pending = Promise.resolve();
         try {
             if (Meta.WaylandClient.new_subprocess) {
@@ -194,6 +242,7 @@ export default toned(class DeskPods extends Extension {
         this.signals = [];
         if (this.timer) GLib.Source.remove(this.timer);
         this.timer = 0;
+        this.wears.destroy();
         const {proc} = this;
         this.leave();
         proc?.force_exit();

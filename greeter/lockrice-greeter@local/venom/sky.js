@@ -47,22 +47,25 @@ class Sky {
     }
 }
 
-/** The few colours of a picture; NIGHT where there is none, or a slideshow. */
-export async function coloursOf(picture, cancel) {
+/** A picture read at another size; `keep`: in its own shape, inside that size. */
+export const load = (picture, width, height, keep, cancel) => new Promise((done, fail) => picture.read_async(0, cancel, (file, opened) => {
     try {
-        const small = await new Promise((done, fail) => picture.read_async(0, cancel, (file, opened) => {
+        GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(file.read_finish(opened), width, height, keep, cancel, (_, read) => {
             try {
-                GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(file.read_finish(opened), SKY.width, SKY.height, false, cancel, (_, read) => {
-                    try {
-                        done(GdkPixbuf.Pixbuf.new_from_stream_finish(read));
-                    } catch (e) {
-                        fail(e);
-                    }
-                });
+                done(GdkPixbuf.Pixbuf.new_from_stream_finish(read));
             } catch (e) {
                 fail(e);
             }
-        }));
+        });
+    } catch (e) {
+        fail(e);
+    }
+}));
+
+/** The few colours of a picture; NIGHT where there is none, or a slideshow. */
+export async function coloursOf(picture, cancel) {
+    try {
+        const small = await load(picture, SKY.width, SKY.height, false, cancel);
         return skyFrom({bytes: small.get_pixels(), width: SKY.width, height: SKY.height, stride: small.rowstride, channels: small.n_channels});
     } catch {
         return NIGHT;

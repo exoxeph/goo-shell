@@ -5,9 +5,12 @@ import St from 'gi://St';
 
 import {rectOf} from './growth.js';
 import {mood} from './mood.js';
+import {paint, painted} from './paint.js';
 import {Part} from './part.js';
 import {effectPoint, shaderEffect} from './shader.js';
 import {ISLAND, Spring} from './spring.js';
+import {isLight} from './tone.js';
+import {Wears} from './wears.js';
 
 const LIMIT = 6;
 
@@ -39,7 +42,7 @@ function amount(t) {
 
 // Windows: a sheet with a hole in it. On close the hole seals first, then the
 // whole sheet rounds off and sinks. On open the hole grows right through the lip.
-const Rim = shaderEffect('Rim', {frame: 2, bounds: 4, pulse: 4, film: 2}, `
+const Rim = shaderEffect('Rim', {frame: 2, bounds: 4, pulse: 4, film: 2, ink: 4, line: 4}, `
     vec2 p = ${effectPoint('frame')};
     float t = pulse.x;
     bool closing = pulse.y > 0.5;
@@ -74,10 +77,10 @@ const Rim = shaderEffect('Rim', {frame: 2, bounds: 4, pulse: 4, film: 2}, `
         dist = max(dist, -front);
     }
     float fill = clamp(0.5 - dist, 0.0, 1.0);
-    float line = fill - clamp(0.5 - dist - 1.2 * s, 0.0, 1.0);
+    float rim = fill - clamp(0.5 - dist - 1.2 * s, 0.0, 1.0);
     float coverage = closing ? smoothstep(0.0, 0.025, t) : 1.0;
     coverage *= 1.0 - smoothstep(0.93, 1.0, t);
-    cogl_color_out = vec4(vec3(0.08 * line), fill) * coverage;
+    cogl_color_out = ${painted('fill', 'rim')} * coverage;
 `, `
     float skin(vec2 v, vec2 extent, float radius) {
         float r = min(radius, min(extent.x, extent.y));
@@ -113,6 +116,7 @@ export const isApp = win => [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG].inc
 export class Windows extends Part {
     enable() {
         super.enable();
+        this._wears = new Wears(() => {});
         this._states = new Set();
         this._ids = [];
         this._settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -133,6 +137,8 @@ export class Windows extends Part {
         if (this._changed)
             this._settings.disconnect(this._changed);
         super.disable();
+        this._wears?.destroy();
+        this._wears = null;
         this._clear();
     }
 
@@ -154,6 +160,7 @@ export class Windows extends Part {
             return;
 
         const effect = new Rim();
+        effect.setUniforms(paint(this._wears.now, isLight(), 'solid'));
         const canvas = new St.Widget({reactive: false, visible: false, style: 'background-color: black;'});
         const state = {actor, closing, effect, ids: [], t: 0, growth: {canvas, shown: true}};
         this._states.add(state);

@@ -10,6 +10,10 @@
       <default>['~/Projects', '~/Desktop']</default>
       <summary>Folders searched for git repos (up to 3 levels deep)</summary>
     </key>
+    <key name="kept-here" type="as">
+      <default>[]</default>
+      <summary>What is meant to stay on this laptop: paths of projects, or path:branch</summary>
+    </key>
     <key name="badge-local" type="b">
       <default>true</default>
       <summary>Count repos with commits not pushed in the top-bar badge</summary>

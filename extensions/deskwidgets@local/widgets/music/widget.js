@@ -42,7 +42,8 @@ function fileTitle(url) {
 
 export function create(context) {
     let playing = false;
-    const card = starter(context, ({actor, body, header, clear, empty, preview, small, large, end, guard}) => {
+    const card = starter(context, ctx => {
+        const {body, header, clear, empty, preview, small, large, end, guard, after, kit, face} = ctx;
         const players = new Map();
         const cancel = new Gio.Cancellable();
         const session = new Soup.Session({timeout: 10});
@@ -50,8 +51,8 @@ export function create(context) {
         let order = 0;
         // across the whole card; the large one has height to spare
         const count = small ? 24 : 56;
-        const tall = small ? 22 : large ? 124 : 30;
-        let bars = [];
+        const tall = small ? 22 : large ? face ? 74 : 124 : 30;
+        let bars = [], song = {};
         // the newest levels; each bar glides there, so twenty readings a second look continuous
         const sound = new Spectrum(line => {
             const heard = line === null ? Array(count).fill(0) : levels(line, count);
@@ -65,7 +66,7 @@ export function create(context) {
             const strip = row(parent, false, 'dw-bars');
             strip.x_expand = true;
             strip.x_align = Clutter.ActorAlign.CENTER;
-            const color = header.style?.match(/color: *([^;]+)/)?.[1] ?? ink('#ffffff');
+            const color = kit?.night.colors.accent ?? header.style?.match(/color: *([^;]+)/)?.[1] ?? ink('#ffffff');
             bars = Array.from({length: count}, () => {
                 const bar = new St.Widget({style_class: 'dw-bar-level', y_expand: false,
                     y_align: Clutter.ActorAlign.END, height: tall * St.ThemeContext.get_for_stage(global.stage).scale_factor});
@@ -122,45 +123,81 @@ export function create(context) {
             if (!current?.playing || preview)
                 sound.stop();
             if (!current) {
-                bars = [];
+                [bars, song] = [[], {}];
                 return empty('No music playing');
             }
             clear();
             const {proxy} = current;
             const metadata = proxy.get_cached_property('Metadata')?.recursiveUnpack() ?? {};
+            const title = metadata['xesam:title']?.trim() || fileTitle(metadata['xesam:url']) || 'Unknown track';
+            const artist = metadata['xesam:artist']?.join(', ');
+            const cover = coverFile(metadata['mpris:artUrl']);
+            const can = name => proxy.get_cached_property(name)?.unpack();
+            const call = (method, args = null) => preview || proxy.call(method, args, Gio.DBusCallFlags.NONE, 3000, cancel, null);
+            const buttons = [
+                ['Previous', 'media-skip-backward-symbolic', can('CanGoPrevious') === true],
+                ['PlayPause', 'media-playback-' + (current.playing ? 'pause' : 'start') + '-symbolic', true],
+                ['Next', 'media-skip-forward-symbolic', can('CanGoNext') !== false],
+            ].filter(b => b[2]).map(([method, icon]) => [method, icon, () => call(method)]);
+            if (face)
+                return look({proxy, metadata, title, artist, cover, buttons, call, can});
             const main = row(body);
             const art = new St.Icon({icon_size: small ? 44 : large ? 144 : 96,
                 style_class: 'dw-cover', icon_name: 'audio-x-generic-symbolic'});
-            const cover = coverFile(metadata['mpris:artUrl']);
             if (cover)
                 art.gicon = Gio.FileIcon.new(cover);
             main.add_child(art);
             const info = row(main, true);
-            const title = metadata['xesam:title']?.trim() || fileTitle(metadata['xesam:url']);
-            text(info, title || 'Unknown track', 'dw-strong');
-            const artist = metadata['xesam:artist']?.join(', ');
+            text(info, title, 'dw-strong');
             if (!small && artist)
                 text(info, artist);
             if (large && metadata['xesam:album'])
                 text(info, metadata['xesam:album']);
             const controls = row(small ? body : info);
-            const can = name => proxy.get_cached_property(name)?.unpack();
-            const buttons = [
-                ['Previous', 'media-skip-backward-symbolic', can('CanGoPrevious') === true],
-                ['PlayPause', 'media-playback-' + (current.playing ? 'pause' : 'start') + '-symbolic', true],
-                ['Next', 'media-skip-forward-symbolic', can('CanGoNext') !== false],
-            ];
-            for (const [method, icon] of buttons.filter(b => b[2])) {
-                const button = action(controls, method, () => {
-                    if (!preview)
-                        proxy.call(method, null, Gio.DBusCallFlags.NONE, 3000, cancel, null);
-                }, icon);
-                button.reactive = !preview;
-            }
+            for (const [method, icon, run] of buttons)
+                action(controls, method, run, icon).reactive = !preview;
             // a row of its own: next to three buttons it runs off a small card
             visualiser(body);
             if (current.playing && !preview)
                 sound.start();
+        }
+        // a face shows where the song is: asked once, then counted on, for as long as it plays
+        function look({proxy, metadata, title, artist, cover, buttons, call, can}) {
+            const mine = song = {}, length = (metadata['mpris:length'] ?? 0) / 1e6, id = metadata['mpris:trackid'];
+            const now = () => GLib.get_monotonic_time() / 1e6;
+            let from = null, bound = 0;
+            const at = () => Math.min(length, from + (playing ? now() - bound : 0));
+            const show = face(ctx, {title, artist, album: metadata['xesam:album'], cover, buttons, length, playing,
+                seek: can('CanSeek') && id ? share => call('SetPosition', new GLib.Variant('(ox)', [id, Math.round(share * length * 1e6)])) : null,
+                visualiser: large ? visualiser : null});
+            if (large && playing && !preview)
+                sound.start();
+            if (!length)
+                return;
+            const tick = () => {
+                if (mine !== song || from === null)
+                    return;
+                show(at());
+                if (playing)
+                    after(1000 - at() % 1 * 1000, tick);
+            };
+            const heard = us => {
+                const first = from === null;
+                [from, bound] = [us / 1e6, now()];
+                if (first)
+                    tick();
+                else
+                    show(at());
+            };
+            song.heard = heard;
+            Gio.DBus.session.call(proxy.g_name, path, 'org.freedesktop.DBus.Properties', 'Get', new GLib.Variant('(ss)', [iface, 'Position']),
+                null, Gio.DBusCallFlags.NONE, 3000, cancel, guard((bus, result) => {
+                    try {
+                        const [value] = bus.call_finish(result).recursiveUnpack();
+                        if (mine === song && typeof value === 'number')
+                            heard(value);
+                    } catch { /* it does not say */ }
+                }));
         }
         function track(name, present) {
             if (!name.startsWith(prefix))
@@ -178,6 +215,8 @@ export function create(context) {
                     try {
                         record.proxy = Gio.DBusProxy.new_finish(result);
                         record.signals.on(record.proxy, 'g-properties-changed', guard(render));
+                        record.signals.on(record.proxy, 'g-signal', guard((_, sender, signal, args) =>
+                            signal === 'Seeked' && record.playing && song.heard?.(args.deepUnpack()[0])));
                         render();
                     } catch { players.delete(name); }
                 }));

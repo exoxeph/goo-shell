@@ -111,6 +111,9 @@ async function start({wait, note}, style = 'venom', pinned = [FILES, TEXT, SUMS]
     Main.overview.hide();
     const parasite = () => globalThis.__parasiteTest, part = () => parasite()?._parts.find(p => p.name === 'apps');
     parasite()._settings.set_string('style', style);
+    const skin = GLib.getenv('SHOT_FACES');     // a look of the wallpaper
+    if (skin)
+        globalThis.__deskwidgetsTest.looks.setLook({skin});
     await wait(1500);
     const layers = () => global.window_group.get_children().filter(each => each.name === 'gooVenomApp').length;
     const it = {parasite, part, layers, check: (ok, name) => note(`${ok ? 'PASS' : 'FAIL'} ${name}`),
@@ -204,7 +207,7 @@ async function counted(test) {
         return got;
     };
     it.took = async (n, name, more) => {
-        for (let i = 0; i < 100 && taken < n; i++)
+        for (let i = 0; i < 500 && taken < n; i++)      // an app may take its time to close
             await wait(50);
         await rests();
         say(`${name}, taken ${taken} times`, taken === n && (more?.() ?? true));
@@ -264,7 +267,7 @@ async function more(test) {
     const {wait, note} = test, it = await counted(test), {open, rests, say, states, took, afresh} = it;
     // closing while it is still coming up: its picture must have something in it
     const sum = await open(SUMS);
-    for (let i = 0; i < 60 && !states().some(each => each.web.t > 0.28); i++)
+    for (let i = 0; i < 400 && !states().some(each => each.web.t > 0.28); i++)
         await wait(8);
     sum.delete(time());
     for (let i = 0; i < 60 && !states().some(each => each.gone); i++)

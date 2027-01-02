@@ -6,11 +6,13 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ink} from '../tone.js';
-import {Look} from './look.js';
-import {Bare, Flow, MOST, ROUND, Threads} from './pods-look.js';
-import {OUT, Run, Ties, holdOn} from './pods.js';
+import {dressed} from './dressed.js';
+import {SMALL} from './grown-look.js';
+import {FLOWS, MOST, Threads} from './pods-look.js';
+import {Ties, holdOn} from './pods.js';
 import {PACE, Wet} from './sheet.js';
-import {clamp, ease, held, mix, pad} from './strand.js';
+import {snatch, wish} from './snatch.js';
+import {clamp, ease, held, mix, pad, spring} from './strand.js';
 import {FULL} from './web.js';
 
 const AROUND = 30;              // logical pixels around the goo
@@ -22,16 +24,15 @@ const LOBE = [72, 68];          // a pod in the hand
 
 const VERTICAL = 'orientation' in St.BoxLayout.prototype ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
 
-const inside = ([x, y], [bx, by, w, h]) => [clamp(x, bx, bx + w), clamp(y, by, by + h)];
-
 /** One pod's goo, there only while it runs. */
 class Goo {
     constructor(pane, id, box, from) {
-        Object.assign(this, {pane, id, part: pane.part, box, growth: {shown: true, canvas: null}, actor: null, done: null});
-        this.run = new Run(box, inside(from, box));
+        Object.assign(this, {pane, id, part: pane.part, box, growth: {shown: true, canvas: null}, actor: null, done: null, round: pane.part._round});
+        this.way = pane.part._way;
+        this.run = new this.way.Run(box, from);
         this.layer = new St.Widget({reactive: false, name: 'gooVenomPod'});
         this.view = new St.Widget({reactive: false, clip_to_allocation: true});
-        this.view.add_effect(this.bare = new Bare());
+        this.view.add_effect(this.shows = new this.way.Shown());
         this.layer.add_child(this.view);
         this.growth.canvas = this.layer;
         pane.lay(this.layer);
@@ -40,9 +41,9 @@ class Goo {
 
     // as large as the pod, which may still get its size
     _sheet() {
-        const [, , w, h] = this.box, {part, layer} = this;
+        const {part, layer} = this, [left, top, right, bottom] = this.reach = this.run.reach(AROUND);
         this.sheet?.frame.destroy();
-        this.sheet = part._sharp(Flow, w + 2 * AROUND, h + 2 * AROUND, 1);
+        this.sheet = part._sharp(this.way.Height, right - left, bottom - top, 1);
         layer.add_child(this.sheet.frame);
         this.moved = true;
     }
@@ -50,8 +51,8 @@ class Goo {
     fit(box) {
         const [, , w, h] = this.box;
         this.box = box;
-        this.run.lay(box, inside(this.run.from, box));
-        if (box[2] !== w || box[3] !== h)
+        this.run.lay(box);
+        if (box[2] !== w || box[3] !== h || this.run.reach(AROUND).some((v, i) => v !== this.reach[i]))
             this._sheet();
         this.moved = true;
         this.part._wake();
@@ -90,22 +91,21 @@ class Goo {
     }
 
     place() {
-        const {pane, part, run, view, box: [x, y, w, h], sheet: {frame, canvas, effects: [look, flow], size}} = this, s = part._scale, area = pane.page.area(), z = size.place[2];
+        const {pane, part, run, view, box: [x, y, w, h], sheet, round, reach} = this, {frame, canvas, effects: [, goo], size} = sheet, s = part._scale, area = pane.page.area(), z = size.place[2];
         if (!area)
             return;
         pane.lay(this.layer, this.actor ?? undefined);       // a window may have been raised
         if (this.actor?.opacity)
             this.actor.opacity = 0;         // GNOME shows it once it is there
-        const [left, top] = [area.x + x * s, area.y + y * s], [fx, fy] = run.from, calm = ease(1.05, OUT, run.front);
-        const shape = {pane: [w, h, ROUND, run.seed], run: [run.front, fx - x - w / 2, fy - y, run.far]};
+        const [left, top] = [area.x + x * s, area.y + y * s], numbers = this.way.uniforms(run, round);
         view.set_position(left, top);
         view.set_size(w * s, h * s);
-        this.bare.setUniforms({frame: view.get_size(), place: [w / 2 * s, 0, s, s * part._dots], ...shape});
+        this.shows.setUniforms({frame: view.get_size(), place: [w / 2 * s, 0, s, s * part._dots], ...numbers.both, ...numbers.shown});
         view.queue_redraw();
-        frame.set_position(left - AROUND * s, top - AROUND * s);
-        const place = [(w / 2 + AROUND) * z, AROUND * z, z, size.place[3]];
-        flow.setUniforms({frame: size.frame, place, ...shape});
-        look.setUniforms({frame: size.frame, place, ...part._light(), time: [1.2 + (FULL - 1.2) * calm, run.seed, 0, 0], room: [w / 2, h, ROUND],
+        frame.set_position(left + (w / 2 + reach[0]) * s, top + reach[1] * s);
+        const place = [-reach[0] * z, -reach[1] * z, z, size.place[3]];
+        goo.setUniforms({frame: size.frame, place, ...numbers.both, ...numbers.goo});
+        part._lit(sheet, place, {time: numbers.time, room: [w / 2, h, round],
             screen: [x + w / 2, y, area.width / s, area.height / s]});
         canvas.queue_redraw();
     }
@@ -132,6 +132,7 @@ class Hand {
         } else if (kind === 'pull') {
             this.ties = new Ties(6, [900, 999], [1.1, 2.6]);
             this.slot = pane.pointer();
+            this.reach = spring(0, 380, 26, 0.004);
         }
         this._stack();
     }
@@ -150,10 +151,13 @@ class Hand {
     }
 
     _lobe() {
-        const {name, count} = this, box = new St.BoxLayout({name: 'gooVenomHand', reactive: false, ...VERTICAL, width: LOBE[0] * this.part._scale, height: LOBE[1] * this.part._scale,
-            style: ink('background-color: #000; border-radius: 30px; padding: 14px 6px 0 6px;')});
-        for (const [text, style] of [[count, 'color: #fff; font-weight: bold; font-size: 17px;'], [name, 'color: #b4b4b9; font-size: 9px;']])
-            box.add_child(new St.Label({text, style: ink(style), x_align: Clutter.ActorAlign.CENTER}));
+        const {name, count, part: {_colors: colors, _round: round}} = this;
+        const [body, high, low] = colors ? [`background-color: ${colors.solid}; border: 1px solid ${colors.edge}; border-radius: ${Math.min(18, round)}px;`, `color: ${colors.hi};`, `color: ${colors.mid};`]
+            : [ink('background-color: #000; border-radius: 30px;'), ink('color: #fff;'), ink('color: #b4b4b9;')];
+        const box = new St.BoxLayout({name: 'gooVenomHand', reactive: false, ...VERTICAL, width: LOBE[0] * this.part._scale, height: LOBE[1] * this.part._scale,
+            style: `${body} padding: 14px 6px 0 6px;`});
+        for (const [text, style] of [[count, `${high} font-weight: bold; font-size: 17px;`], [name, `${low} font-size: 9px;`]])
+            box.add_child(new St.Label({text, style, x_align: Clutter.ActorAlign.CENTER}));
         box.set_pivot_point(0.5, 0.5);
         return box;
     }
@@ -191,12 +195,12 @@ class Hand {
 
     // out of a pod, and towards a file that lies there
     _pull(at, dt) {
-        const lines = [], box = this.pane.boxes.get(this.id);
+        const lines = this.part._colors ? this._snatch(at, dt) : [], box = this.pane.boxes.get(this.id);
         this.spots = null;
         this.room = [0, -100, 9999, 9999];
         const near = this.let === null && [...this.pane.loose].filter(id => id !== this.id).map(id => this.pane.boxes.get(id)).filter(Boolean)
             .map(([x, y, w]) => [x + w / 2, y + 28]).map(to => [to, Math.hypot(to[0] - at[0], to[1] - at[1])]).sort((a, b) => a[1] - b[1])[0];
-        if (near && near[1] < REACH && near[1] > 8) {
+        if (!this.part._colors && near && near[1] < REACH && near[1] > 8) {
             const [[x, y], far] = near, u = clamp((REACH - far) / 90);
             for (const [d, thick] of [[-7, 1.3], [3, 1.9]])
                 lines.push(held([x, y + d], [mix(x, at[0], u), mix(y, at[1], u) + d], thick * clamp(far / 130, 0.5, 1), 90, d * 0.7, 1.6));
@@ -212,10 +216,24 @@ class Hand {
                 this.room = [box[0] + 4, box[1] + 4, box[2] - 8, box[3] - 8];
             lines.push(...this.ties.lines());
             this.gone = this.exit ? (this.gone ?? 0) + dt : 0;
-            if (!this.ties.gone && lines.length)
+            if (!this.ties.gone && lines.length && !this.part._colors)
                 this.spots = [...from, 50, 0.8 * (1 - ease(0, 0.28, this.gone)), ...(this.exit ?? end), 40, 0.8 * (1 - ease(0, 0.28, this.gone))];
         }
         return lines;
+    }
+
+    // in the looks: the strip, or a file that lies there, reaches for the one in the hand
+    _snatch(at, dt) {
+        const {edge, rows = []} = this, spots = [...this.pane.loose].filter(id => id !== this.id).map(id => this.pane.boxes.get(id)).filter(Boolean).map(([x, y, w]) => [x + w / 2, y + 28]);
+        const row = rows.find(([y, h]) => Math.abs(at[1] - y) < h / 2);
+        const [root, far] = [...row ? [[edge, row[0]]] : [], ...spots].map(from => [from, Math.hypot(from[0] - at[0], from[1] - at[1])]).sort((a, b) => a[1] - b[1])[0] ?? [null, Infinity];
+        // not out of the pod it is still in
+        const [x, y, w, h] = this.pane.boxes.get(this.id) ?? [0, 0, 0, 0], inside = at[0] > x && at[0] < x + w && at[1] > y && at[1] < y + h;
+        this.reach.target = this.let === null && !inside ? wish(far) : 0;
+        if (this.reach.target)
+            this.root = root;
+        this.reach.step(dt);
+        return this.root ? snatch(this.root, at, this.reach.value) : [];
     }
 
     // a pod that is held near the strip is reached for
@@ -224,14 +242,15 @@ class Hand {
         this.room = [0, -100, 9999, 9999];
         if (!box || this.let !== null)
             return [];
-        const [x, y] = box, u = clamp((EDGE - x) / 90), foot = clamp(y + 20, 30, 9999);
+        const {page} = this.pane, [x, y, w] = box, wide = page.area().width / this.part._scale, right = page.right();
+        const near = right ? wide - x - w : x, root = right ? wide - 3 : 3, end = right ? x + w - 2 : x + 2, u = clamp((EDGE - near) / 90), foot = clamp(y + 20, 30, 9999);
         this.at = [x, y + 20];
-        return u < 0.02 || x < 8 ? [] : [[-12, 1.6], [0, 2.8], [13, 1.4]].map(([d, thick]) =>
-            held([3, foot + d], [mix(3, x + 2, u), mix(foot + d, y + 20 + d * 0.7, u)], thick, 90, d * 0.5, 2));
+        return u < 0.02 || near < 8 ? [] : [[-12, 1.6], [0, 2.8], [13, 1.4]].map(([d, thick]) =>
+            held([root, foot + d], [mix(root, end, u), mix(foot + d, y + 20 + d * 0.7, u)], thick, 90, d * 0.5, 2));
     }
 
     _draw(lines, at) {
-        const {part, sheet: {frame, canvas, effects: [look, threads], size}} = this, s = part._scale, area = this.pane.page.area(), z = size.place[2];
+        const {part, sheet} = this, {frame, canvas, effects: [, threads], size} = sheet, s = part._scale, area = this.pane.page.area(), z = size.place[2];
         frame.visible = lines.length > 0;
         if (!lines.length || !area)
             return;
@@ -240,7 +259,7 @@ class Hand {
         frame.set_position(area.x + x * s, area.y + y * s);
         const place = [-x * z, -y * z, z, size.place[3]];
         threads.setUniforms({frame: size.frame, place, count: lines.length, seed: this.seed, room: this.room, spots: this.spots ?? DRY, ends: pad(lines.map(each => each[0]), MOST, 4), ways: pad(lines.map(each => each[1]), MOST, 4)});
-        look.setUniforms({frame: size.frame, place, ...part._light(), time: [FULL, this.seed, 0, 0], room: this.spots ? ALL : [0, 0, 0], screen: [0, 0, area.width / s, area.height / s]});
+        part._lit(sheet, place, {time: [FULL, this.seed, 0, 0], room: this.spots ? ALL : [0, 0, 0], screen: [0, 0, area.width / s, area.height / s]});
         canvas.queue_redraw();
         this.at = at;
     }
@@ -251,7 +270,7 @@ class Hand {
     }
 }
 
-/** `page` is deskpods' side: {area(): the desktop in pixels of the stage, strip(): the window at the edge, lost(): it has to do
+/** `page` is deskpods' side: {area(): the desktop in pixels of the stage, strip(): the window at the edge, right(): whether that is the right one, lost(): it has to do
  *  without}. Everything it says is in logical pixels from the area's corner. */
 class Pane {
     constructor(part, page) {
@@ -288,7 +307,7 @@ class Pane {
         const goo = this._goo(id);
         if (goo) {
             goo.done = null;
-            goo.run.open();
+            goo.run.rise();
             goo.fit(box);
         } else if (from && this.part._able) {
             this.part._guard(() => {
@@ -331,11 +350,11 @@ class Pane {
             let goo = this._goo(id);
             if (!goo) {
                 goo = new Goo(this, id, box, to);
-                goo.run.t = 1;
+                goo.run.put();
                 goo.wear(actor);
                 this.part._states.add(goo);
             }
-            goo.run.shut();
+            goo.run.sink();
             goo.done = over;
             goo.place();
         });
@@ -354,8 +373,9 @@ class Pane {
         this._take('carry', more);
     }
 
-    pull(id) {
-        this._take('pull', {id});
+    /** `strip`: {edge: where the strip ends, rows: [[middle, height]…] of the pods in it}. */
+    pull(id, strip) {
+        this._take('pull', {id, ...strip});
     }
 
     tug(id) {
@@ -393,8 +413,15 @@ class Pane {
     }
 }
 
-export class Pods extends Wet {
-    _kinds = [Look, Flow, Bare, Threads];
+export class Pods extends dressed(Wet) {
+    get _kinds() {
+        return [this._way.Height, this._way.Shown, Threads];
+    }
+
+    // how a pod comes: the wallpaper's look decides
+    get _way() {
+        return this._skin === 'original' ? FLOWS : SMALL;
+    }
 
     enable() {
         super.enable();
@@ -431,7 +458,10 @@ export class Pods extends Wet {
         for (const item of this._states) {
             if (!item.run)
                 continue;
-            item.run.t = t;
+            if (item.run.hold)
+                item.run.hold(t);
+            else
+                item.run.t = t;
             this._guard(() => item.place());
         }
     }

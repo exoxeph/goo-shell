@@ -3,6 +3,7 @@
 // boards, folders, Wi-Fi names, a city or time zone, widget approvals or your own command shortcuts.
 
 import {ISLE_PAGES} from './actions.js';
+import {accepted} from './tools/skins.js';
 
 export const FORMAT = 'goo-shell settings';
 
@@ -10,7 +11,7 @@ export const ADDONS = ['barstyles@local', 'blobbar@local', 'barstats@local', 'no
     'parasite@local', 'lockrice@local', 'deskwidgets@local', 'codepulse@local', 'goocat@local', 'isle@zickrian.github.io'];
 
 export const BARS = ['spread', 'grouped', 'capsule', 'bezel'];
-export const WIDGETS = ['calendar', 'clock', 'github', 'music', 'sticky', 'system', 'today', 'updates', 'weather', 'wifi', 'yarn'];
+export const WIDGETS = ['calendar', 'clock', 'focus', 'github', 'music', 'projects', 'sticky', 'system', 'today', 'updates', 'weather', 'wifi', 'yarn'];
 
 const bool = v => typeof v === 'boolean';
 const clock = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -58,7 +59,7 @@ export function cleanPositions(values) {
 
 /**
  * A file's text → only what may be applied. Throws when it is not one of ours.
- * {addons, settings, widgets, positions, bar, colour, wallpaper}
+ * {addons, settings, widgets, positions, bar, colour, look, wallpaper}
  */
 export function clean(text) {
     if (typeof text !== 'string' || text.length > 40e6)
@@ -71,7 +72,7 @@ export function clean(text) {
     }
     if (!isObject(data) || data.format !== FORMAT || data.version !== 1)
         throw Error('That is not a Goo Shell settings file');
-    const out = {addons: {}, settings: {}, widgets: null, positions: null, bar: null, colour: null, wallpaper: null};
+    const out = {addons: {}, settings: {}, widgets: null, positions: null, bar: null, colour: null, look: null, wallpaper: null};
     for (const uuid of ADDONS) {
         if (bool(data.addons?.[uuid]))
             out.addons[uuid] = data.addons[uuid];
@@ -91,6 +92,8 @@ export function clean(text) {
         out.bar = data.bar;
     if (data.colour === 'auto' || (typeof data.colour === 'string' && /^#[0-9a-f]{6}$/i.test(data.colour)))
         out.colour = data.colour.toLowerCase();
+    if (isObject(data.look))
+        out.look = accepted(data.look);
     const picture = data.wallpaper;
     if (isObject(picture) && ['png', 'jpg', 'webp'].includes(picture.type) &&
         typeof picture.data === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(picture.data.slice(0, 4096)))

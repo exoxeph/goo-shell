@@ -14,29 +14,31 @@ function month(now) {
 }
 
 export function create(context) {
-    const card = starter(context, ({body, clear, small, large, watch, after}) => {
+    const card = starter(context, ctx => {
+        const {body, clear, small, large, watch, after, face} = ctx;
         const source = Main.panel.statusArea.dateMenu?._eventSource;
         function draw() {
             clear();
             const now = new Date();
+            const when = event => event.date <= from && event.end >= until ? 'All day' :
+                event.date.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
+            const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const until = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            const events = small ? [] : source?.getEvents?.(from, until) ?? [];
+            if (face)
+                return face(ctx, {now, events: events.map(event => [when(event), event.summary])});
             if (small) {
                 text(body, String(now.getDate()), 'dw-figure');
                 text(body, now.toLocaleDateString(undefined, {weekday: 'long'}));
                 return;
             }
-            const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const until = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
             text(body, now.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'}), 'dw-strong');
             if (large)
                 text(body, month(now), 'dw-month');
-            const events = source?.getEvents?.(from, until) ?? [];
             if (!events.length)
                 text(body, source?.isLoading ? 'Loading events…' : 'No events today');
-            for (const event of events.slice(0, large ? 3 : 2)) {
-                const hour = event.date <= from && event.end >= until ? 'All day' :
-                    event.date.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
-                text(body, hour + '    ' + event.summary);
-            }
+            for (const event of events.slice(0, large ? 3 : 2))
+                text(body, when(event) + '    ' + event.summary);
         }
         if (source && !small)
             watch(source, 'changed', draw);

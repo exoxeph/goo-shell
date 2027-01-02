@@ -121,10 +121,10 @@ function sample(groups, room) {
             const i0 = max(0, floor((min(a, c) - big - x0) / CELL)), i1 = min(w - 1, ceil((max(a, c) + big - x0) / CELL));
             const j0 = max(0, floor((min(b, d) - big - y0) / CELL)), j1 = min(h - 1, ceil((max(b, d) + big - y0) / CELL));
             for (let j = j0; j <= j1; j++) {
-                const y = y0 + j * CELL;
-                for (let i = i0; i <= i1; i++) {
-                    const x = x0 + i * CELL, t = l < 1e-6 ? 0 : max(0, min(1, ((x - a) * dx + (y - b) * dy) / l));
-                    v[j * w + i] = join(v[j * w + i], hypot(x - a - dx * t, y - b - dy * t) - r - (s - r) * t);
+                const y = y0 + j * CELL - b;
+                for (let i = i0, k = j * w + i0; i <= i1; i++, k++) {       // the busiest lines of the cat: no hypot here, it is slow
+                    const x = x0 + i * CELL - a, t = l < 1e-6 ? 0 : max(0, min(1, (x * dx + y * dy) / l)), ex = x - dx * t, ey = y - dy * t;
+                    v[k] = join(v[k], sqrt(ex * ex + ey * ey) - r - (s - r) * t);
                 }
             }
         }
@@ -142,40 +142,43 @@ function valueAt({x0, y0, w, v}, x, y) {
 
 /** Closed outlines where the field equals `level` (marching squares). */
 export function outline({x0, y0, w, h, v}, level) {
-    const next = new Map(), where = new Map();
-    const cut = (i, j, down) => {           // the crossing on a cell side, named by the side
-        const key = (j * w + i) * 2 + down;
-        if (!where.has(key)) {
-            const a = v[j * w + i] - level, b = (down ? v[(j + 1) * w + i] : v[j * w + i + 1]) - level, t = a / (a - b);
-            where.set(key, [x0 + (i + (down ? 0 : t)) * CELL, y0 + (j + (down ? t : 0)) * CELL]);
-        }
-        return key;
+    // a cell side is known by a number: twice its first corner's, and one more if it goes down
+    const next = new Int32Array(w * h * 2).fill(-1), starts = [], loops = [];
+    const at = side => {           // where the outline crosses it
+        const k = side >> 1, down = side & 1, i = k % w, j = (k - i) / w;
+        const a = v[k] - level, b = v[down ? k + w : k + 1] - level, t = a / (a - b);
+        return [x0 + (i + (down ? 0 : t)) * CELL, y0 + (j + (down ? t : 0)) * CELL];
+    };
+    const go = (from, to) => {
+        next[from] = to;
+        starts.push(from);
     };
     for (let j = 0; j < h - 1; j++) {
-        for (let i = 0; i < w - 1; i++) {
-            const a = v[j * w + i] < level, b = v[j * w + i + 1] < level, c = v[(j + 1) * w + i + 1] < level, d = v[(j + 1) * w + i] < level;
-            if (a === b && b === c && c === d)
-                continue;
-            // inside is always on the same hand, so every side is left once and entered once
-            const out = [], into = [];
-            if (a !== b) (a ? out : into).push(cut(i, j, 0));
-            if (b !== c) (b ? out : into).push(cut(i + 1, j, 1));
-            if (c !== d) (c ? out : into).push(cut(i, j + 1, 0));
-            if (d !== a) (d ? out : into).push(cut(i, j, 1));
-            if (out.length === 2 && a)      // a saddle: cut the two inside corners apart
-                into.reverse();
-            for (let k = 0; k < out.length; k++)
-                next.set(into[k], out[k]);
+        let k = j * w, a = v[k] < level, d = v[k + w] < level;
+        for (let i = 0; i < w - 1; i++, k++) {
+            const b = v[k + 1] < level, c = v[k + w + 1] < level;
+            if (a !== b || b !== c || c !== d) {
+                const top = k * 2, left = top + 1, right = top + 3, bottom = (k + w) * 2;
+                // inside is always on the same hand, so every side is left once and entered once
+                if (a !== b && b !== c && c !== d) {        // a saddle: cut the two inside corners apart
+                    go(a ? left : top, a ? top : right);
+                    go(a ? right : bottom, a ? bottom : left);
+                } else {
+                    const into = a !== b && !a ? top : b !== c && !b ? right : c !== d && !c ? bottom : left;
+                    go(into, a !== b && a ? top : b !== c && b ? right : c !== d && c ? bottom : left);
+                }
+            }
+            a = b;
+            d = c;
         }
     }
-    const loops = [];
-    while (next.size) {
-        const loop = [], start = next.keys().next().value;
-        for (let key = start; next.has(key);) {
-            loop.push(where.get(key));
-            const to = next.get(key);
-            next.delete(key);
-            key = to;
+    for (const start of starts) {
+        const loop = [];
+        for (let side = start; next[side] >= 0;) {
+            loop.push(at(side));
+            const to = next[side];
+            next[side] = -1;
+            side = to;
         }
         if (loop.length > 5)
             loops.push(loop);

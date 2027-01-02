@@ -1,12 +1,16 @@
+import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ISLE, enter} from './settings.js';
 import {ink} from './tone.js';
+import {Tuck} from './tuck.js';
 
 // CSS pixels, like Isle's open notch shoulder. Set to zero for square corners.
 const RADIUS = 22;
-const STYLE = 'barstyles-bezel';
+/** The bar in the frame's black. */
+export const STYLE = 'barstyles-bezel';
+const SMEAR = 3;        // how far the notch runs out to each side as it melts into the bar, for each pixel it hangs
 
 function check(island) {
     const box = Main.layoutManager.panelBox;
@@ -51,6 +55,52 @@ function corner(right, bottom) {
     return area;
 }
 
+/** What joins the notch to the frame on one side: its shoulder, and on the way into the bar the side itself, slumped. */
+class Join extends St.DrawingArea {
+    static {
+        GObject.registerClass(this);
+    }
+
+    /** `radius` of the shoulder; the slope from `out` beside the notch's edge to `into` it, `deep`, steepest at `bend`; `corner`: the notch's own; `right`: the notch's right side. */
+    shape(at) {
+        const {_at: was} = this;
+        if (was && Object.keys(at).every(key => at[key] === was[key]))
+            return;
+        const {radius, out, corner, deep, right, edge, y} = at, wide = Math.max(radius, out);
+        this.set_size(corner + wide, Math.max(radius, deep));
+        this.set_position(right ? edge - corner : edge - wide, y);
+        this._at = at;
+        this.queue_repaint();
+    }
+
+    vfunc_repaint() {
+        const cr = this.get_context(), [width] = this.get_surface_size(), {radius: r, out, into, bend, corner, deep, right} = this._at;
+        try {
+            if (!right) {
+                cr.translate(width, 0);
+                cr.scale(-1, 1);
+            }
+            cr.translate(corner, 0);
+            cr.setSourceRGB(...ink([0, 0, 0]));
+            cr.moveTo(0, 0);
+            cr.lineTo(r, 0);
+            cr.arcNegative(r, r, r, -Math.PI / 2, -Math.PI);
+            cr.closePath();
+            cr.fill();
+            if (out > 0) {
+                cr.moveTo(-corner, 0);
+                cr.lineTo(out, 0);
+                cr.curveTo(bend, 0, bend, deep, -into, deep);
+                cr.lineTo(-corner, deep);
+                cr.closePath();
+                cr.fill();
+            }
+        } finally {
+            cr.$dispose();
+        }
+    }
+}
+
 export class Bezel {
     corners = [];
     _signals = [];
@@ -80,10 +130,10 @@ export class Bezel {
     }
 
     start(island) {
-        check(island);
+        const controller = check(island);
         enter();
+        this._tuck = new Tuck(controller);
         const layout = Main.layoutManager;
-        layout.panelBox.add_style_class_name(STYLE);
         for (let i = 0; i < 4; i++) {
             const area = corner(i % 2, i >= 2);
             global.stage.add_child(area);
@@ -95,7 +145,7 @@ export class Bezel {
 
         // The concave corners face each other. Keep them behind Isle and out of its layout.
         for (let i = 0; i < 2; i++) {
-            const area = corner(i === 0, false);
+            const area = new Join({reactive: false, visible: false});
             layout.uiGroup.insert_child_below(area, island);
             area.connect('destroy', () => {
                 delete this._joins[i];
@@ -119,6 +169,7 @@ export class Bezel {
         if (!controller._topBar.blendsIn || controller._pill || controller._settings.get_boolean('island-in-top-bar'))
             throw new Error('Isle is no longer drawing a hanging black notch');
         this._watch(island);
+        this._tuck.look();
         this.sync();
     }
 
@@ -155,16 +206,20 @@ export class Bezel {
         const y = panelBox.y + panelBox.height;
         const depth = monitor.y + island._height.value - y;
         const radius = Math.round(Math.min(island._shoulder.value, depth / 2));
+        // on its way into the bar it does not only get shorter: its sides slump and run out along the frame
+        const gone = Math.max(0, 1 - depth / this._tuck.depth), full = this._tuck.depth;
         const middle = monitor.x + monitor.width / 2;
         const width = island._width.value;
+        // at first it is the notch's own rounded side, soon all of the slope is beside it
+        const soon = Math.min(1, gone * 2.5), out = gone && Math.round(radius * 0.6 + gone * full * SMEAR), bend = out * 0.45 * soon;
+        const corner = Math.ceil(Math.max(0, Math.min(island._radius.value, width / 3))), into = corner * (1 - soon);
         this._joins.forEach((area, i) => {
             area.visible = radius > 0 && width > 0;
             if (!area.visible)
                 return;
             area.opacity = island.opacity;
-            area.set_size(radius, radius);
-            const edge = i ? Math.floor(middle + width / 2) : Math.ceil(middle - width / 2);
-            area.set_position(i ? edge : edge - radius, y);
+            area.shape({radius, out, into, bend, corner, deep: Math.round(depth), right: i === 1, y,
+                edge: i ? Math.floor(middle + width / 2) : Math.ceil(middle - width / 2)});
         });
     }
 
@@ -185,13 +240,13 @@ export class Bezel {
     }
 
     destroy() {
+        this._tuck?.destroy();
         this._watch(null);
         this._joins.forEach(area => area.destroy());
         this._joins.length = 0;
         for (const [actor, id] of this._signals)
             actor.disconnect(id);
         this.corners.forEach(area => area.destroy());
-        Main.layoutManager.panelBox.remove_style_class_name(STYLE);
         this.corners.length = this._signals.length = 0;
     }
 }

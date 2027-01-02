@@ -71,6 +71,11 @@ export default toned(class GooCat extends Extension {
         return kind === 'you' && !this._mind.has('asleep') && this._settings.get_boolean(kind) && this.cat.there;
     }
 
+    /** The id of the widget it sits on, by or in. */
+    get seat() {
+        return this.cat?.on === 'desk' ? this.cat.desk.seat?.id : undefined;
+    }
+
     /** A cat of your own to stand somewhere. Yours to destroy. */
     make(unit, held = 'gone') {
         const figure = new Figure(unit, () => this.cat?.look);

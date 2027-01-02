@@ -21,13 +21,17 @@ function state(task) {
 }
 
 export function create(context) {
-    return starter(context, ({dashboard, body, small, large, preview, end, watch, after}) => {
+    return starter(context, ctx => {
+        const {dashboard, body, small, large, preview, end, watch, after, face} = ctx;
         const folder = fileAt(dashboard.root, 'boards/index.md').get_parent();
         const list = new St.BoxLayout({...VERTICAL, style_class: 'dw-list', x_expand: true});
         const view = scroll(list);
         // a fixed height: a long list scrolls instead of stretching the card
-        view.style = 'height: ' + (large ? 236 : 76) + 'px;';
-        body.add_child(view);
+        const look = face?.(ctx, view);
+        if (!look) {
+            view.style = 'height: ' + (large ? 236 : 76) + 'px;';
+            body.add_child(view);
+        }
         let timer = 0;
 
         function collect() {
@@ -59,35 +63,40 @@ export function create(context) {
             return tasks.sort((a, b) => dueAt(a.due) - dueAt(b.due));
         }
 
+        function toggle(task) {
+            const {card, board, doc, original} = task;
+            if (preview || doc.conflict || doc.dirty || doc.text !== original || !doc.check())
+                return draw();
+            complete(card, !done(task), today());
+            if (doc.edit(serialize(board), 0))
+                draw();
+            else
+                text(list, 'Board changed · try again');
+        }
+
         function item(task) {
-            const {card, board, doc, original, due, column, name} = task;
+            const {card, due, column, name} = task;
+            const title = cleanTitle(card).replace(dueTokens, '').replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, '').trim() || 'Untitled';
+            const late = !done(task) && dueState(due) === 'overdue';
+            const when = dueLabel(due);
+            if (look)
+                return look.task(list, {title, late, when, done: done(task), toggle: () => toggle(task)});
             const [word, mark] = state(task);
             const line = row(list, false, 'dw-task');
             const box = new St.Button({label: mark, can_focus: !preview, style_class: 'dw-check',
                 accessible_name: (done(task) ? 'Reopen ' : 'Complete ') + cleanTitle(card), y_align: Clutter.ActorAlign.START});
             box.reactive = !preview;
-            box.connect('clicked', () => {
-                if (preview || doc.conflict || doc.dirty || doc.text !== original || !doc.check())
-                    return draw();
-                complete(card, !done(task), today());
-                if (!doc.edit(serialize(board), 0))
-                    text(list, 'Board changed · try again');
-                else
-                    draw();
-            });
+            box.connect('clicked', () => toggle(task));
             line.add_child(box);
             const info = row(line, true, 'dw-task-info');
             info.x_expand = true;
-            const title = cleanTitle(card).replace(dueTokens, '').replace(/(?:^|\s)#[\p{L}\p{N}_-]+/gu, '').trim();
-            const late = !done(task) && dueState(due) === 'overdue';
-            const when = dueLabel(due);
             const where = name + ' › ' + column;
             const tone = 'dw-task-meta' + (late ? ' dw-late' : '');
             const extra = word && word !== column ? word : null;
             // a small card is too narrow for one line: when, then where (the mark shows the state)
             const meta = small ? [[when, tone], [where, 'dw-task-meta']]
                 : [[[when, where, extra].filter(Boolean).join(' · '), tone]];
-            for (const [value, style] of [[title || 'Untitled', 'dw-task-title'], ...meta]) {
+            for (const [value, style] of [[title, 'dw-task-title'], ...meta]) {
                 const label = text(info, value, style);
                 label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             }
@@ -109,15 +118,21 @@ export function create(context) {
                     groups[2][1].push(task);
             }
             groups[1][1].sort((a, b) => done(a) - done(b));
+            look?.left(groups[0][1].length + groups[1][1].filter(task => !done(task)).length);
             for (const [title, group] of groups) {
                 if (!group.length)
                     continue;
-                if (!small)
+                if (!small && !look)
                     text(list, title + ' · ' + group.length, 'dw-group' + (title === 'OVERDUE' ? ' dw-late' : ''));
                 group.forEach(item);
             }
-            if (!list.get_n_children())
-                text(list, tasks ? 'Nothing due' : 'No boards yet');
+            if (!list.get_n_children()) {
+                const none = tasks ? 'Nothing due' : 'No boards yet';
+                if (look)
+                    look.none(list, none);
+                else
+                    text(list, none);
+            }
             view.vadjustment.value = top;
 
             // one timer: the next card falling due, or midnight

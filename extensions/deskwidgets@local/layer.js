@@ -14,6 +14,8 @@ function desktop(win) {
 
 // Pods that stand about the desktop (deskpods, fence.js) go over the widgets: one let go there could not be reached again.
 const isPod = win => /^Desk Pod /.test(win.get_title() ?? '');
+// The ones at the edge too, which open over the desktop; everywhere else their window lets the mouse through.
+const isStrip = win => win.get_title() === 'Desk Pods';
 
 export class Layer {
     _signals = new Signals();
@@ -56,6 +58,7 @@ export class Layer {
         const children = group.get_children().filter(a => a !== this.actor);
         let index = children.indexOf(Main.layoutManager._backgroundGroup) + 1;
         let ceiling = children.length;
+        let strip = -1;
         const covers = [];
         const workspace = global.workspace_manager.get_active_workspace();
         this._windows.clear();
@@ -68,6 +71,10 @@ export class Layer {
                 this._windows.on(win, signal, () => this.queue());
             if (isPod(win)) {
                 ceiling = Math.min(ceiling, i);
+                return;
+            }
+            if (isStrip(win)) {
+                strip = i;
                 return;
             }
             if (desktop(win)) {
@@ -83,6 +90,9 @@ export class Layer {
                 covers.push(win.get_frame_rect());
             }
         });
+        // never under Zorin's icons, whose window takes every click
+        if (strip >= index)
+            ceiling = Math.min(ceiling, strip);
         index = Math.min(index, ceiling);
         if (group.get_children()[index] !== this.actor)
             group.set_child_at_index(this.actor, index);

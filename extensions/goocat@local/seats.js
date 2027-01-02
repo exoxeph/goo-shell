@@ -22,7 +22,7 @@ export function shown(rect, windows, steps = 6) {
 
 /**
  * A place about `card`, or null: {id, type, feel, on: 'top' | 'floor' | 'inside', x, y, from, to}. (x, y) is the floor under it;
- * on top it may walk between `from` and `to`. `blocked` are other things to keep clear of, `lean` (0 to 1) where along the edge.
+ * on top it may walk between `from` and `to`. `top`: how far down that card's edge is, `bare`: it has none. `blocked` are other things to keep clear of, `lean` (0 to 1) where along the edge.
  */
 export function seat(card, {cards, room, unit, blocked = [], windows = [], lean = 0.7}) {
     const base = {id: card.id, type: card.type, feel: card.feel ?? null}, others = [...cards.filter(c => c.id !== card.id), ...blocked];
@@ -34,8 +34,8 @@ export function seat(card, {cards, room, unit, blocked = [], windows = [], lean 
         const at = {x: card.x + card.seat.x, y: card.y + card.seat.y};
         return shown(card, windows) > 0.7 ? {...base, on: 'inside', ...at, from: at.x, to: at.x} : null;
     }
-    const half = BODY[0] / 2 * unit, from = card.x + half, to = card.x + card.width - half, y = card.y + 3 * unit;
-    if (to >= from) {
+    const half = BODY[0] / 2 * unit, from = card.x + half, to = card.x + card.width - half, y = card.y + (card.top ?? 0) + 3 * unit;
+    if (to >= from && !card.bare) {
         for (const share of [lean, 1 - lean, 0.5, 0.95, 0.05]) {
             const x = Math.round(from + (to - from) * share);
             if (free({x, y})) {

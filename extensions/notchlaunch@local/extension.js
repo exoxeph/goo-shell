@@ -149,7 +149,8 @@ export default toned(class NotchLaunch extends Extension {
         if (Main.overview.visible)
             Main.overview.hide();
         try {
-            GLib.spawn_async(null, [this.launcher, 'toggle'], null, GLib.SpawnFlags.DEFAULT, null);
+            // without INHERIT_FDS GLib copies the whole desktop first: 25 ms and more in which nothing moves
+            Gio.Subprocess.new([this.launcher, 'toggle'], Gio.SubprocessFlags.INHERIT_FDS);
         } catch (e) {
             // no launcher: fall back to the overview rather than a dead key
             logError(e, 'notchlaunch');

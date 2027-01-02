@@ -5,6 +5,7 @@ import St from 'gi://St';
 import {action, row, starter, text} from '../../host/starter.js';
 import {ink} from '../../dashboard/tone.js';
 import {Toy, drawBall} from '../../yarn/toy.js';
+import {picture} from '../../host/dressed.js';
 
 const WIDE = 96, HIGH = 62;     // the picture, css px
 
@@ -51,7 +52,8 @@ function basket(cr, k, full) {
 
 export function create(context) {
     let toy = null;
-    const card = starter(context, ({body, small, preview, grid, end}) => {
+    // the picture and where the button goes: {area, words, hint}
+    const original = ({body, small}) => {
         const strip = row(body, small);
         const area = new St.DrawingArea({style: `width: ${WIDE}px; height: ${HIGH}px;`, reactive: true,
             x_align: small ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER});
@@ -63,14 +65,36 @@ export function create(context) {
         strip.add_child(area);
         const words = small ? strip : row(strip, true);
         words.y_align = Clutter.ActorAlign.CENTER;
-        const hint = small ? [] : [text(words, ''), text(words, '')];
-        const button = action(words, 'Take it out', () => toy?.out ? toy.putBack() : toy?.take());
-        button.style_class = 'dw-button';
-        button.x_align = small ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.START;
+        return {area, words, hint: small ? [] : [text(words, ''), text(words, '')]};
+    };
+    const worn = ({body, small, kit, face}) => {
+        if (face.name)
+            kit.head(body, face.name);
+        const stack = kit.stack(body), area = picture(kit, null, {width: 204 * St.ThemeContext.get_for_stage(global.stage).scale_factor}, face.thread, pen => toy?.out || face.ball(pen));
+        area.set({reactive: true, x_expand: true, x_align: Clutter.ActorAlign.START, y_expand: true});
+        // drawn for the whole card, not only for what is below the title
+        area.translation_y = -kit.top * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        stack.add_child(area);
+        return {area, words: kit.col(stack, small ? '' : 'padding-right: 16px;', {x_expand: true, y_expand: true, y_align: Clutter.ActorAlign.CENTER,
+            x_align: small ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.END}), hint: []};
+    };
+    const card = starter(context, ctx => {
+        const {small, preview, grid, end, kit, face} = ctx, {area, words, hint} = (face ? worn : original)(ctx);
+        const press = () => toy?.out ? toy.putBack() : toy?.take();
+        const button = face ? kit.pill(words, '', press) : action(words, 'Take it out', press);
+        if (!face) {
+            button.style_class = 'dw-button';
+            button.x_align = small ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.START;
+        }
         const update = () => {
             const playing = !!toy?.out, docked = !preview && grid.docked;
-            button.label = playing ? 'Put it back' : 'Take it out';
-            button.visible = !docked;
+            const says = playing ? 'Put it back' : 'Take it out';
+            if (face)
+                button.say(says);
+            else
+                button.label = says;
+            // small in a look there is only the ball itself to take
+            button.visible = !docked && (!face || !small || playing);
             const lines = docked ? ['It is for the desktop,', 'not for in here.'] : ['Drag it out and throw it.', 'Your widgets are the walls.'];
             hint.forEach((label, i) => (label.text = lines[i]));
             area.queue_repaint();

@@ -25,6 +25,8 @@ function readings({current, hourly, daily}) {
         feels: 'Feels like ' + temperature(current.apparent_temperature),
         condition, symbol,
         range: temperature(daily.temperature_2m_max[0]) + ' / ' + temperature(daily.temperature_2m_min[0]),
+        // from the hour that has begun
+        line: hourly.temperature_2m.slice(Math.max(0, next - 1), next + 16).filter(Number.isFinite),
         hours: [next, next + 1, next + 2, next + 3].map(i => ({
             humidity: Number.isFinite(hourly.relative_humidity_2m[i]) ? hourly.relative_humidity_2m[i] + '%' : '—',
             time: hourly.time[i].slice(11, 16),

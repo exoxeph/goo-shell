@@ -38,18 +38,49 @@ export function iconCells(width, height, n, size, corner) {
 }
 
 // `area.icons`: gives the desktop icons' rectangles. They are kept clear unless that leaves no room at all.
+// `area.gap`: how far apart cards are, 16 unless a look says otherwise.
 export function freeSpot(width, height, area, others, type) {
     const icons = area.icons?.() ?? [];
     return (icons.length && spot(width, height, area, others, type, icons)) ||
         spot(width, height, area, others, type, []) || {x: Math.max(16, area.left ?? 0), y: 16};
 }
 
+const clear = (x, y, width, height, r, gap) => x + width + gap <= r.x || y + height + gap <= r.y || x >= r.x + r.width + gap || y >= r.y + r.height + gap;
+
+/** The free place nearest to `coords` for a card that would lie over another: there, or beside, over or under one of them. Null without any. */
+export function nearSpot(coords, width, height, area, others) {
+    const {gap} = area, left = area.left ?? 0, icons = area.icons?.() ?? [];
+    const xs = [coords.x], ys = [coords.y];
+    for (const r of others) {
+        xs.push(r.x, r.x + r.width + gap, r.x - width - gap, r.x + r.width - width);
+        ys.push(r.y, r.y + r.height + gap, r.y - height - gap, r.y + r.height - height);
+    }
+    let best = null, least = Infinity;
+    for (const x of xs) {
+        for (const y of ys) {
+            const far = Math.hypot(x - coords.x, y - coords.y);
+            if (far < least && x >= left && y >= 0 && x + width <= area.width && y + height <= area.height &&
+                others.every(r => clear(x, y, width, height, r, gap)) && icons.every(r => clear(x, y, width, height, r, 0)))
+                [best, least] = [{x, y}, far];
+        }
+    }
+    return best;
+}
+
+/** Where a card being dragged to `coords` sits down: in line with a card near it, or in steps of the gap. */
+export function aligned(coords, width, height, {gap}, others) {
+    const along = (at, size, from, length) => {
+        const to = others.flatMap(r => [r[from], r[from] + r[length] + gap, r[from] - size - gap, r[from] + r[length] - size]);
+        const near = to.sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0];
+        return Math.abs(near - at) < gap ? near : Math.round(at / gap) * gap;
+    };
+    return {x: along(coords.x, width, 'x', 'width'), y: along(coords.y, height, 'y', 'height')};
+}
+
 function spot(width, height, area, others, type, icons) {
-    const start = area.left ?? 0;
+    const start = area.left ?? 0, gap = area.gap ?? 16;
     const fits = (x, y) => x >= start && y >= 0 && x + width <= area.width && y + height <= area.height &&
-        others.every(r => x + width + 16 <= r.x || y + height + 16 <= r.y ||
-            x >= r.x + r.width + 16 || y >= r.y + r.height + 16) &&
-        icons.every(r => x + width <= r.x || y + height <= r.y || x >= r.x + r.width || y >= r.y + r.height);
+        others.every(r => clear(x, y, width, height, r, gap)) && icons.every(r => clear(x, y, width, height, r, 0));
     const first = Math.max(48, start);
     const columns = Math.max(1, Math.floor((area.width - 32 - first) / 224));
     const [col, row] = slots[type] ?? [-1, -1];
@@ -57,7 +88,7 @@ function spot(width, height, area, others, type, icons) {
     const y = 64 + row * 192;
     if (fits(x, y))
         return {x, y};
-    for (const [dx, dy, left, top] of [[224, 192, first, 64], [16, 16, Math.max(16, start), 16]]) {
+    for (const [dx, dy, left, top] of [[224, 192, first, 64], [gap, gap, Math.max(16, start), 16]]) {
         for (let py = top; py + height <= area.height; py += dy) {
             for (let px = left; px + width <= area.width; px += dx) {
                 if (fits(px, py))

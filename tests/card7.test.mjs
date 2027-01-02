@@ -168,6 +168,16 @@ test('detail adapter edits exactly one checkbox byte, preserving interleaved met
     assert.deepEqual(preview(card), {summary: 'First', total: 1, done: 1});
 });
 
+test('the grey line of a card is its first sentence, not the heading over it', () => {
+    const grey = text => preview({details: detailLines([], text)}).summary;
+    assert.equal(grey('## Outcome\nA new user finds the fix.\n\n## Steps\n- [ ] One'), 'A new user finds the fix.');
+    assert.equal(grey('# One\n\n## Two\n\n**Bold** words'), 'Bold words');
+    assert.equal(grey('## Only a heading'), 'Only a heading');
+    assert.equal(grey('#tag first\nthen more'), '#tag first');
+    assert.equal(grey('```\n## code\n```\nWords'), 'Words');
+    assert.equal(grey(''), '');
+});
+
 test('board details add two spaces even for blanks, nested tasks and structural fence content', () => {
     const source = '> [!note] test\r\n\r\n  + [x] task\r\n```\r\n## test\r\n- [ ] fake\r\n```\r\n';
     const details = detailLines([runId], source);

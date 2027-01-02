@@ -14,6 +14,8 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
 
 const OUT = GLib.getenv('SHOT_OUT');
+if (GLib.getenv('SHOT_SCENARIO') === 'who')
+    (await import('./who.js')).listen();
 const MINE = ['goocat@local', 'blobbar@local', 'notchlaunch@local', 'lockrice@local', 'barstats@local', 'barstyles@local',
     'isle@zickrian.github.io', 'parasite@local', 'islehome@local', 'deskwidgets@local', 'codepulse@local'];
 const NAMES = Object.fromEntries(Object.entries(ExtensionState).map(([k, v]) => [v, k]));
@@ -202,6 +204,7 @@ async function deskwidgets() {
         await shot(name);
     };
     note('positions ' + JSON.stringify(hook.positions()));
+    hook.injectSamples([null, null, null], [null, null, null], null);
     await capture('dw-1-disconnected', 'Down');
     const router = [3, 2, 4, 3, 1, 3, 4, 2, 3, 4, 3, 2, 3];
     const internet = [39, 37, 43, 41, 36, 42, 40, 45, 38, 41, 43, 40, 41];
@@ -236,9 +239,10 @@ async function deskwidgets() {
     const index = order.indexOf('deskwidgets');
     const children = global.window_group.get_children();
     check(index >= 0 && children.indexOf(editor?.get_compositor_private()) > index, 'below editor');
-    const desks = order.map((s, i) => s.startsWith('desktop:') ? i : -1);
+    // the pods at the edge open over the widgets
+    const desks = order.map((s, i) => s.startsWith('desktop:') && children[i].meta_window?.get_title() !== 'Desk Pods' ? i : -1);
     const base = Math.max(order.indexOf('background'), ...desks);
-    check(base >= 0 && index === base + 1, 'immediately above desktop or background');
+    check(base >= 0 && index === base + 1, 'immediately above desktop or background, under the pods');
     editor?.minimize();
     hook.setEditMode(true);
     await wait(700);
@@ -275,9 +279,25 @@ async function cardedit() {
         await wait(300);
         d.addCard('Todo', long);
         d.addCard('Todo', 'Second card #ui');
+        d.addCard('Todo', 'Wrapped tags #roadmap #phase1 #privacy\n  Outcome\n  - [ ] Checklist item');
         d.board().read();
         const byText = t => d.board().columns.flatMap(c => c.items).find(c => c.text?.includes(t));
         let b = d.board();
+        await wait(300);
+        const tagged = b.tiles.get(byText('Wrapped tags').id).get_children();
+        const pills = tagged.find(actor => actor.get_children().some(child => child.text === '#roadmap'));
+        const summary = tagged.find(actor => actor.text === 'Outcome');
+        const checklist = tagged.find(actor => actor.text === '☑  0/1');
+        const chips = pills?.get_children() ?? [];
+        const top = actor => actor.get_transformed_position()[1];
+        const bottom = actor => top(actor) + actor.get_transformed_size()[1];
+        check(chips.length === 3 && summary && checklist && top(chips[0]) < top(chips[2]) &&
+            Math.max(...chips.map(bottom)) <= top(summary) && bottom(summary) <= top(checklist),
+            'wrapped tags stay above the summary and checklist');
+        const [, naturalWidth] = pills.get_preferred_width(-1);
+        const [, naturalHeight] = pills.get_preferred_height(-1);
+        const [, wrappedHeight] = pills.get_preferred_height(naturalWidth);
+        check(naturalHeight >= wrappedHeight, 'tag height reserves wrapped rows before the column width is known');
         const open = c => { b.edit(b.find(c.id), c); return b.drawer; };
         const type = text => b.drawer.form.input.set_text(text);
         const inside = () => {
@@ -635,6 +655,10 @@ async function dashboard() {
             const ratio = h / primary().height;
             middle = ratio >= 0.34 && ratio <= 0.78;
         }, observer);
+        // the goo of Lite; Venom's web is looked at in flood.js
+        const style = globalThis.__parasiteTest?._settings, chosen = style?.get_string('style');
+        style?.set_string('style', 'lite');
+        await wait(300);
         try {
             d.open();
             const deadline = GLib.get_monotonic_time() + 5000000;
@@ -649,6 +673,7 @@ async function dashboard() {
             check(await settled(true), 'opening spring settled');
         } finally {
             global.stage.disconnectObject(observer);
+            style?.set_string('style', chosen);
         }
         note('Painted goo sizes ' + samples.map(s => s.w + 'x' + s.h + '@' + s.x + ',' + s.y).join(' '));
         check(!invalid && samples.length >= 3, 'finite goo grows across at least three painted sizes before reveal');
@@ -1061,6 +1086,36 @@ async function run() {
         const {freeze} = await import('./freeze.js');
         return freeze({note, wait});
     }
+    if (GLib.getenv('SHOT_SCENARIO') === 'who')
+        return (await import('./who.js')).who({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO') === 'day')
+        return (await import('./cost.js')).day({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO') === 'tags')
+        return (await import('./tags.js')).tags({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO') === 'projects')
+        return (await import('./projects.js')).projects({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO') === 'previews')
+        return (await import('./previews.js')).previews({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO') === 'skins') {
+        const {skins} = await import('./skins.js');
+        return skins({note, wait, shot});
+    }
+    if (GLib.getenv('SHOT_SCENARIO') === 'dress-bar')
+        return (await import('./dress-bar.js')).dressBar({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO')?.startsWith('dressed-desk-'))
+        return (await import('./dressed-desk.js')).dressedDesk({note, wait, shot}, GLib.getenv('SHOT_SCENARIO').slice(13));
+    if (GLib.getenv('SHOT_SCENARIO') === 'lite-looks')
+        return (await import('./lite-looks.js')).liteLooks({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO') === 'wet-looks')
+        return (await import('./wet-looks.js')).wetLooks({note, wait, shot});
+    if (['look-laps', 'look-locks'].includes(GLib.getenv('SHOT_SCENARIO')))
+        return (await import('./laps.js'))[GLib.getenv('SHOT_SCENARIO').slice(5)]({note, wait, shot});
+    if (['tuck', 'tuck-held'].includes(GLib.getenv('SHOT_SCENARIO')))
+        return (await import('./tuck.js'))[GLib.getenv('SHOT_SCENARIO') === 'tuck' ? 'tuck' : 'held']({note, wait, shot});
+    if (GLib.getenv('SHOT_SCENARIO') === 'arrange')
+        return (await import('./arrange.js')).arrange({note, wait, shot});
+    if (['faces', 'dressed'].includes(GLib.getenv('SHOT_SCENARIO')))
+        return (await import('./faces.js'))[GLib.getenv('SHOT_SCENARIO')]({note, wait, shot});
     if (GLib.getenv('SHOT_SCENARIO') === 'widget-sets') {
         const {sets} = await import('./sets.js');
         return sets({note, wait, shot});
@@ -1659,7 +1714,8 @@ async function looksScenario() {
     await wait(6000);
     ok(L.current === other.path && L.feel === 'auto' && accentFile() === other.accent,
         `B keeps its own colour: feel ${L.feel}, accent ${accentFile()} = ${other.accent}`);
-    ok(B2.mode === defaultBar, `B gets the default bar: ${B2.mode}`);
+    const bBar = L.lookFor(other.path).bar ?? defaultBar;
+    ok(B2.mode === bBar, `B gets its own bar or the default: ${B2.mode} (${bBar})`);
     await shot('6b-other');
     await click(target.actor);
     await wait(6000);

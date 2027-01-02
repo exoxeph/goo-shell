@@ -10,22 +10,24 @@ export const TITLE = 40;
 export const LOOSE = [98, 86];
 /** The size of what a pod shows while it is being changed. */
 export const FORM = [430, 286];
-const [TILE, ROW, MOST] = [98, 72, 4];
+const [TILE, ROW, MOST, LINE] = [98, 72, 4, 30];
 const NAMES = {apps: 'Apps', folders: 'Folders', pictures: 'Pictures', documents: 'Documents'};
 
 export const isFree = p => Array.isArray(p.at);
 
 export const columns = count => (count <= 4 ? 2 : count <= 9 ? 3 : 4);
 
-export function sizeOf(count) {
+export function sizeOf(count, lines = false) {
+    if (lines)
+        return [18 + TILE * 3, TITLE + 16 + LINE * Math.min(9, Math.max(1, count))];
     const wide = columns(count);
     return [18 + TILE * wide, TITLE + 16 + ROW * Math.min(MOST, Math.max(1, Math.ceil(count / wide)))];
 }
 
-/** So that all of it is on a desktop of that size, and not in the strip. */
-export function clampTo(at, size, room) {
-    const [x, y] = at.map(v => (Number.isFinite(v) ? v : 0));
-    return [Math.max(EDGE, Math.min(x, room[0] - size[0])), Math.max(0, Math.min(y, room[1] - size[1]))].map(Math.round);
+/** So that all of it is on a desktop of that size, and not in the strip: `edge` wide, at the left unless `right`. */
+export function clampTo(at, size, room, {edge = EDGE, right = false} = {}) {
+    const [x, y] = at.map(v => (Number.isFinite(v) ? v : 0)), [from, to] = right ? [0, room[0] - edge] : [edge, room[0]];
+    return [Math.max(from, Math.min(x, to - size[0])), Math.max(0, Math.min(y, room[1] - size[1]))].map(Math.round);
 }
 
 export const place = (pods, id, what) => pods.map(p => (p.id === id ? {...p, ...what} : p));

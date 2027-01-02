@@ -40,6 +40,18 @@
       <default>''</default>
       <summary>Whose widget set is on screen: a wallpaper's path, or * for the same set everywhere</summary>
     </key>
+    <key name="focus-timer" type="s">
+      <default>''</default>
+      <summary>The focus widget's 25 minutes (widgets/focus/clock.js)</summary>
+    </key>
+    <key name="widgets-skin" type="s">
+      <default>'original'</default>
+      <summary>The look (wallpaper-looks) the positions on screen belong to</summary>
+    </key>
+    <key name="widgets-places" type="s">
+      <default>'{}'</default>
+      <summary>Where the widgets on screen sit in the other looks</summary>
+    </key>
     <key name="widgets-everywhere" type="b">
       <default>false</default>
       <summary>Use the same widgets on every wallpaper</summary>

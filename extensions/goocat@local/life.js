@@ -255,8 +255,13 @@ export class Life {
 
     // ── the ball ────────────────────────────────────────────────────────────
 
+    // asked for each time: another look or wallpaper builds the card anew, and its toy with it
+    _toy(id) {
+        return this._room.walls.find(wall => wall.id === id)?.card?.toy;
+    }
+
     _invite(seat) {
-        const toy = this._room.walls.find(({id}) => id === seat.id)?.card?.toy, S = this._settings;
+        const toy = this._toy(seat.id), S = this._settings;
         const day = GLib.DateTime.new_now_local().format('%F'), [when, count] = S.get_string('invited').split(' ');
         const asked = when === day ? Number(count) || 0 : 0;
         // only when you are there to see it
@@ -266,19 +271,23 @@ export class Life {
         S.set_string('invited', `${day} ${asked + 1}`);
         this._act.run(INVITE, seat, () => {
             this.rest();
-            this._after('ignored', IGNORED, () => {
-                if (toy.out || this._mood() || !this._cat.available || this._cat.desk.seat?.id !== seat.id)
-                    return;
-                this._borrowed = toy;
-                toy.take();         // then it has to do it itself
-            });
+            this._after('ignored', IGNORED, () => this._alone(seat.id));
         });
         return true;
     }
 
+    // nobody plays: it has to do it itself
+    _alone(id) {
+        const toy = this._toy(id);
+        if (!toy || toy.out || this._mood() || !this._cat.available || this._cat.desk.seat?.id !== id)
+            return;
+        this._borrowed = id;
+        toy.take();
+    }
+
     /** Back from wherever it was. */
     returned() {
-        const toy = this._borrowed;
+        const toy = this._toy(this._borrowed);
         this._borrowed = null;
         if (toy?.out && !toy.held)
             toy.putBack();

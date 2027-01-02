@@ -22,7 +22,8 @@ async function run(argv, cancellable, seconds) {
     if (!GLib.find_program_in_path(argv[0]))
         return {missing: true, status: 127, out: '', err: ''};
     const launcher = new Gio.SubprocessLauncher({
-        flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+        // as in wifi/pinger.js
+        flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE | Gio.SubprocessFlags.INHERIT_FDS,
     });
     launcher.setenv('LC_ALL', 'C', true);
     launcher.setenv('LANG', 'C', true);

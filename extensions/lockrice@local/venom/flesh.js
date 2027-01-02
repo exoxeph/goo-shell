@@ -26,15 +26,15 @@ export const FLESH = `${SKIN}${BOX}
     }
 `;
 
-/** threads: `count` of the strands in `ends` and `ways`, at most `most`: height, cover. */
-export const strands = most => `
-    vec2 threads(vec2 p, float count) {
+/** threads, or another `name`: `count` of the strands in `ends` and `ways`, at most `most`: height, cover. */
+export const strands = (most, name = 'threads', ends = 'ends') => `
+    vec2 ${name}(vec2 p, float count) {
         vec2 all = vec2(0.0);
         int n = int(count + 0.5);
         for (int i = 0; i < ${most}; i++) {
             if (i >= n)
                 break;
-            vec4 e = ends[i], way = ways[i];
+            vec4 e = ${ends}[i], way = ways[i];
             vec2 along = e.zw - e.xy, q = p - e.xy;
             float l = max(length(along), 0.01);
             along /= l;

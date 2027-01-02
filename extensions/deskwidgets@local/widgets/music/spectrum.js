@@ -44,7 +44,7 @@ export class Spectrum {
         let process;
         try {
             process = Gio.Subprocess.new(command,
-                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS);
         } catch {
             return;
         }

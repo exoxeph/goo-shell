@@ -12,8 +12,10 @@ import {mood} from '../mood.js';
 import {isApp} from '../windows.js';
 import {Short, UP} from './apps.js';
 import {Climb, Dry, ROUND} from './apps-look.js';
-import {Look} from './look.js';
-import {PACE, Wet} from './sheet.js';
+import {dressed} from './dressed.js';
+import {LARGE} from './grown-look.js';
+import {wayIn} from './grown.js';
+import {COARSE, PACE, Wet} from './sheet.js';
 import {FULL} from './web.js';
 
 const MOST = 4;             // windows at once
@@ -21,10 +23,37 @@ const SLOWER = 1.18;        // than its sample: that was a little too quick to w
 const AROUND = 40;          // logical pixels around the window, for its shadow
 
 const boxOf = ({x, y, width, height}) => ({x, y, width, height});
+
+/** How a window comes in Original: as LARGE in grown-look.js, which is how it does in the other looks. `coarse`: logical pixels to one of the height picture. */
+const CLIMBS = {
+    coarse: COARSE, Height: Climb, Shown: Dry,
+    make(there) {
+        const web = new Short();
+        web.t = there ? UP : 0;
+        return web;
+    },
+    // only from an icon under the window
+    lay: (web, wide, high, icon) => web.lay(wide, high, icon && icon[1] > high - 40 ? icon : null),
+    reach({width, height, icon}) {
+        const foot = icon ?? [0, height];
+        return [Math.min(-width / 2, foot[0]) - 30, 0, Math.max(width / 2, foot[0]) + 30, Math.max(height, foot[1]) + 30];
+    },
+    uniforms(web, round) {
+        const {pane, run, ends, ways} = web.uniforms(), {seed, calm} = web;
+        return {both: {pane, run, shape: [round, seed, web.band, pane[1]]}, goo: {stir: 0, ends, ways}, shown: {calm}, time: [1.2 + (FULL - 1.2) * calm, seed, 0, 0]};
+    },
+};
+
 const isLauncher = win => /vicinae/i.test(win.get_wm_class() ?? '');       // the island pours that one out itself
 
-export class Apps extends Wet {
-    _kinds = [Look, Climb, Dry];
+export class Apps extends dressed(Wet) {
+    get _kinds() {
+        return [this._way.Height, this._way.Shown];
+    }
+
+    get _way() {
+        return this._skin === 'original' ? CLIMBS : LARGE;
+    }
 
     enable() {
         super.enable();
@@ -167,13 +196,12 @@ export class Apps extends Wet {
     /** `there`: it is on the desktop already. */
     _state(actor, there = false) {
         const layer = new St.Widget({reactive: false, name: 'gooVenomApp'});
-        const pane = new St.Widget({reactive: false, clip_to_allocation: true}), dry = new Dry(), web = new Short();
+        const pane = new St.Widget({reactive: false, clip_to_allocation: true}), way = this._way, dry = new way.Shown(), web = way.make(there);
         pane.add_effect(dry);
         layer.add_child(pane);
         const view = new Clutter.Clone({source: actor});
         pane.add_child(view);
-        web.t = there ? UP : 0;
-        const state = {actor, layer, pane, dry, view, web, win: actor.meta_window, waits: 0, hidden: false, under: false, gone: false, over: null,
+        const state = {actor, layer, pane, dry, view, web, way, win: actor.meta_window, waits: 0, hidden: false, under: false, gone: false, over: null,
             growth: {shown: true, canvas: layer}};
         this._states.set(actor, state);
         actor.connectObject('destroy', () => this._guard(() => {
@@ -193,21 +221,20 @@ export class Apps extends Wet {
 
     // where the window and its icon are now
     _lay(state) {
-        const {win, actor, web, layer} = state, s = this._scale;
+        const {win, actor, web, way, layer} = state, s = this._scale;
         const frame = boxOf(win.get_frame_rect()), buffer = boxOf(win.get_buffer_rect()), monitor = this._monitor(win) ?? state.monitor;
         Object.assign(state, {frame, buffer, monitor});
         const middle = frame.x + frame.width / 2, icon = this._icon(win, monitor), [wide, high] = [frame.width / s, frame.height / s];
-        web.lay(wide, high, icon && icon[1] > frame.y + frame.height - 40 * s ? [(icon[0] - middle) / s, (icon[1] - frame.y) / s] : null);
+        way.lay(web, wide, high, icon && [(icon[0] - middle) / s, (icon[1] - frame.y) / s], icon ? wayIn([monitor.x, monitor.y, monitor.width, monitor.height], icon) : [0, -1]);
         // the sheet has the window and the threads
-        const foot = web.icon ?? [0, high], left = Math.min(-wide / 2, foot[0]) - 30, right = Math.max(wide / 2, foot[0]) + 30;
-        const size = [right - left, Math.max(high, foot[1]) + 30].map(Math.ceil);
+        const [left, top, right, bottom] = way.reach(web), size = [right - left, bottom - top].map(Math.ceil);
         if (state.sheet?.key !== size.join()) {
             state.sheet?.frame.destroy();
-            state.sheet = {...this._wide(Climb, ...size), key: size.join()};
+            state.sheet = {...this._wide(way.Height, ...size, way.coarse), key: size.join()};
             layer.add_child(state.sheet.frame);
         }
-        state.at = [-left, 0];
-        state.sheet.frame.set_position(middle + left * s, frame.y);
+        state.at = [-left, -top];
+        state.sheet.frame.set_position(middle + left * s, frame.y + top * s);
         // the clone, or the picture, over the window itself
         const {pane, view} = state, room = AROUND * s;
         pane.set_position(buffer.x - room, buffer.y - room);
@@ -243,23 +270,23 @@ export class Apps extends Wet {
     }
 
     _place(state) {
-        const {win, web, pane, dry, sheet, frame, buffer, monitor, at, gone} = state, s = this._scale, dots = this._dots;
+        const {win, web, way, pane, dry, sheet, frame, buffer, monitor, at, gone} = state, s = this._scale, dots = this._dots;
         if (!gone) {
             const now = win.get_frame_rect();
             if (['x', 'y', 'width', 'height'].some(key => now[key] !== frame[key]))
                 return void (this._lay(state), this._place(state));
         }
         this._stack(state);
-        const {pane: size, run, ends, ways} = web.uniforms(), {seed, calm} = web, whole = win.get_maximized?.() || win.is_maximized?.();
-        const shape = [whole ? 0 : ROUND, seed, web.band, size[1]], middle = frame.x + frame.width / 2, [look, goo] = sheet.effects, z = sheet.size.place[2];
+        const round = win.get_maximized?.() || win.is_maximized?.() ? 0 : ROUND, {both, goo, shown, time} = way.uniforms(web, round);
+        const middle = frame.x + frame.width / 2, [, height] = sheet.effects, z = sheet.size.place[2];
         pane.visible = web.front > 0;           // a picture as large as the window need not be drawn while there is nothing on it
         dry.setUniforms({frame: pane.get_size(), place: [middle - buffer.x + AROUND * s, frame.y - buffer.y + AROUND * s, s, s * dots],
-            pane: size, run, shape, calm});
+            ...both, ...shown});
         pane.queue_redraw();
         const place = [at[0] * z, at[1] * z, z, sheet.size.place[3]];
-        goo.setUniforms({frame: sheet.size.frame, place, pane: size, run, shape, stir: 0, ends, ways});
-        look.setUniforms({frame: sheet.size.frame, place, ...this._light(), time: [1.2 + (FULL - 1.2) * calm, seed, 0, 0],
-            room: [size[0] / 2, size[1], shape[0]], screen: [(middle - monitor.x) / s, (frame.y - monitor.y) / s, monitor.width / s, monitor.height / s]});
+        height.setUniforms({frame: sheet.size.frame, place, ...both, ...goo});
+        this._lit(sheet, place, {time, room: [web.width / 2, web.height, round],
+            screen: [(middle - monitor.x) / s, (frame.y - monitor.y) / s, monitor.width / s, monitor.height / s]});
         sheet.canvas.queue_redraw();
     }
 
@@ -288,9 +315,11 @@ export class Apps extends Wet {
         this._clock?.stop();
         for (const state of this._states.values()) {
             const {web} = state;
-            if (!web.up && web.t > t || web.up && web.t > t)
+            if (web.hold)
+                web.hold(t);
+            else if (!web.up && web.t > t || web.up && web.t > t)
                 web.t = 0;
-            while (web.t < t && web.step(0.002));
+            while (!web.hold && web.t < t && web.step(0.002));
             this._guard(() => this._place(state));
         }
     }

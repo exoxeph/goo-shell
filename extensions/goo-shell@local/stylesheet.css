@@ -80,7 +80,7 @@
 /* both tones */
 .goo-tour-ring { border: 2px solid #f2f2f2; border-radius: 16px; }
 .goo-tour-text { color: #b8b8bd; }
-.goo-news-list { spacing: 14px; }
+.goo-news-list { spacing: 14px; padding-right: 14px; }
 .goo-news-row { spacing: 14px; }
 .goo-news-icon { background-color: #1c1c1e; border-radius: 12px; color: #f2f2f2; }
 .goo-news-title { font-weight: bold; }

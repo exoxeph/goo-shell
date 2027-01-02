@@ -6,6 +6,8 @@ import {Motion, FAST, BURST, FLINCH, advance} from '../extensions/deskpods@local
 import {Spring, SLOW} from '../extensions/deskpods@local/spring.js';
 import {capacity, reveal, layout} from '../extensions/deskpods@local/folds.js';
 import {seed, outline, region, web, thread, threadRegion} from '../extensions/deskpods@local/outline.js';
+import {SHAPES, across, beside, capacity as slimCapacity, covered, layout as slim, mirrored} from '../extensions/deskpods@local/slim-shape.js';
+import {said} from '../extensions/deskpods@local/said.js';
 import {shorten, add, remove, move, defaults, decode, encode, pod, handler, isFile, stem, badName, renamed, takeOut, putBack} from '../extensions/deskpods@local/store.js';
 
 test('rest stops exactly, independent of frame rate, including a delayed frame', () => {
@@ -271,4 +273,45 @@ test('the icons you last had come back, and every icons extension goes off for p
     const two = gnome({[zorin]: true, [gtk4]: true, [PODS]: false});
     await switchTo('pods', two);
     assert.deepEqual([two.all[zorin].state, two.all[gtk4].state, two.all[PODS].state], [2, 2, 1]);
+});
+
+test('slim pods: every pod is in the rail or folded away, whatever fits', () => {
+    for (const [name, shape] of Object.entries(SHAPES)) {
+        for (const height of [420, 700, 1080, 1440]) {
+            for (const count of [0, 1, 3, 8, 15, 60]) {
+                const slots = slimCapacity(shape, height, count);
+                for (const offset of [0, 0.4, 1, 3, count - slots]) {
+                    const {y, h, rows} = slim(shape, height, count, offset), says = `${name} ${height} ${count} ${offset}`;
+                    assert.ok(y >= 0 && y + h <= height, says);
+                    assert.equal(rows.reduce((sum, r) => sum + (r.more ?? (r.i < count ? 1 : 0)), 0), count, says);
+                    assert.equal(rows.at(-1).i, count, says);
+                    rows.forEach((r, i) => assert.ok(!i || Math.abs(r.y - r.h / 2 - rows[i - 1].y - rows[i - 1].h / 2) < 1e-9, says));
+                }
+            }
+        }
+    }
+});
+
+test('a slim pod opens beside its row, on the screen, clear of the rail, at either edge', () => {
+    for (const shape of Object.values(SHAPES)) {
+        for (const y of [20, 400, 1060]) {
+            const at = beside(shape, 1080, y), wide = across(shape), other = mirrored(at, wide);
+            assert.ok(at.x > shape.wide && at.x + at.w === wide && at.y >= 0 && at.y + at.h <= 1080);
+            assert.deepEqual([other.x, other.x + other.w, mirrored(other, wide)], [0, at.w, at]);
+        }
+    }
+});
+
+test('the region of a slim shape is its round rectangle and no more', () => {
+    const runs = covered({x: 10, y: 5, w: 58, h: 200}, [0, 18, 18, 0]), at = y => runs.find(r => r.y <= y && y < r.y + r.height);
+    assert.equal(runs.reduce((n, r) => n + r.height, 0), 200);
+    assert.deepEqual([at(100).x, at(100).width], [10, 58]);
+    assert.ok(at(5).x === 10 && at(5).width < 50 && at(204).width === at(5).width && at(23).width === 58);
+    assert.ok(runs.length < 30);
+});
+
+test('lines from the desktop: what makes no sense is left alone', () => {
+    assert.deepEqual([said('close'), said('800x600'), said('{"dress":null}'), said('{"gone":"a"}')], [{close: true}, {size: [800, 600]}, {dress: null}, {pod: {gone: 'a'}}]);
+    for (const line of ['', '{', '[]', 'null', '7', '{"x":1}', 'closed', '800x'])
+        assert.equal(said(line), null, line);
 });

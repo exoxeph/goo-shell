@@ -52,6 +52,12 @@ export async function sets({note, wait, shot}) {
             cards.every(a => a.opacity === 255 && a.scale_x === 1 && a.translation_y === 0);
     };
 
+    // the last card may still be on its way in
+    const there = async () => {
+        for (let i = 0; i < 15 && !shown(); i++)
+            await wait(100);
+    };
+
     await wall(A);
     prefs.set_string('widgets-place', 'wallpaper');
     // Wi-Fi and Updates only ever switched on, never added from the gallery
@@ -111,9 +117,11 @@ export async function sets({note, wait, shot}) {
 
     for (let round = 1; round <= 2; round++) {
         await wall(A);
+        await there();
         check(state() === first && shown(), `round ${round}: A comes back exactly`);
         check(host.items.get(clock).size === 'small' && !host.live.has(weather) && host.live.has('wifi'), `round ${round}: A's cards`);
         await wall(B);
+        await there();
         check(state() === second && shown(), `round ${round}: B comes back exactly`);
         check(host.items.get(clock).size === 'medium' && !host.live.has(calendar) && !host.live.has('wifi'), `round ${round}: B's cards`);
     }
@@ -140,6 +148,7 @@ export async function sets({note, wait, shot}) {
     await wait(1200);
     check(state() === second && prefs.get_string('widgets-owner') === B && shown(), 'switched off: this wallpaper gets its own set back');
     await wall(A);
+    await there();
     check(state() === first && shown(), 'switched off: the other wallpaper gets its own back');
 
     const old = host;

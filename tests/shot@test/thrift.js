@@ -62,7 +62,7 @@ export async function thrift({wait, note}) {
     }
 
     // Alt+Tab, held
-    for (const app of ['org.gnome.Calculator', 'org.gnome.TextEditor'])
+    for (const app of ['org.gnome.Calculator', 'org.gnome.TextEditor', 'org.gnome.Nautilus'])
         Gio.DesktopAppInfo.new(`${app}.desktop`)?.launch([], null);
     const windows = () => global.get_window_actors().map(({meta_window: win}) => win).filter(win => win.get_window_type() === 0 && !win.skip_taskbar);
     for (let i = 0; i < 60 && windows().length < 2; i++)
@@ -176,8 +176,9 @@ export async function venomaside({wait, note}) {
     delete flood.pool;
     await wait(1200);
 
-    for (const app of ['org.gnome.Calculator', 'org.gnome.TextEditor'])
-        Gio.DesktopAppInfo.new(`${app}.desktop`).launch([], null);
+    // two of these: Ubuntu's clean system has no calculator
+    ['org.gnome.Calculator', 'org.gnome.TextEditor', 'org.gnome.Nautilus'].map(app => Gio.DesktopAppInfo.new(`${app}.desktop`)).filter(Boolean).slice(0, 2)
+        .forEach(app => app.launch([], null));
     await wait(4000);
     if (!dash.screens.some(screen => screen.progress || screen.wet?.opening || screen.wet)) {
         dash.open();

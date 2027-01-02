@@ -64,7 +64,7 @@ export class Rooms {
             this.pane.carry(more);
             break;
         case 'pull':
-            this.pane.pull(id);
+            this.pane.pull(id, more);
             break;
         case 'let':
             this._let(more.away);

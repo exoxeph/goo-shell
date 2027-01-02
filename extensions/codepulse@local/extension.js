@@ -13,6 +13,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {Engine} from './engine.js';
 import {Git} from './git.js';
 import {LocalRepos} from './local.js';
+import {summary} from './projects.js';
 import * as GitHub from './lib/github.js';
 import {failed, failedFirst} from './lib/details.mjs';
 import * as Http from './lib/http.js';
@@ -137,6 +138,7 @@ export default toned(class Codepulse extends Extension {
             return;
         this._on = false;
         this._widgetListeners.clear();
+        this._projectListeners.clear();
         this._gen++;
         this._unwatchKeyring();
         this._cancellable?.cancel();
@@ -207,6 +209,8 @@ export default toned(class Codepulse extends Extension {
             this._scheduleFetch(false);
         } else if (key === 'repo-folders') {
             this._local.refresh(true);
+        } else if (key === 'kept-here') {
+            this._publishProjects();
         } else if (key === 'tree-repo') {
             this._view?.tabs.get('tree').refresh(true);
         } else if (key === 'badge-local') {
@@ -242,6 +246,7 @@ export default toned(class Codepulse extends Extension {
 
     _onLocal() {
         this._updateBadge();
+        this._publishProjects();
         if (this._button?.menu.isOpen)
             this._view?.queue('tree');
     }
@@ -435,9 +440,48 @@ export default toned(class Codepulse extends Extension {
             reviews: engine.sections.pulls.filter(item => item.reviewRequested),
             failures: engine.sections.actions.filter(item => item.tone === 'negative'),
             error: !!engine.primaryError,
+            days: engine.profileBundle?.calendar ?? null,
         } : null;
         for (const callback of this._widgetListeners)
             callback(snapshot);
+    }
+
+    _projectListeners = new Set();
+
+    /** Tells what is only on this laptop (projects.js), null while this add-on is off. Needs no GitHub. */
+    watchProjects(callback) {
+        this._projectListeners.add(callback);
+        this._local?.readHere(true);
+        callback(this._projects());
+        return () => {
+            this._projectListeners.delete(callback);
+            if (!this._projectListeners.size)
+                this._local?.readHere(false);
+        };
+    }
+
+    /** Look again, unless that was only just done. */
+    refreshProjects() {
+        this._local?.refresh();
+    }
+
+    /** `key`, of a line in what watchProjects() tells, is meant to stay on this laptop. */
+    keepHere(key) {
+        const kept = this._settings?.get_strv('kept-here');
+        if (kept && !kept.includes(key))
+            this._settings.set_strv('kept-here', [...kept, key]);
+    }
+
+    _projects() {
+        return this._local && summary(this._local, this._settings.get_strv('kept-here'));
+    }
+
+    _publishProjects() {
+        if (!this._projectListeners.size)
+            return;
+        const now = this._projects();
+        for (const callback of this._projectListeners)
+            callback(now);
     }
 
     _onChanged(what) {

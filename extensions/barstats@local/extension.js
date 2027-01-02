@@ -6,6 +6,7 @@ import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {toned} from './tone.js';
+import {Wears} from './wears.js';
 
 const ITEMS = [ // key, icon, colour on a dark bar, on a light one, widest text it shows (sets a fixed width)
     ['cpu', '\uf2db', '#ffb366', '#8a4200', '100%'],
@@ -15,7 +16,9 @@ const ITEMS = [ // key, icon, colour on a dark bar, on a light one, widest text 
     ['down', '\uf019', '#6fd6e0', '#005763', '99.9 MB/s'],
     ['up', '\uf093', '#c9a2ff', '#5b2ba0', '99.9 MB/s'],
 ];
+const MONO = 'font-family: "JetBrains Mono", monospace;';
 const DARK_TEXT = 'barstats-dark-text';
+const DISK_EVERY = 60e6;     // µs
 
 const read = path => {
     try {
@@ -42,6 +45,13 @@ export default toned(class BarStats extends Extension {
         if (this._on)           // GNOME can tell it twice to start, or to stop, when its rounds of restarts overlap
             return;
         this._on = true;
+        this._wears = new Wears(now => {
+            const had = this._dress;
+            this._dress = now;
+            // the rest of a look is not about us, and new labels make the bar move
+            if (this._box && JSON.stringify([now.skin, now.colors]) !== JSON.stringify([had?.skin, had?.colors]))
+                this._attach();
+        });
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
             if (extension.uuid === 'zorin-taskbar@zorinos.com')
@@ -54,8 +64,10 @@ export default toned(class BarStats extends Extension {
         if (!this._on)
             return;
         this._on = false;
+        this._wears.destroy();
+        this._wears = this._dress = null;
         this._listeners.clear();
-        this._stats = null;
+        this._stats = this._disk = null;
         Main.extensionManager.disconnect(this._changed);
         this._stop();
     }
@@ -111,16 +123,17 @@ export default toned(class BarStats extends Extension {
         });
         this._labels = {};
         this._icons = [];
+        const {skin, colors} = this._dress ?? {}, plain = !!colors && skin === 'terminal';
         for (const [key, icon, dark, light, widest] of ITEMS) {
             const item = new St.BoxLayout({style: 'spacing: 5px;'});
-            const label = new St.Label({text: icon, y_align: Clutter.ActorAlign.CENTER});
+            const label = new St.Label({text: plain ? key : icon, y_align: Clutter.ActorAlign.CENTER});
             this._icons.push({label, dark, light});
             item.add_child(label);
             // Every number keeps one width: equal-width digits ("tnum") and a width fixed to the widest text it can
             // show. Otherwise each update (9% -> 10%, 1 KB/s -> 12 KB/s) resized the taskbar's pill, and blobbar's
             // goo re-animated to the new size every 2 s, keeping the whole screen redrawing (~15% idle CPU).
-            // no colour of its own: it follows the bar's text, light or dark
-            const style = 'font-size: 13px; font-feature-settings: "tnum";';
+            // no colour of its own in Original: it follows the bar's text, light or dark
+            const style = `font-size: 13px; font-feature-settings: "tnum"; ${colors ? `color: ${colors.hi};` : ''} ${plain ? MONO : ''}`;
             this._labels[key] = new St.Label({text: '…', y_align: Clutter.ActorAlign.CENTER, style});
             const probe = new St.Label({text: widest, style});
             this._labels[key].clutter_text.x_align = Clutter.ActorAlign.END;
@@ -151,13 +164,14 @@ export default toned(class BarStats extends Extension {
     _colour() {
         if (!this._box?.get_stage())
             return;
-        const {red, green, blue} = this._box.get_theme_node().get_foreground_color();
-        const light = red * 0.3 + green * 0.59 + blue * 0.11 < 110;
+        const {red, green, blue} = this._box.get_theme_node().get_foreground_color(), {skin, colors, light: day} = this._dress ?? {};
+        const light = colors ? day : red * 0.3 + green * 0.59 + blue * 0.11 < 110;
         if (light === this._tone)
             return;
         this._tone = light;
         for (const icon of this._icons)
-            icon.label.style = `font-family: "Symbols Nerd Font Mono"; font-size: 17px; color: ${light ? icon.light : icon.dark};`;
+            icon.label.style = colors && skin === 'terminal' ? `${MONO} font-size: 13px; color: ${colors.low};`
+                : `font-family: "Symbols Nerd Font Mono"; font-size: 17px; color: ${colors?.accent ?? (light ? icon.light : icon.dark)};`;
         if (light && Main.panel.contains(this._box))
             Main.panel.add_style_class_name(DARK_TEXT);
         else
@@ -232,6 +246,13 @@ export default toned(class BarStats extends Extension {
         const total = kb('MemTotal');
         const used = total - kb('MemAvailable');
         this._labels.ram.text = (used / 1048576).toFixed(1) + ' GB';
+        // more work than all the others together, for what hardly changes
+        if (!this._disk || now.time - this._disk.time > DISK_EVERY) {
+            const fs = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
+            const [size, free] = ['size', 'free'].map(what => fs.get_attribute_uint64(`filesystem::${what}`));
+            this._disk = {time: now.time, text: `${Math.round(100 * (1 - free / size))}%`};
+        }
+        this._labels.disk.text = this._disk.text;
         // Share one sample and Shell's existing UPower proxy with desktop cards.
         const power = Main.panel.statusArea.quickSettings?._system?._systemItem?.powerToggle?._proxy;
         this._stats = {
@@ -240,11 +261,9 @@ export default toned(class BarStats extends Extension {
             percent: total ? Math.round(100 * used / total) + '%' : '—',
             temperature: this._temp ? this._labels.temp.text : '—',
             battery: power?.IsPresent ? Math.round(power.Percentage) + '%' : 'No battery',
+            disk: this._labels.disk.text,
         };
         for (const callback of this._listeners)
             callback(this._stats);
-        const fs = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
-        const size = fs.get_attribute_uint64('filesystem::size');
-        this._labels.disk.text = `${Math.round(100 * (1 - fs.get_attribute_uint64('filesystem::free') / size))}%`;
     }
 });

@@ -13,7 +13,7 @@ Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async', 'new_from_str
 
 const limit = 500;
 const attrs = 'standard::name,standard::display-name,standard::content-type,standard::type,' +
-    'standard::icon,standard::is-hidden,time::modified,thumbnail::path,thumbnail::is-valid,access::can-execute';
+    'standard::icon,standard::size,standard::is-hidden,time::modified,thumbnail::path,thumbnail::is-valid,access::can-execute';
 const file = uri => Gio.File.new_for_uri(uri);
 const infoFor = (uri, cancel) => file(uri).query_info_async(attrs, 0, GLib.PRIORITY_LOW, cancel);
 
@@ -21,6 +21,7 @@ function describe(uri, info) {
     const directory = info.get_file_type() === Gio.FileType.DIRECTORY;
     return {uri, name: info.get_display_name(), icon: info.get_icon(),
         type: directory ? 'inode/directory' : info.get_content_type() || '',
+        size: directory ? null : info.get_size(),
         modified: info.get_attribute_uint64('time::modified'),
         thumbnail: info.get_attribute_boolean('thumbnail::is-valid') &&
             info.get_attribute_byte_string('thumbnail::path'),

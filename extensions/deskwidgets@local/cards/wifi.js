@@ -6,6 +6,7 @@ import {Network, RadioReset, canReset} from '../wifi/network.js';
 import {Sampler} from '../wifi/pinger.js';
 import {SpeedTest} from '../wifi/speedtest.js';
 import {appendSample, evaluate, verdict} from '../wifi/verdict.js';
+import {FacedView} from './faced.js';
 import {View} from './view.js';
 
 let lastWarning = -Infinity;
@@ -15,9 +16,10 @@ export class Wifi {
     _internet = [];
     _active = false;
 
-    constructor(settings) {
+    constructor(settings, dressed) {
         this._settings = settings;
-        this.view = new View(() => this._speed(), () => this._reset());
+        const does = [() => this._speed(), () => this._reset()];
+        this.view = dressed ? new FacedView(dressed, ...does) : new View(...does);
         this.actor = this.view.actor;
         this._network = new Network(info => {
             if (!this._mock)

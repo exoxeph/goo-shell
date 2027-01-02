@@ -1,6 +1,6 @@
 // Venom's desktop pods in numbers, free of GNOME: the goo runs from a point to the far corner of the pod's box, closes and dries,
 // and runs back the same way; threads that hold on and let go. In logical pixels. pods-look.js draws it, desk.js has the pods.
-import {clamp, held, keyed, loose, mix} from './strand.js';
+import {clamp, ease, held, keyed, loose, mix} from './strand.js';
 
 export const [OPEN, SHUT] = [0.5, 0.36];    // seconds
 export const OUT = 1.62;                    // how far the front goes: by then all of it is dry
@@ -17,7 +17,15 @@ export class Run {
         this.lay(box, from);
     }
 
+    /** All of it there ever is: around the pod, from the middle of its upper edge. */
+    reach(room) {
+        const [, , w, h] = this.box;
+        return [-w / 2 - room, -room, w / 2 + room, h + room];
+    }
+
+    // out of the pod, or out of the nearest place in it
     lay(box, from = this.from) {
+        from = [0, 1].map(i => clamp(from[i], box[i], box[i] + box[i + 2]));
         const [x, y, w, h] = box;
         Object.assign(this, {box, from, far: Math.max(...[[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(c => Math.hypot(c[0] - from[0], c[1] - from[1])))});
     }
@@ -26,17 +34,28 @@ export class Run {
         return this.up ? goes(this.t) : comes(this.t);
     }
 
+    /** How much there is of what lies around the pod, its shadow. */
+    get calm() {
+        return ease(1.05, OUT, this.front);
+    }
+
     get rests() {
         return this.t >= (this.up ? OPEN : SHUT);
     }
 
-    shut() {
+    /** All of it there and dry. */
+    put() {
+        this.up = true;
+        this.t = OPEN;
+    }
+
+    sink() {
         if (this.up)
             this.t = SHUT * (1 - this.front / OUT) ** (1 / 0.85);
         this.up = false;
     }
 
-    open() {
+    rise() {
         if (this.up)
             return;
         const {front} = this;

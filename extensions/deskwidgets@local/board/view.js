@@ -1,6 +1,7 @@
 import {onKey} from '../keys.js';
 import {Drawer, Editor} from './drawer.js';
 import {preview} from './preview.js';
+import {chipRows} from './chips.js';
 import {drop as letGo, follow, forget, lift} from './carry.js';
 import {picture} from '../notes/reader.js';
 import {prose} from '../notes/prose.js';
@@ -438,13 +439,7 @@ export class Board {
             add(tile, wrap(status + prose(title.trim()).plain, 'db-title'));
         const repo = this.host.repos.find(r => r.name === this.name);
         if (tokens.length || due) {
-            const gap = 5 * this.host.scale;
-            const flow = new Clutter.FlowLayout({orientation: Clutter.Orientation.HORIZONTAL,
-                snap_to_grid: false, homogeneous: false, column_spacing: gap, row_spacing: gap});
-            // The horizontal board scroller would otherwise request enough
-            // space for every chip on one line in every homogeneous lane.
-            const pills = new St.Widget({layout_manager: flow, request_mode: Clutter.RequestMode.HEIGHT_FOR_WIDTH,
-                min_width: 0, natural_width: 120 * this.host.scale});
+            const pills = chipRows(this.host.scale);
             const pillList = tokens.map(token => chip(token, repo));
             if (due) {
                 const late = card.status.toLowerCase() !== 'x' && col.name !== 'Done' &&

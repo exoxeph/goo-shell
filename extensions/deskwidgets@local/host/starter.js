@@ -7,6 +7,7 @@ import {VERTICAL} from '../box.js';
 import {ink} from '../dashboard/tone.js';
 import {Signals} from '../signals.js';
 import {iconFor} from './catalog.js';
+import {blank} from './kit.js';
 
 export function row(parent, vertical = false, style_class = 'dw-strip') {
     const child = new St.BoxLayout({style_class, ...(vertical && VERTICAL)});
@@ -30,13 +31,17 @@ export function action(parent, title, callback, icon = null) {
 
 // A scope lasts exactly one visible interval. Late replies can't update a resumed card.
 export function starter(context, start) {
-    const {entry, size, width} = context;
-    const actor = new St.BoxLayout({...VERTICAL, reactive: true,
-        style_class: 'dw-card dw-starter dw-' + size});
-    const header = row(actor, false, 'dw-caption');
-    header.add_child(iconFor(entry, 22));
-    text(header, entry.name.toUpperCase(), 'dw-heading').x_expand = true;
-    const body = row(actor, true, 'dw-body');
+    const {entry, size, width, kit, face} = context;
+    let actor, header, body, sheet;
+    if (face) {
+        ({actor, sheet, body} = blank(kit));
+    } else {
+        actor = new St.BoxLayout({...VERTICAL, reactive: true, style_class: 'dw-card dw-starter dw-' + size});
+        header = row(actor, false, 'dw-caption');
+        header.add_child(iconFor(entry, 22));
+        text(header, entry.name.toUpperCase(), 'dw-heading').x_expand = true;
+        body = row(actor, true, 'dw-body');
+    }
     const small = size === 'small';
     const large = size === 'large';
     let scope;
@@ -47,9 +52,17 @@ export function starter(context, start) {
             try { fn(); } catch { console.warn('Widget cleanup failed'); }
         }
     }
-    return {
-        actor, width, body,
-        setAccent(color) { header.style = ink('color: ' + color + ';'); },
+    const card = {
+        actor, width, body, sheet,
+        setAccent(color) {
+            if (header) {
+                header.style = ink('color: ' + color + ';');
+            } else if (scope) {
+                // a face is built in its colours
+                card.setActive(false);
+                card.setActive(true);
+            }
+        },
         setActive(active) {
             if (active === !!scope)
                 return;
@@ -78,6 +91,10 @@ export function starter(context, start) {
             const clear = () => body.destroy_all_children();
             const empty = message => {
                 clear();
+                if (face) {
+                    kit.text(body, message, {color: 'mid', wrap: true, x_expand: true, y_expand: true, style: 'padding: 16px 18px; text-align: center;'});
+                    return;
+                }
                 const line = text(body, message);
                 line.clutter_text.line_wrap = true;
             };
@@ -86,6 +103,7 @@ export function starter(context, start) {
         },
         destroy() { stop(); actor.destroy(); },
     };
+    return card;
 }
 
 export function provider(ctx, uuid, subscribe) {

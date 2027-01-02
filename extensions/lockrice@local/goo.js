@@ -122,6 +122,7 @@ export class Scene {
             if (!this._hasBody || from) {
                 const start = from ?? this._underNotch(0.3);
                 this._body.forEach((spring, i) => spring.reset(start[i]));
+                this._drawn = 0;
                 this._life.reset(1);
             }
             this._body.forEach((spring, i) => (spring.target = rect[i]));
@@ -165,13 +166,16 @@ export class Scene {
         if (this.destroyed)
             return;
         const now = GLib.get_monotonic_time();
-        const dt = Math.max(0, (now - this._last) / 1e6);
+        // held up for longer, it goes on from where it was instead of jumping ahead
+        const dt = Math.min(0.05, Math.max(0, (now - this._last) / 1e6));
         this._last = now;
         let moving = false;
         for (const spring of [...this._notch, this._radius, ...this._body, this._life])
             moving = !spring.step(dt * (this.hurry ?? 1)) || moving;
         moving = this._more(dt * (this.hurry ?? 1)) || moving;
         // at rest it only breathes: fewer frames, slower still after a while
+        if (this.still && !moving && this._drawn)
+            return;
         this._calmFor = moving ? 0 : this._calmFor + dt;
         this._time += dt;
         const every = moving ? 0 : this._calmFor > 30 ? 0.12 : 0.05;

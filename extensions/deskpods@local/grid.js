@@ -18,8 +18,26 @@ export function line(label, style = 'sub') {
         ellipsize: Pango.EllipsizeMode.END, max_width_chars: 1, single_line_mode: true});
 }
 
-/** The icons of what is in a pod: open, drag out, rename, trash. */
-export function tiles(edge, {pod, items}, columns) {
+// one file as an icon over its name, or as a line with its size
+function tile(lines) {
+    if (lines) {
+        const row = new Gtk.Box({spacing: 10, valign: Gtk.Align.CENTER, height_request: 20, css_classes: ['tile']});
+        row.append(line('', 'filename'));
+        row.append(new Gtk.Label({css_classes: ['sub'], xalign: 1}));
+        return row;
+    }
+    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 2,
+        valign: Gtk.Align.CENTER, height_request: 66, css_classes: ['tile']});
+    box.append(new Gtk.Image({pixel_size: 36}));
+    // two lines, so a name can be read
+    box.append(new Gtk.Label({css_classes: ['filename'], wrap: true, lines: 2,
+        wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.END,
+        justify: Gtk.Justification.CENTER, max_width_chars: 11, width_chars: 9}));
+    return box;
+}
+
+/** What is in a pod, as icons or as `lines`: open, drag out, rename, trash. */
+export function tiles(edge, {pod, items}, columns, lines = false) {
     const model = Gtk.StringList.new(items.map(item => item.uri));
     const selection = new Gtk.SingleSelection({model, autoselect: false, can_unselect: true});
     // nothing until you pick something: the Delete key acts on the selection
@@ -27,16 +45,8 @@ export function tiles(edge, {pod, items}, columns) {
     const selected = () => items[selection.get_selected()];
     const factory = new Gtk.SignalListItemFactory();
     factory.connect('setup', (_, cell) => {
-        const tile = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 2,
-            valign: Gtk.Align.CENTER, height_request: 66, css_classes: ['tile']});
-        const image = new Gtk.Image({pixel_size: 36});
-        // two lines, so a name can be read
-        const name = new Gtk.Label({css_classes: ['filename'], wrap: true, lines: 2,
-            wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.END,
-            justify: Gtk.Justification.CENTER, max_width_chars: 11, width_chars: 9});
-        tile.append(image);
-        tile.append(name);
-        cell.set_child(tile);
+        const shown = tile(lines);
+        cell.set_child(shown);
         const drag = new Gtk.DragSource({actions: Gdk.DragAction.COPY});
         drag.connect('prepare', () => {
             const item = items[cell.get_position()];
@@ -46,28 +56,33 @@ export function tiles(edge, {pod, items}, columns) {
         });
         drag.connect('drag-begin', () => {
             edge.exporting = pod.id;
-            const looks = new Gtk.WidgetPaintable({widget: tile});
+            const looks = new Gtk.WidgetPaintable({widget: shown});
             drag.set_icon(edge.lift ? looks.get_current_image() : looks, 25, 25);      // as it was, not faded like the one that stays
-            edge.lift?.(tile, true);
+            edge.lift?.(shown, true);
         });
         drag.connect('drag-end', () => {
             edge.exporting = false;
-            edge.lift?.(tile, false);
+            edge.lift?.(shown, false);
             edge.settle();
         });
-        tile.add_controller(drag);
+        shown.add_controller(drag);
     });
     factory.connect('bind', (_, cell) => {
         const item = items[cell.get_position()];
-        const tile = cell.get_child(), image = tile.get_first_child();
-        tile.entry = {item, choose: () => selection.set_selected(cell.get_position())};
-        tile.set_opacity(item.missing ? .4 : 1);
-        tile.get_last_child().set_label(shorten(item.name, 20));
-        tile.set_tooltip_text(item.name + (item.missing ? ' · Unavailable' : ''));
+        const shown = cell.get_child(), image = shown.get_first_child();
+        shown.entry = {item, choose: () => selection.set_selected(cell.get_position())};
+        shown.set_opacity(item.missing ? .4 : 1);
+        shown.set_tooltip_text(item.name + (item.missing ? ' · Unavailable' : ''));
+        if (lines) {
+            image.set_label(item.name);
+            shown.get_last_child().set_label(Number.isFinite(item.size) ? GLib.format_size(item.size) : '');
+            return;
+        }
+        shown.get_last_child().set_label(shorten(item.name, 20));
         if (item.icon) image.set_from_gicon(item.icon);
         else image.set_from_icon_name('text-x-generic');
         if (item.thumbnail) {
-            const cancel = tile.cancel = new Gio.Cancellable();
+            const cancel = shown.cancel = new Gio.Cancellable();
             thumbnail(item.thumbnail, cancel).then(texture => {
                 if (!cancel.is_cancelled()) image.set_from_paintable(texture);
             }).catch(() => {}); // cache miss: keep the themed icon
@@ -132,7 +147,7 @@ export function grid(edge, source) {
     title.append(status);
     header.append(title);
     box.append(header);
-    const {view, selection, selected} = tiles(edge, source, 4);
+    const {view, selection, selected} = tiles(edge, source, edge.lines ? 1 : 4, edge.lines);
     if (folder) header.append(button('Open folder', () => edge.launch(pod.uri)));
     if (collection) {
         const del = button('Remove from pod', () => {

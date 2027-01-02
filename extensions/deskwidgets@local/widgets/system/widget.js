@@ -7,7 +7,7 @@ const WARM = 60, HOT = 85;
 export function create(context) {
     let degrees = 0;
     const card = starter(context, ctx => {
-        const {body, clear, small, large, empty, guard} = ctx;
+        const {body, clear, small, large, empty, guard, face} = ctx;
         provider(ctx, 'barstats@local', source => {
             if (!source?.watchStats)
                 return empty('Enable Barstats for readings');
@@ -17,6 +17,13 @@ export function create(context) {
                 if (!data) {
                     fields = null;
                     return empty('Waiting for Barstats');
+                }
+                if (face) {
+                    if (!fields) {
+                        clear();
+                        fields = face(ctx);
+                    }
+                    return fields(data);
                 }
                 if (!fields) {
                     clear();

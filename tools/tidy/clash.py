@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 # set by both on purpose, and the same thing in both
-SHARED = {'_frozen', 'DeskCat.figure', 'Fan.lines', 'Fan.seed'}
+SHARED = {'_frozen', 'DeskCat.figure', 'Fan.lines', 'Fan.seed', 'Grown.lines', 'Grown.seed'}
 ROOT = Path(__file__).resolve().parents[2]
 CLASS = re.compile(r'^(?:export )?(?:default )?class (\w+)(?: extends ([\w.]+))?[^\n]*\{\n(.*?)^\}', re.S | re.M)
 

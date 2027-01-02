@@ -8,6 +8,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {VERTICAL} from '../box.js';
 import {ink} from '../dashboard/tone.js';
+import {Faced} from '../host/kit.js';
 import {Checker, loadCache, saveCache} from '../updates/sources.js';
 import {KINDS, KIND_LABELS, nextDue, summarize} from '../updates/summary.js';
 
@@ -28,9 +29,27 @@ export class UpdatesCard {
     _sources = [];            // GLib source ids
     _sleepId = 0;
 
-    constructor({size = 'large', test = true} = {}) {
+    constructor({size = 'large', test = true, dressed = null} = {}) {
         this._checker = new Checker(msg => console.debug(`updatescard: ${msg}`));
-        this._build();
+        if (dressed) {
+            this._faced = new Faced({...dressed, size, open: () => this._openUpdater(), check: () => this.checkNow()});
+            ({actor: this.actor, sheet: this.sheet} = this._faced);
+        } else {
+            this._build();
+            this._fit(size);
+        }
+        this._render();
+        loadCache().then(cached => {
+            if (this._destroyed || this._result || !cached)
+                return;
+            this._result = cached;
+            this._render();
+        });
+        if (test && GLib.getenv('SHOT_OUT'))
+            this._installTestHook();
+    }
+
+    _fit(size) {
         this.actor.add_style_class_name('dw-' + size);
         const [header, tiles, section, list, , buttons, foot] = this.actor.get_children();
         if (size !== 'large') {
@@ -49,18 +68,11 @@ export class UpdatesCard {
             header.remove_child(this._pill);
             this.actor.add_child(this._pill);
         }
-        this._render();
-        loadCache().then(cached => {
-            if (this._destroyed || this._result || !cached)
-                return;
-            this._result = cached;
-            this._render();
-        });
-        if (test && GLib.getenv('SHOT_OUT'))
-            this._installTestHook();
     }
 
     setAccent(accent) {
+        if (this._faced)
+            return this._faced.setAccent();
         this._caption.style = ink('color: ' + accent + ';');
     }
 
@@ -244,6 +256,8 @@ export class UpdatesCard {
         if (this._destroyed)
             return;
         const s = summarize(this._result, Date.now(), {checking: this._checking});
+        if (this._faced)
+            return this._faced.tell({...s, known: !!this._result, checking: this._checking});
         if (this._figure)
             this._figure.text = !this._result || s.allFailed ? '—' : String(s.total).padStart(2, '0');
         this._pill.text = s.pill.text;
@@ -277,7 +291,9 @@ export class UpdatesCard {
     }
 
     _renderTime() {
-        if (!this._checking && !this._destroyed)
+        if (!this._checking && !this._destroyed && this._faced)
+            this._render();
+        else if (!this._checking && !this._destroyed)
             this._renderSubtitle(summarize(this._result, Date.now()));
     }
 

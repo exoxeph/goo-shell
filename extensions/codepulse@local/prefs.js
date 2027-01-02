@@ -157,6 +157,31 @@ export default class Preferences extends ExtensionPreferences {
             return false;
         });
 
+        // marked in the "Only on this laptop" widget
+        const kept = new Adw.PreferencesGroup({title: 'Meant to stay on this laptop',
+            description: 'The widget “Only on this laptop” leaves these out.'});
+        page.add(kept);
+        let keptRows = [];
+        const drawKept = () => {
+            keptRows.forEach(row => kept.remove(row));
+            keptRows = settings.get_strv('kept-here').map(key => {
+                const row = new Adw.ActionRow({title: GLib.markup_escape_text(key.replace(GLib.get_home_dir(), '~').replace(':', ', branch '), -1)});
+                const remove = new Gtk.Button({icon_name: 'list-remove-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat'],
+                    tooltip_text: 'Show it in the widget again'});
+                remove.connect('clicked', () => settings.set_strv('kept-here', settings.get_strv('kept-here').filter(each => each !== key)));
+                row.add_suffix(remove);
+                kept.add(row);
+                return row;
+            });
+            kept.visible = keptRows.length > 0;
+        };
+        drawKept();
+        const keptId = settings.connect('changed::kept-here', drawKept);
+        window.connect('close-request', () => {
+            settings.disconnect(keptId);
+            return false;
+        });
+
         const local = new Adw.PreferencesGroup({title: 'This laptop'});
         page.add(local);
         const badgeLocal = new Adw.SwitchRow({title: 'Count repos to push in the top-bar badge',

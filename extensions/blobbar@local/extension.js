@@ -2,65 +2,25 @@
 // mouse, and window previews that grow out of the bar on living, wobbling tendrils.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {effectPoint, shaderEffect, shapes} from './shader.js';
+import {shaped} from './dress-bar.js';
+import {Drains} from './drain.js';
+import {paint} from './paint.js';
+import {Goo} from './goo.js';
 import {GENTLE, ISLAND, LIFE, Spring} from './spring.js';
-import {Drains, Life, dropCode, dropFunctions, dropUniforms, rectOf} from './life.js';
+import {Life} from './life.js';
+import {measure, rectOf} from './measure.js';
 import {Strength} from './strength.js';
-import {toned} from './tone.js';
+import {isLight, toned} from './tone.js';
+import {Wears} from './wears.js';
 import {Wet, around, isOpen} from './wet.js';
 
-const GAP = 2, PAD = 10, LIFT = 7, RAISE = 34;  // CSS px: pill inset, pill padding, hover swell, preview lift
-
-const Goo = shaderEffect('Goo', {frame: 2, melt: 1, p0: 4, p1: 4, bump: 4, prev: 4, anchor: 4, goo: 4, ...dropUniforms}, `
-    vec2 p = ${effectPoint('frame')};
-    float s = goo.w;
-    float d = 1e5;
-    if (p0.z > p0.x) d = min(d, box(p, p0, (p0.w - p0.y) * 0.5));
-    if (p1.z > p1.x) d = smin(d, box(p, p1, (p1.w - p1.y) * 0.5), melt);
-    // the swell under the mouse, melted into its pill
-    if (bump.z > 0.3) {
-        float bw = (bump.y - bump.x) * 0.5;
-        d = smin(d, box(p, vec4(bump.x, bump.w - bump.z, bump.y, bump.w + bw), bw), 9.0 * s);
-    }
-    if (prev.z > prev.x) {
-        float dp = box(p, prev, 20.0 * s);
-        vec2 a = vec2((anchor.x + anchor.z) * 0.5, anchor.y + 8.0 * s);
-        vec2 b = vec2(clamp(a.x, prev.x + 40.0 * s, prev.z - 40.0 * s), prev.w - 6.0 * s);
-        if (goo.y > 0.01 && a.y > b.y + 1.0) {
-            for (int i = 0; i < 3; i++) {
-                float f = float(i) - 1.0;
-                dp = smin(dp, strand(p, a + vec2(f * 9.0 * s, 0.0), b + vec2(f * 44.0 * s, 0.0),
-                    (9.0 - abs(f) * 3.0) * s * (0.4 + 0.6 * goo.y), f * 2.3, s, goo.y), 10.0 * s);
-            }
-        }
-        d = smin(d, dp, goo.x);
-    }
-    ${dropCode}
-    float fill = clamp(0.5 - d, 0.0, 1.0);
-    // Isle's hairline: a pill stands apart from what is behind it
-    float rim = fill - clamp(0.5 - (d + 1.2 * s), 0.0, 1.0);
-    cogl_color_out = vec4(vec3(0.08 * rim), fill);
-`, `
-    ${shapes}
-    // a strand from a (below) up to b: thick at both ends, pinched and wobbling in the middle
-    float strand(vec2 p, vec2 a, vec2 b, float r, float phase, float s, float life) {
-        float t = clamp((a.y - p.y) / (a.y - b.y), 0.0, 1.0);
-        float ease = t * t * (3.0 - 2.0 * t);
-        float wobble = (sin(t * 6.0 + phase * 2.6 + goo.z * 2.4) + 0.5 * sin(t * 13.0 - goo.z * 3.7 + phase)) * sin(t * 3.14159) * (6.0 + 12.0 * life) * s;
-        float x = mix(a.x, b.x, ease) + wobble;
-        float radius = r * (0.3 + 0.7 * pow(abs(2.0 * t - 1.0), 1.5));
-        float dx = abs(p.x - x) - radius;
-        float dy = max(p.y - a.y, b.y - p.y);
-        return max(dx, dy);
-    }
-    ${dropFunctions}
-`);
+const LIFT = 7, RAISE = 34;    // CSS px: hover swell, preview lift
+const BLACK = 'background-color: black;';
 
 export default toned(class BlobBar extends Extension {
     enable() {
@@ -70,6 +30,11 @@ export default toned(class BlobBar extends Extension {
         this._strength = new Strength(this.dir, 'taskbar', () => {
             for (const bar of this._bars?.values() ?? [])
                 bar.crew?.refresh();
+        });
+        this._wears = new Wears(now => {
+            this._dress = now;
+            for (const bar of this._bars?.values() ?? [])
+                this._wear(bar);
         });
         // Zorin may start after us, including on unlock. Leave no timer running without it.
         this._changed = Main.extensionManager.connect('extension-state-changed', (_, extension) => {
@@ -84,6 +49,8 @@ export default toned(class BlobBar extends Extension {
             return;
         this._on = false;
         Main.extensionManager.disconnect(this._changed);
+        this._wears.destroy();
+        this._wears = this._dress = this._paint = null;
         this._calm();
         this._stop();
         this._strength.destroy();
@@ -118,7 +85,7 @@ export default toned(class BlobBar extends Extension {
             return;
         this._bars = new Map();
         this._time = 0;
-        this._drains = new Drains(() => this._bars?.values() ?? [], this._strength);
+        this._drains = new Drains(() => this._bars?.values() ?? [], this._strength, () => paint(this._dress, isLight(), 'solid'));
         // a full look costs over a millisecond: for a few ticks after something may have changed, while the mouse is at
         // the bar, and otherwise twice a second in case something moved without saying so
         this._soon = 3;
@@ -193,7 +160,7 @@ export default toned(class BlobBar extends Extension {
 
     _build(panel) {
         const scale = this._scale;
-        const canvas = new St.Widget({reactive: false, style: 'background-color: black;'});
+        const canvas = new St.Widget({reactive: false, style: BLACK});
         const effect = new Goo();
         canvas.add_effect(effect);
         // above windows, under the bar's icons and the previews
@@ -286,7 +253,33 @@ export default toned(class BlobBar extends Extension {
         panel.panel.connectObject('queue-relayout', soon, 'notify::allocation', soon, canvas);
         panel.panelBox.connectObject('notify::visible', soon, 'notify::allocation', soon, canvas);
         this._bars.set(panel, bar);
+        this._wear(bar);
         return bar;
+    }
+
+    // the look of the wallpaper (dress-bar.js, icons.js); until it is known, as in Original
+    _wear(bar) {
+        try {
+            bar.crew?.icons.wear(this._dress);
+        } catch (e) {
+            console.log(`blobbar: ${e.message}`);
+        }
+        this._soon = 3;
+        this._wake();
+    }
+
+    _colours(scale) {
+        const {_dress: dress, _paint: had} = this;
+        return had?.dress === dress && had.scale === scale ? had.colours : (this._paint = {dress, scale, colours: shaped(dress, scale, isLight())}).colours;
+    }
+
+    // the piece of Smoke's glass behind the canvas; there is one for the main screen only
+    _glaze({canvas, panel: {monitor}, origin}) {
+        const file = monitor.index === Main.layoutManager.primaryIndex ? this._dress?.glass : null, px = v => `${Math.round(v / this._scale)}px`;
+        const style = file ? `background-image: url("file://${file}"); background-size: ${px(monitor.width)} ${px(monitor.height)}; background-position: ${px(monitor.x - origin[0])} ${px(monitor.y - origin[1])};` : BLACK;
+        if (canvas.style !== style)
+            canvas.style = style;
+        return !!file;
     }
 
     _flush(box) {
@@ -296,40 +289,6 @@ export default toned(class BlobBar extends Extension {
         if (!right && !bottom && !left)
             return;
         box.set_style(`padding: ${(top + bottom) / this._scale}px 0 0 0;`);
-    }
-
-    // left and right ends, on screen, of what is really drawn inside an actor
-    _ends(actor, ends) {
-        if (!actor?.visible || !actor.mapped)
-            return;
-        const children = actor.get_children();
-        const leaf = !children.length || actor instanceof St.Button || actor.has_style_class_name?.('panel-button') ||
-            actor.has_style_class_name?.('dash-item-container');
-        if (!leaf) {
-            children.forEach(child => this._ends(child, ends));
-            return;
-        }
-        const [x] = actor.get_transformed_position();
-        const [width] = actor.get_transformed_size();
-        if (width > 1 && Number.isFinite(x)) {
-            ends[0] = Math.min(ends[0], x);
-            ends[1] = Math.max(ends[1], x + width);
-        }
-    }
-
-    _windowAtBar(monitor, top) {
-        const workspace = global.workspace_manager.get_active_workspace();
-        const margin = 12 * this._scale;
-        return global.get_window_actors().some(actor => {
-            const w = actor.meta_window;
-            if (!w || w.minimized || !w.showing_on_its_workspace() || w.get_workspace() !== workspace ||
-                w.get_window_type() !== Meta.WindowType.NORMAL || w.is_hidden?.())
-                return false;
-            const r = w.get_frame_rect();
-            const maximized = w.is_maximized?.() ?? w.get_maximized() === Meta.MaximizeFlags.BOTH;
-            return r.x < monitor.x + monitor.width && r.x + r.width > monitor.x &&
-                (maximized || w.is_fullscreen() || r.y + r.height >= top - margin);
-        });
     }
 
     _wake() {
@@ -382,64 +341,11 @@ export default toned(class BlobBar extends Extension {
         for (const bar of this._bars.values()) {
             this._underneath(bar);
             const before = JSON.stringify(bar.goal);
-            this._measure(bar);
+            measure(bar, this._scale);
+            bar.crew?.icons.look(bar.end, this._scale);
             const [, py] = global.get_pointer();
             if (JSON.stringify(bar.goal) !== before || py > bar.top - 40 * this._scale || bar.menu.opened)
                 this._wake();
-        }
-    }
-
-    _measure(bar) {
-        const {panel, canvas} = bar;
-        const scale = this._scale;
-        const monitor = panel.monitor;
-        const row = rectOf(panel.panel);
-        canvas.visible = Boolean(row) && panel.panelBox.visible && !Main.overview.visible;
-        if (!canvas.visible || !monitor)
-            return;
-        // the canvas: the bar plus the room the previews may take above it
-        // only as tall as the bar plus the previews' own room, so each frame stays cheap
-        const room = Math.min(monitor.height, Math.round(monitor.y + monitor.height - bar.menu.y + 24 * scale));
-        canvas.set_position(monitor.x, monitor.y + monitor.height - room);
-        canvas.set_size(monitor.width, room);
-        bar.origin = [monitor.x, monitor.y + monitor.height - room];
-        bar.top = row[1];
-
-        const left = [Infinity, -Infinity], right = [Infinity, -Infinity];
-        this._ends(panel._leftBox, left);
-        this._ends(panel.taskbar?._box, left);
-        this._ends(panel._centerBox, right);
-        this._ends(panel._rightBox, right);
-        this._ends(panel._showDesktopButton, right);
-        this._ends(panel.statusArea?.activities?.container, right);
-        const gap = GAP * scale, pad = PAD * scale;
-        const y1 = row[1] + gap, y2 = row[3] - gap;
-        bar.scale = scale;
-        // what is sinking keeps its goo until it is under
-        left[1] = Math.max(left[1], Math.min(bar.crew?.reach ?? -Infinity, monitor.x + monitor.width) - pad);
-        const pill = ([a, b], low, high) => b > a
-            ? [Math.max(low, a - pad), y1, Math.min(high, b + pad), y2] : null;
-        const edgeL = monitor.x + gap, edgeR = monitor.x + monitor.width - gap;
-        bar.goal = {
-            pills: [pill(left, edgeL, edgeR), pill(right, edgeL, edgeR)],
-            hover: null,
-        };
-        // a window down at the bar: the two pills reach for each other and melt into one bar, so no strip of
-        // wallpaper shows between them; on a clear desktop they part again
-        if (this._windowAtBar(monitor, row[1]) && bar.goal.pills.every(Boolean)) {
-            const mid = monitor.x + monitor.width / 2;
-            bar.goal.pills = [[edgeL, y1, mid + 60 * scale, y2], [mid - 60 * scale, y1, edgeR, y2]];
-        }
-
-        const [px, py] = global.get_pointer();
-        if (py >= row[1] && py <= row[3]) {
-            for (const icon of panel.taskbar?._box?.get_children() ?? []) {
-                const r = rectOf(icon);
-                if (r && px >= r[0] && px <= r[2]) {
-                    bar.goal.hover = [r[0] + 3 * scale, r[2] - 3 * scale];
-                    break;
-                }
-            }
         }
     }
 
@@ -455,7 +361,7 @@ export default toned(class BlobBar extends Extension {
         for (const bar of this._bars.values()) {
             if (bar.gone)       // the taskbar threw it away: the next look clears it up
                 continue;
-            this._measure(bar);
+            measure(bar, this._scale);
             if (bar.canvas.visible && bar.goal)
                 busy = this._step(bar, quick) || busy;
         }
@@ -556,9 +462,12 @@ export default toned(class BlobBar extends Extension {
         const gap = p1[0] - p0[2];
         const drops = {};
         moving = bar.crew?.step(dt, drops, bar.origin) || moving;
+        const {canvas} = bar;
         bar.effect.setUniforms({
             ...drops,
-            frame: bar.canvas.get_size(),
+            ...this._colours(scale),
+            glass: this._glaze(bar) ? pillTop : 0,
+            frame: canvas.get_size(),
             melt: 14 * scale * Math.max(0, Math.min(1, gap / (30 * scale))),
             p0, p1,
             bump: bump.lift.value > 0.3 ? [bump.x1.value - ox, bump.x2.value - ox, bump.lift.value, pillTop] : none,
@@ -566,7 +475,7 @@ export default toned(class BlobBar extends Extension {
             anchor: bar.anchor ? local(bar.anchor) : none,
             goo: [Math.min(46, 16 + speed * 0.012) * scale, bar.life.value, this._time, scale],
         });
-        bar.canvas.queue_redraw();
+        canvas.queue_redraw();
         // while previews are open the tendrils keep breathing
         return moving || bar.shown && !bar.wet.on;
     }
