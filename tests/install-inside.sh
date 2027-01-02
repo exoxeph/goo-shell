@@ -42,6 +42,19 @@ GOO_YES=1 run > /tmp/update.log; code=$?
 check "update finishes and says it is updating" '[ '$code' = 0 ] && grep -q "Updating goo-shell" /tmp/update.log'
 check "update leaves your changed settings alone" 'dconf read /org/gnome/desktop/interface/color-scheme | grep -qx "'"'"'default'"'"'"'
 
+# 0.0.3 and before hid the clock and menus of Zorin's taskbar on one make of screen only
+places=/org/gnome/shell/extensions/zorin-taskbar/panel-element-positions
+new=$(dconf read $places)
+check "the taskbar's layout is for any screen" 'echo "$new" | grep -q "{\"0\":" && ! echo "$new" | grep -q 0x'
+old=$(echo "$new" | gjs -c 'const all = JSON.parse(new TextDecoder().decode(imports.gi.GLib.IOChannel.unix_new(0).read_to_end()[1]).trim().slice(1, -1)); print(`\x27${JSON.stringify({"SHP-0x00000000": all[0]})}\x27`)')
+dconf write $places "$old"
+GOO_YES=1 run > /tmp/update4.log
+check "update repairs the one that was for one screen" '[ "$(dconf read $places)" = "$new" ]'
+mine=$(echo "$old" | sed 's/^.{/&"DEL-1":[],/')
+dconf write $places "$mine"
+GOO_YES=1 run > /tmp/update5.log
+check "and leaves one you changed alone" '[ "$(dconf read $places)" = "$mine" ]'
+
 GOO_YES=1 run uninstall > /tmp/uninstall.log; code=$?
 sed 's/^/  | /' /tmp/uninstall.log
 check "uninstall finishes" '[ '$code' = 0 ]'

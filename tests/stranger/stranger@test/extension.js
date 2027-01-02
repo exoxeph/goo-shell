@@ -133,6 +133,11 @@ async function run() {
     for (let i = 0; i < 30 && GLib.get_monotonic_time() / 1000 - changed < 6000; i++)
         await wait(1000);
     const monitor = Main.layoutManager.primaryMonitor;
+    // GNOME's bar above and Zorin's below: what one shows the other leaves out
+    for (const {panel} of global.zorinTaskbar?.panels ?? []) {
+        const twice = panel === Main.panel || !Main.layoutManager.panelBox.visible ? [] : ['dateMenu', 'quickSettings', 'activities'].filter(name => panel.statusArea?.[name]?.container.mapped);
+        note(twice.length ? `TROUBLE shown in both bars: ${twice}` : 'nothing shown in both bars');
+    }
     note(`screen ${monitor.width}x${monitor.height} scale ${global.display.get_monitor_scale(0)}`);
     const wanted = new Gio.Settings({schema_id: 'org.gnome.shell'}).get_strv('enabled-extensions');
     for (const id of wanted) {

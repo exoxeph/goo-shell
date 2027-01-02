@@ -107,6 +107,18 @@ from_ego() {
             print(JSON.parse(new TextDecoder().decode(input)).download_url ?? "");') || path=
     [ -n "$path" ] && curl -fsSL "https://extensions.gnome.org$path" -o "$get" && gnome-extensions install --force "$get"
 }
+# Up to 0.0.3 the look hid the clock and menus of Zorin's taskbar on one make of screen only; on others they showed in both bars.
+# Zorin also takes a layout by the number of the screen. One that was changed since stays.
+repair_taskbar() {
+    places=/org/gnome/shell/extensions/zorin-taskbar/panel-element-positions
+    new=$(sed -n 's/^panel-element-positions=//p' "$here/config/dconf/shell-extensions.ini")
+    shipped=$(gjs -c '
+        const [now, next] = ARGV.map(s => JSON.parse(s.slice(1, -1) || "{}"));
+        const [id, ...more] = Object.keys(now);
+        print(id === "SHP-0x00000000" && !more.length && JSON.stringify(now[id]) === JSON.stringify(next[0]));
+    ' "$(dconf read "$places")" "$new") || shipped=false
+    if [ "$shipped" = true ]; then dconf write "$places" "$new"; fi
+}
 isle_url=${GOO_ISLE_URL:-https://raw.githubusercontent.com/zickrian/isle/main/get.sh}
 # the newest Isle version goo-shell is tested with (islehome@local lists the versions it accepts)
 isle_version=1.9.1
@@ -186,6 +198,8 @@ install() {
         restore_list /org/gnome/shell/enabled-extensions "$(cat "$backup/enabled")" openbar@neuromorph
     fi
     : > "$backup/openbar-checked"    # once only: switching it on yourself later is respected
+
+    if $update && [ -f "$backup/settings" ]; then repair_taskbar; fi
 
     echo
     default=Y; ! $update || default=N
